@@ -47,6 +47,9 @@ typedef struct {
 /* The ROM must outlive the machine. */
 int cps2_machine_init(Cps2Machine *machine, const Cps2Rom *rom);
 void cps2_machine_destroy(Cps2Machine *machine);
+int cps2_state_save(const Cps2Machine *machine, const Cps2Rom *rom, const char *path);
+int cps2_state_load(Cps2Machine *machine, const Cps2Rom *rom, const char *path,
+                    char *error, size_t error_size);
 void cps2_machine_run(Cps2Machine *machine, uint64_t until);
 int cps2_machine_set_recomp(Cps2Machine *machine, const Cps2Recomp *program);
 uint16_t cps2_opcode(const Cps2Machine *machine, uint32_t address);

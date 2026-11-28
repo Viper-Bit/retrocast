@@ -25,6 +25,13 @@ static int start_machine(void)
         cps2_machine_destroy(&machine);
         return -1;
     }
+#ifdef CPS2_HAS_RECOMP
+    extern const Cps2Recomp cps2_recomp_program;
+    if (!cps2_machine_set_recomp(&machine, &cps2_recomp_program)) {
+        cps2_machine_destroy(&machine);
+        return -1;
+    }
+#endif
     return 0;
 }
 
@@ -79,6 +86,7 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info,
     }
 
     snprintf(eeprom_path, sizeof(eeprom_path), "%s/%s.eeprom", folder, id);
+    snprintf(info->state_path, sizeof(info->state_path), "%s/%s.state", folder, id);
     size_t size = 0;
     void *saved = SDL_LoadFile(eeprom_path, &size);
     if (saved && size == sizeof(machine.eeprom.data))
@@ -167,12 +175,13 @@ static const char *halted(char *text, size_t size)
 }
 
 static int setting(const char *key, const char *value) { (void)key; (void)value; return 0; }
-static int save(const char *path) { (void)path; return -1; }
+static int save(const char *path) { return cps2_state_save(&machine, &rom, path); }
 static int load(const char *path, char *error, size_t size)
 {
-    (void)path;
-    snprintf(error, size, "CPS-2 save states are unavailable");
-    return -1;
+    if (cps2_state_load(&machine, &rom, path, error, size))
+        return -1;
+    frame_clock = machine.deadline;
+    return 0;
 }
 static const char *key(int code, char *text, size_t size)
 { (void)code; (void)text; (void)size; return NULL; }
