@@ -13,6 +13,7 @@ static char *folder;
 static char eeprom_path[1024];
 static int rotation, players, six_buttons;
 static uint64_t frame_clock;
+static int embedded_game;
 static float *audio;
 static int audio_frames, audio_capacity;
 
@@ -21,7 +22,14 @@ static int start_machine(void)
     frame_clock = 0;
     if (cps2_machine_init(&machine, &rom))
         return -1;
-    if (cps2_sound_open(&machine, &rom, folder)) {
+    int sound_error;
+#ifdef CPS2_EMBEDDED
+    if (embedded_game)
+        sound_error = cps2_sound_from_dsp(&machine, &rom, cps2_embedded.dsp);
+    else
+#endif
+        sound_error = cps2_sound_open(&machine, &rom, folder);
+    if (sound_error) {
         cps2_machine_destroy(&machine);
         return -1;
     }
@@ -45,12 +53,21 @@ static void close_game(void)
     free(folder);
     folder = NULL;
     eeprom_path[0] = 0;
+    embedded_game = 0;
 }
 
 static int open_game(const char *path, const Settings *settings, SysInfo *info,
                      char *error, size_t error_size)
 {
     (void)settings;
+#ifdef CPS2_EMBEDDED
+    char embedded_path[1024];
+    if (!path) {
+        snprintf(embedded_path, sizeof(embedded_path), "%s%s.zip", SDL_GetBasePath(), cps2_embedded.id);
+        path = embedded_path;
+        embedded_game = 1;
+    }
+#endif
     if (!path)
         return snprintf(error, error_size, "usage: retrocast SET.zip"), 2;
     const char *base = path;
@@ -76,7 +93,15 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info,
     else
         folder[directory++] = '.';
     folder[directory] = 0;
-    if (cps2_open(game, folder, &rom, error, error_size)) {
+    int rom_error;
+#ifdef CPS2_EMBEDDED
+    if (embedded_game) {
+        rom_error = cps2_open_embedded(&cps2_embedded, &rom);
+        snprintf(error, error_size, "Could not load embedded CPS-2 ROM");
+    } else
+#endif
+        rom_error = cps2_open(game, folder, &rom, error, error_size);
+    if (rom_error) {
         close_game();
         return 1;
     }

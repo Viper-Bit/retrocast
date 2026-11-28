@@ -28,6 +28,12 @@ function(cps2_recompile name rom)
     get_filename_component(set_id "${path}" NAME_WE)
     set(image "${GEN_DIR}/${name}.op")
     set(source "${GEN_DIR}/${name}_cps2.c")
+    set(embed_env --unset=CPS2_EMBED_OUTPUT)
+    set(embedded)
+    if(EMBED_ROM)
+        set(embedded "${GEN_DIR}/${name}_cps2_rom.c")
+        set(embed_env "CPS2_EMBED_OUTPUT=${embedded}")
+    endif()
     set(clocks 1)
     set(trace_env --unset=CPS2_EXECUTED_PCS --unset=CPS2_PLAY)
     set(trace_arg)
@@ -38,8 +44,8 @@ function(cps2_recompile name rom)
         set(trace_arg "${trace}")
     endif()
     file(GLOB archives CONFIGURE_DEPENDS "${folder}/*.zip")
-    add_custom_command(OUTPUT "${source}"
-        COMMAND ${CMAKE_COMMAND} -E env "CPS2_OPCODE_IMAGE=${image}" ${trace_env}
+    add_custom_command(OUTPUT "${source}" ${embedded}
+        COMMAND ${CMAKE_COMMAND} -E env "CPS2_OPCODE_IMAGE=${image}" ${trace_env} ${embed_env}
                 --unset=CPS2_BOOT_PROBE
                 --unset=CPS2_FRAME --unset=CPS2_PCM
                 $<TARGET_FILE:cps2_headless> "${folder}" "${set_id}" "${clocks}"
@@ -47,8 +53,11 @@ function(cps2_recompile name rom)
         DEPENDS cps2_headless cps2_recompile "${path}" ${archives}
         BYPRODUCTS "${image}" ${trace_arg}
         VERBATIM)
-    add_library(${name}_cps2_code STATIC "${source}")
+    add_library(${name}_cps2_code STATIC "${source}" ${embedded})
     target_link_libraries(${name}_cps2_code PUBLIC cps2core)
+    if(EMBED_ROM)
+        target_compile_definitions(${name}_cps2_code INTERFACE CPS2_EMBEDDED)
+    endif()
     add_executable(${name}_headless "${CMAKE_SOURCE_DIR}/systems/cps2/tests/rom_check.c")
     target_compile_definitions(${name}_headless PRIVATE CPS2_CHECK_MACHINE CPS2_HAS_RECOMP)
     target_link_libraries(${name}_headless PRIVATE ${name}_cps2_code)

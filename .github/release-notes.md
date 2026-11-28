@@ -22,8 +22,7 @@ Windows (x64, arm64), Linux (x64, arm64; glibc 2.35+), macOS (Apple Silicon). Ea
 | CPS-2 | `cps2_headless` | `cps2_recompile` |
 
 CPS-2 supports F2/F4 save states in the window and the kit's standard
-`-DROMS` build. Generated CPS-2 programs use the set, parent, and QSound
-ZIPs at runtime.
+`-DROMS` build.
 
 - `kit/`: recompiles your own ROMs into native programs with only CMake and a C compiler installed (SDL3 comes prebuilt)
 

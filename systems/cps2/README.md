@@ -76,12 +76,13 @@ Use the standard `ROMS` build to generate window and headless targets:
 ```powershell
 cmake -S . -B build -DROMS='<ROM-FOLDER>/ssf2.zip'
 cmake --build build --target ssf2 ssf2_headless
-build/ssf2.exe '<ROM-FOLDER>/ssf2.zip'
-build/ssf2_headless.exe '<ROM-FOLDER>' ssf2 432000000 --diff
+build/ssf2.exe
+build/ssf2_headless.exe --frames 1600 --diff
 ```
 
-CPS-2 targets load the set ZIP, its parent ZIPs where needed, and
-`qsound.zip` at runtime. `AUTO_HINTS` uses a scripted execution trace
+CPS-2 embeds the loaded ROM regions and QSound DSP data by default.
+With `-DEMBED_ROM=OFF`, pass the named set ZIP to either executable.
+`AUTO_HINTS` uses a scripted execution trace
 to improve native coverage. Use `-DAUTO_HINTS=OFF` for a vectors-only build.
 
 For a manual trace and recompile:
