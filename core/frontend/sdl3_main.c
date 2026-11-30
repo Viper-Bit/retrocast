@@ -271,20 +271,26 @@ static const System *pick_system(const char *rom_path, const char *wanted, char 
 
 /* A gamepad button as the menu's key (0: none). Closed, Select+Start opens
  * it; open: the D-pad moves, A changes or does, B or Start goes back, L and R
- * switch tabs (the game's layout: East = A, South = B). */
+ * switch tabs. A and B as the pad labels them (Xbox: A South; Nintendo: A
+ * East; PlayStation: Cross, Circle); a pad SDL does not know: South, East. */
 static SDL_Keycode pad_menu_key(const SDL_GamepadButtonEvent *b, int open) {
     SDL_Gamepad *g = SDL_GetGamepadFromID(b->which);
     if (!open)
         return g && ((b->button == SDL_GAMEPAD_BUTTON_START && SDL_GetGamepadButton(g, SDL_GAMEPAD_BUTTON_BACK)) ||
                      (b->button == SDL_GAMEPAD_BUTTON_BACK && SDL_GetGamepadButton(g, SDL_GAMEPAD_BUTTON_START)))
                    ? SDLK_ESCAPE : 0;
+    switch (g ? SDL_GetGamepadButtonLabel(g, (SDL_GamepadButton)b->button) : SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN) {
+    case SDL_GAMEPAD_BUTTON_LABEL_A: case SDL_GAMEPAD_BUTTON_LABEL_CROSS: return SDLK_RETURN;
+    case SDL_GAMEPAD_BUTTON_LABEL_B: case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE: return SDLK_ESCAPE;
+    default: break;
+    }
     switch (b->button) {
     case SDL_GAMEPAD_BUTTON_DPAD_UP: return SDLK_UP;
     case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return SDLK_DOWN;
     case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return SDLK_LEFT;
     case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return SDLK_RIGHT;
-    case SDL_GAMEPAD_BUTTON_EAST: return SDLK_RETURN;
-    case SDL_GAMEPAD_BUTTON_SOUTH: case SDL_GAMEPAD_BUTTON_START: return SDLK_ESCAPE;
+    case SDL_GAMEPAD_BUTTON_SOUTH: return SDLK_RETURN;
+    case SDL_GAMEPAD_BUTTON_EAST: case SDL_GAMEPAD_BUTTON_START: return SDLK_ESCAPE;
     case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return SDLK_Q;
     case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return SDLK_E;
     default: return 0;
@@ -398,7 +404,8 @@ int main(int argc, char **argv) {
         return 1;
     }
     static uint32_t fb[MAX_W * MAX_H];
-    Menu menu = {.heading = heading, .system_name = sys->detector->name, .system = sys->settings, .ini = ini_path};
+    Menu menu = {.heading = heading, .system_name = sys->detector->name, .system = sys->settings, .ini = ini_path,
+                 .choices_now = sys->choices_now};
     int running = 1, menu_hold = 0;
     while (running && !SDL_GetAtomicInt(&emu.done)) {
         SDL_Event e;
@@ -418,7 +425,7 @@ int main(int argc, char **argv) {
                 if (act == MENU_SAVE || act == MENU_LOAD)
                     SDL_strlcpy(menu.status, state(&emu, act == MENU_LOAD, text, sizeof text), sizeof menu.status);
                 if (act == MENU_RESET) SDL_SetAtomicInt(&emu.reset, 1);
-                if (act == MENU_SET) {  /* a live setting: the window's here, the system's by its setting() */
+                if (act == MENU_SET) {  /* the window's here, the system's by its setting() (live or for the next open) */
                     const char *key = menu.changed->key, *value = menu.changed_value;
                     int on = 0;
                     if (!strcmp(key, "scale")) cfg.scale = !strcmp(value, "integer") ? SCALE_INTEGER : !strcmp(value, "stretch") ? SCALE_STRETCH : SCALE_FIT;
@@ -426,9 +433,10 @@ int main(int argc, char **argv) {
                     else if (!strcmp(key, "tv_frame") && settings_bool(value, &on)) {
                         if (frame_tex) SDL_DestroyTexture(frame_tex), frame_tex = NULL;
                         if (on) frame_tex = make_tv_frame(ren, width, lines);
-                    } else {
+                    } else if (strcmp(key, "aspect") && strcmp(key, "window_scale")) {  /* not the window's: the system's */
                         SDL_LockMutex(emu.lock);
                         sys->setting(key, value);
+                        menu_refresh(&menu);  /* one setting may change what another can take */
                         SDL_UnlockMutex(emu.lock);
                     }
                 }
