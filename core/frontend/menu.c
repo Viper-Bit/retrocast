@@ -333,8 +333,8 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
         const SDL_Color c2 = fixed ? dim : c;
         draw(&text, ren, box.x + pad, ty, o->label, c2);
         const char *current = m->value[list][i];
-        int at = index_of(choices, current);
-        if (at >= 0) choice(choices, at, value, sizeof value, name, sizeof name);
+        int at = fixed && choice(choices, 0, value, sizeof value, name, sizeof name) ? 0 : index_of(choices, current);
+        if (at >= 0) choice(choices, at, value, sizeof value, name, sizeof name);  /* one value: that one, whatever the file says */
         else SDL_strlcpy(name, current, sizeof name);  /* a value only the file has: as written */
         SDL_snprintf(shown, sizeof shown, i == *line && !fixed ? "<  %s  >" : "%s", name);
         const float room = list_w - width_of(&text, o->label) - lh * 0.5f;  /* no room beside the label: smaller */

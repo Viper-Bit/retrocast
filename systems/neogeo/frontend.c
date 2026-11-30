@@ -247,8 +247,8 @@ static const char *choices_now(const char *key, char *buf, size_t size, char *wh
     if (!opened)
         return NULL;
     if (!strcmp(key, "bios")) {
-        if (opened_embedded)
-            return snprintf(why, why_size, "Built into this program with its set"), "";
+        if (opened_embedded)  /* the set's default option, built in when the program was built; the file's bios is not read */
+            return snprintf(why, why_size, "Built into this program with its set"), "default=Built in";
         const RomGame *board = aes_mode ? neogeo_aes_bios() : opened;
         size_t at = (size_t)snprintf(buf, size, "default=Default");
         if (board->bios_default)
@@ -267,7 +267,9 @@ static const char *choices_now(const char *key, char *buf, size_t size, char *wh
             snprintf(why, why_size, opened_embedded ? "Built without aes.zip" : "No aes.zip beside the set");
         else if (!mvs)
             snprintf(why, why_size, "No neogeo.zip beside the set");
-        snprintf(buf, size, "%s%s%s", mvs ? "mvs=MVS (arcade)" : "", mvs && aes ? "|" : "", aes ? "aes=AES (home)" : "");
+        if (!(mvs && aes))  /* one console: the one running */
+            return snprintf(buf, size, aes_mode ? "aes=AES (home)" : "mvs=MVS (arcade)"), buf;
+        snprintf(buf, size, "mvs=MVS (arcade)|aes=AES (home)");
         return buf;
     }
     return NULL;
