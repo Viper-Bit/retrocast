@@ -243,7 +243,8 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     const int list = list_of(m, m->tab);
     /* a wide window: the picked setting's help in a panel on the right; else under the list */
     const int side = list >= 0 && w > h * 1.25f;
-    SDL_FRect box = {w * (side ? 0.08f : 0.15f), h * 0.1f, w * (side ? 0.84f : 0.7f), h * 0.8f};
+    const float margin = side ? 0.08f : w < h ? 0.04f : 0.15f;  /* a narrow window: nearly all of it */
+    SDL_FRect box = {w * margin, h * 0.1f, w * (1 - 2 * margin), h * 0.8f};
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 110);  /* the game dimmed behind */
     SDL_RenderFillRect(ren, NULL);
@@ -256,18 +257,29 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     SDL_strlcpy(heading, m->heading ? m->heading : "", sizeof heading);
     draw(&small, ren, box.x + pad, y, heading, dim);
     y += lh * 0.7f;
+    /* too wide for the box: the small font; still too wide: only the picked tab */
+    const float room = box.w - pad * 2 - lh * 1.4f, gap = lh * 0.7f;
+    float wide = 0;
+    for (int t = 0; t < tab_count(m); t++) wide += width_of(&text, tab_name(m, t)) + gap;
+    Font *tf = wide - gap <= room ? &text : &small;
+    if (tf == &small) {
+        wide = 0;
+        for (int t = 0; t < tab_count(m); t++) wide += width_of(&small, tab_name(m, t)) + gap;
+    }
+    const int only = wide - gap > room;
     float x = box.x + pad;
     draw(&small, ren, x, y + lh * 0.08f, "Q", dim);
-    x += lh * 0.7f;
+    x += gap;
     for (int t = 0; t < tab_count(m); t++) {
+        if (only && t != m->tab) continue;
         const char *name = tab_name(m, t);
-        float tw = width_of(&text, name);
-        draw(&text, ren, x, y, name, t == m->tab ? gold : dim);
+        float tw = width_of(tf, name);
+        draw(tf, ren, x, y + (tf == &small ? lh * 0.08f : 0), name, t == m->tab ? gold : dim);
         if (t == m->tab) {
             SDL_SetRenderDrawColor(ren, 255, 210, 80, 255);
             SDL_RenderFillRect(ren, &(SDL_FRect){x, y + lh * 0.72f, tw, SDL_max(1.0f, lh * 0.05f)});
         }
-        x += tw + lh * 0.7f;
+        x += tw + gap;
     }
     draw(&small, ren, x, y + lh * 0.08f, "E", dim);
     SDL_SetRenderDrawColor(ren, 255, 255, 255, 40);
@@ -303,7 +315,9 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
         if (at >= 0) choice(o->choices, at, value, sizeof value, name, sizeof name);
         else SDL_strlcpy(name, current, sizeof name);  /* a value only the file has: as written */
         SDL_snprintf(shown, sizeof shown, i == *line ? "<  %s  >" : "%s", name);
-        draw(&text, ren, box.x + pad + list_w - width_of(&text, shown), ty, shown, c);
+        const float room = list_w - width_of(&text, o->label) - lh * 0.5f;  /* no room beside the label: smaller */
+        Font *vf = width_of(&text, shown) <= room ? &text : &small;
+        draw(vf, ren, box.x + pad + list_w - width_of(vf, shown), ty + (vf == &small ? lh * 0.08f : 0), shown, c);
     }
     if (count > rows) {  /* the scroll bar */
         const float bx = box.x + pad + list_w + lh * 0.25f, track = rows * lh;
