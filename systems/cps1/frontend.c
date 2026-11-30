@@ -119,5 +119,9 @@ static void sys_close(void) {
 }
 
 extern const SystemDetector cps1_detector;
+static const SettingOption OPTIONS[] = {
+    SETTING_CPU_SPEED,
+    {NULL, NULL, NULL, 0},
+};
 const System cps1_system = {&cps1_detector, "cps1", SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-                            sys_halted, sys_state_save, sys_state_load, sys_key, sys_close};
+                            sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, OPTIONS};

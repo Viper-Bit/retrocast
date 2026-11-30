@@ -198,6 +198,7 @@ static int frame(const InputFrame *input, uint32_t *rgb, float *samples, int max
         if (input->pad[p] & PAD_SELECT)  /* the coin, as on the other arcade boards */
             machine.coins &= (uint8_t)~(p ? NEOGEO_COIN2 : NEOGEO_COIN1);
     }
+    machine.overclock = cpu_speed;  /* the menu may change it */
     neogeo_machine_frame(&machine);
     memcpy(rgb, machine.frame, sizeof(machine.frame));
     int16_t sound[2 * NEOGEO_AUDIO_MAX];
@@ -231,5 +232,10 @@ static int load(const char *path, char *error, size_t size) { return neogeo_stat
 static const char *key(int code, char *text, size_t size) { (void)code; (void)text; (void)size; return NULL; }
 
 extern const SystemDetector neogeo_detector;
+static const SettingOption OPTIONS[] = {
+    SETTING_CPU_SPEED,
+    {"mode", "Console", "mvs=MVS (arcade)|aes=AES (home)", 0},
+    {NULL, NULL, NULL, 0},
+};
 const System neogeo_system = {&neogeo_detector, "neogeo", SETTINGS, setting, open_game, reset, frame,
-                              halted, save, load, key, close_game};
+                              halted, save, load, key, close_game, OPTIONS};

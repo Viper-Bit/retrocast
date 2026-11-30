@@ -101,5 +101,10 @@ static const char *sys_key(int key, char *buf, size_t len) { (void)key; (void)bu
 static void sys_close(void) { free(rom); rom = NULL; }
 
 extern const SystemDetector a26_detector;
+static const SettingOption OPTIONS[] = {
+    {"region", "Region", "auto=From the ROM|ntsc=NTSC|pal=PAL", 0},
+    {"mapper", "Mapper", "auto=From the ROM|2k|4k|f8|f6|f4|f8sc|f6sc|f4sc|fa|e0|e7|3f", 0},
+    {NULL, NULL, NULL, 0},
+};
 const System atari2600_system = {&a26_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close};
+    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, OPTIONS};

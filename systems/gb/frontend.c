@@ -178,5 +178,10 @@ static void sys_close(void) {
 }
 
 extern const SystemDetector gb_detector;
+static const SettingOption OPTIONS[] = {
+    {"palette", "Palette", "green=Green, as the screen|gray=Gray", 1},
+    {"model", "Model", "auto=From the ROM|dmg=Game Boy|cgb=Game Boy Color|cgb-e=Game Boy Color (CPU E)", 0},
+    {NULL, NULL, NULL, 0},
+};
 const System gb_system = {&gb_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close};
+    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, OPTIONS};

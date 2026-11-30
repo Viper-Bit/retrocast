@@ -241,5 +241,9 @@ static const char *key(int code, char *text, size_t size)
 { (void)code; (void)text; (void)size; return NULL; }
 
 extern const SystemDetector cps2_detector;
+static const SettingOption OPTIONS[] = {
+    SETTING_CPU_SPEED,
+    {NULL, NULL, NULL, 0},
+};
 const System cps2_system = {&cps2_detector, "cps2", SETTINGS, setting, open_game, reset, frame,
-                            halted, save, load, key, close_game};
+                            halted, save, load, key, close_game, OPTIONS};

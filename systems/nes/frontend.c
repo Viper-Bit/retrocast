@@ -51,7 +51,11 @@ static struct {
 static int sys_setting(const char *key, const char *val) {
     if (!strcmp(key, "overscan")) return settings_bool(val, &cfg.overscan);
     if (!strcmp(key, "overscan_sides")) return settings_bool(val, &cfg.overscan_sides);
-    if (!strcmp(key, "sprite_limit")) return settings_bool(val, &cfg.sprite_limit);
+    if (!strcmp(key, "sprite_limit")) {  /* at once, from the menu too */
+        int ok = settings_bool(val, &cfg.sprite_limit);
+        ppu_all_sprites = !cfg.sprite_limit;
+        return ok;
+    }
     if (!strcmp(key, "fds_auto_disk")) return settings_bool(val, &cfg.fds_auto_disk);
     if (!strcmp(key, "fds_bios")) return strlen(val) < sizeof cfg.fds_bios && (strcpy(cfg.fds_bios, val), 1);
     if (!strcmp(key, "region")) {
@@ -222,5 +226,13 @@ static void sys_close(void) {
 }
 
 extern const SystemDetector nes_detector;
+static const SettingOption OPTIONS[] = {
+    {"sprite_limit", "Sprite limit", "1=8 a line, as the console|0=Off: less flicker", 1},
+    {"region", "Region", "auto=From the ROM|ntsc=NTSC|pal=PAL|dendy=Dendy", 0},
+    {"overscan", "Hide top and bottom", "1=8 lines, as a TV|0=Off", 0},
+    {"overscan_sides", "Hide the sides", "0=Off|1=8 columns", 0},
+    {"fds_auto_disk", "Disk sides", "1=Swap when asked|0=F6 only", 0},
+    {NULL, NULL, NULL, 0},
+};
 const System nes_system = {&nes_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close};
+    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, OPTIONS};
