@@ -1,7 +1,7 @@
 /* The window's pause menu (sdl3_main.c): drawn over the paused game at the
  * window's own pixel size, in Roboto (font/, embedded) with stb_truetype.
  * Tabs: Game (resume, states, reset, quit), the system's settings
- * (System.options) and Video (the frontend's: settings_options). A change
+ * (System.settings, with each one's help) and Video (the frontend's: settings_options). A change
  * is written to the settings file at once (settings_set); the file stays
  * what the settings are. The frontend opens it (Esc), feeds it keys and does
  * what it returns. */
@@ -21,11 +21,12 @@ typedef struct {
     /* set once by the frontend */
     const char *heading;              /* the game, at the top */
     const char *system_name;          /* the system's tab */
-    const SettingOption *system;      /* its settings, or NULL: no tab */
-    const char *ini, *sys_text;       /* the settings file, and the system's defaults */
+    const SettingOption *system;      /* its settings (System.settings); the ones with a label and values get a tab */
+    const char *ini;                  /* the settings file */
     /* the menu's own */
     int open, tab, line[3], top[3];
-    char value[2][MENU_OPTIONS][MENU_VALUE];  /* the system's and the frontend's, as in the file */
+    int count[2], index[2][MENU_OPTIONS];     /* the system's and the frontend's settings shown: where in their table */
+    char value[2][MENU_OPTIONS][MENU_VALUE];  /* and their values, as in the file */
     char status[160];                 /* what the last action did, at the bottom */
     const SettingOption *changed;     /* MENU_SET: this one, */
     char changed_value[MENU_VALUE];   /* set to this */

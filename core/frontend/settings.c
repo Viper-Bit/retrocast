@@ -5,44 +5,61 @@
 #include <string.h>
 
 static const char HEAD[] =
-    "# retrocast settings. Edit, then restart the game.\n"
-    "# While playing: F11 or Alt+Enter = fullscreen, F10 = TV frame (not saved here).\n"
-    "\n"
-    "# fullscreen: 0 = window, 1 = fullscreen (desktop resolution)\n"
-    "fullscreen = 0\n"
-    "\n"
-    "# scale: how the picture fills the window or screen\n"
-    "#   fit     = as large as possible, aspect ratio kept\n"
-    "#   integer = whole multiples only: sharpest pixels, may leave a border\n"
-    "#   stretch = fill everything, aspect ratio not kept\n"
-    "scale = fit\n"
-    "\n"
-    "# tv_frame: 1 = show the picture inside a TV-like frame\n"
-    "tv_frame = 0\n"
-    "\n"
-    "# aspect: tv = pixels the shape the console's screen gave them (NES: 8:7,\n"
-    "#         PAL 1.39:1; Game Boy: square); square = square pixels\n"
-    "aspect = tv\n"
-    "\n"
-    "# window_scale: starting window size, in multiples of the picture (1-8)\n"
-    "window_scale = 3\n"
-    "\n";
-
-static const char TAIL[] =
-    "\n"
-    "# record_misses: 1 = remember game code that ran in the interpreter because\n"
-    "# the recompiler had not found it, in <program>.misses next to the program;\n"
-    "# the next build of this game recompiles it (recompiled games only)\n"
-    "record_misses = 1\n";
+    "# retrocast settings: changed by the menu (Esc) while playing, or edit\n"
+    "# this file and restart the game.\n";
 
 const SettingOption settings_options[] = {
-    {"scale", "Scale", "fit=Fit|integer=Integer|stretch=Stretch", 1},
-    {"tv_frame", "TV frame", "0=Off|1=On", 1},
-    {"fullscreen", "Fullscreen", "0=Off|1=On", 1},
-    {"aspect", "Pixel shape", "tv=As on a TV|square=Square", 0},
-    {"window_scale", "Window size", "1=1x|2=2x|3=3x|4=4x|5=5x|6=6x|7=7x|8=8x", 0},
-    {NULL, NULL, NULL, 0},
+    {"scale", "Scale", "fit=Fit|integer=Integer|stretch=Stretch", "fit",
+     "How the picture fills the window or screen: fit = as large as possible,\n"
+     "aspect ratio kept; integer = whole multiples only, sharpest pixels, may\n"
+     "leave a border; stretch = fill everything, aspect ratio not kept.", 1},
+    {"tv_frame", "TV frame", "0=Off|1=On", "0", "Show the picture inside a TV-like frame (F10 while playing).", 1},
+    {"fullscreen", "Fullscreen", "0=Off|1=On", "0",
+     "Start in fullscreen, at the desktop's resolution (F11 or Alt+Enter while playing).", 1},
+    {"aspect", "Pixel shape", "tv=As on a TV|square=Square", "tv",
+     "tv = pixels the shape the console's screen gave them (NES: 8:7, PAL\n"
+     "1.39:1; Game Boy: square); square = square pixels.", 0},
+    {"window_scale", "Window size", "1=1x|2=2x|3=3x|4=4x|5=5x|6=6x|7=7x|8=8x", "3",
+     "The window's starting size, in multiples of the picture.", 0},
+    {NULL, NULL, NULL, NULL, NULL, 0},
 };
+
+/* After the system's: only for recompiled games, so not in the menu. */
+static const SettingOption TAIL[] = {
+    {"record_misses", NULL, "0|1", "1",
+     "1 = remember game code that ran in the interpreter because the recompiler\n"
+     "had not found it, in <program>.misses next to the program; the next build\n"
+     "of this game recompiles it (recompiled games only).", 0},
+    {NULL, NULL, NULL, NULL, NULL, 0},
+};
+
+/* A list's options as the file has them: the help as comments, the values, the default. */
+static void write_options(FILE *f, const SettingOption *o) {
+    for (; o && o->key; o++) {
+        fprintf(f, "\n# %s: ", o->key);
+        for (const char *h = o->help; *h; h++)
+            fputs(*h == '\n' ? "\n# " : (char[2]){*h, 0}, f);
+        if (o->choices) {  /* the values as the file spells them */
+            fputs("\n# values:", f);
+            for (const char *c = o->choices; *c;) {
+                size_t len = strcspn(c, "|"), eq = strcspn(c, "=");
+                fprintf(f, " %.*s", (int)(eq < len ? eq : len), c);
+                c += len + (c[len] == '|');
+            }
+        }
+        fprintf(f, "\n%s = %s\n", o->key, o->def);
+    }
+}
+
+static int write_defaults(const char *path, const SettingOption *sys) {
+    FILE *f = fopen(path, "w");
+    if (!f) return -1;
+    fputs(HEAD, f);
+    write_options(f, settings_options);
+    write_options(f, sys);
+    write_options(f, TAIL);
+    return fclose(f) ? -1 : 0;
+}
 
 /* A "key = value" line, comments cut: 1 with both filled, else 0. */
 static int parse_line(const char *text, char key[32], char val[512]) {
@@ -55,41 +72,29 @@ static int parse_line(const char *text, char key[32], char val[512]) {
     return 1;
 }
 
-static int write_defaults(const char *path, const char *sys_text) {
-    FILE *f = fopen(path, "w");
-    if (!f) return -1;
-    fputs(HEAD, f);
-    fputs(sys_text, f);
-    fputs(TAIL, f);
-    return fclose(f) ? -1 : 0;
+static const char *default_of(const SettingOption *o, const char *key) {
+    for (; o && o->key; o++)
+        if (!strcmp(o->key, key)) return o->def;
+    return NULL;
 }
 
-/* A key's value in text (lines of the default file): 1 if there. */
-static int find_in(const char *text, const char *key, char *out, size_t size) {
-    for (const char *p = text; *p;) {
-        const char *end = strchr(p, '\n');
-        int n = (int)(end ? (size_t)(end - p) : strlen(p));
-        char line[1024], k[32], v[512];
-        snprintf(line, sizeof line, "%.*s", n, p);
-        if (parse_line(line, k, v) && !strcmp(k, key)) return snprintf(out, size, "%s", v), 1;
-        p += n + (end != NULL);
-    }
-    return 0;
-}
-
-int settings_value(const char *path, const char *sys_text, const char *key, char *out, size_t size) {
+int settings_value(const char *path, const SettingOption *sys, const char *key, char *out, size_t size) {
     FILE *f = fopen(path, "r");
     char line[1024], k[32], v[512];
     int found = 0;
     while (f && !found && fgets(line, sizeof line, f))
         if (parse_line(line, k, v) && !strcmp(k, key)) found = 1, snprintf(out, size, "%s", v);
     if (f) fclose(f);
-    return found || find_in(HEAD, key, out, size) || find_in(sys_text, key, out, size) || find_in(TAIL, key, out, size);
+    if (found) return 1;
+    const char *def = default_of(settings_options, key);
+    if (!def) def = default_of(sys, key);
+    if (!def) def = default_of(TAIL, key);
+    return def ? (snprintf(out, size, "%s", def), 1) : 0;
 }
 
-int settings_set(const char *path, const char *sys_text, const char *key, const char *value) {
+int settings_set(const char *path, const SettingOption *sys, const char *key, const char *value) {
     FILE *in = fopen(path, "r");
-    if (!in && (write_defaults(path, sys_text) || !(in = fopen(path, "r")))) return -1;
+    if (!in && (write_defaults(path, sys) || !(in = fopen(path, "r")))) return -1;
     char tmp[1100];
     snprintf(tmp, sizeof tmp, "%s.new", path);
     FILE *out = fopen(tmp, "w");
@@ -125,12 +130,12 @@ int settings_bool(const char *v, int *out) {
     return 0;
 }
 
-void settings_load(Settings *s, const char *path, const char *sys_text,
+void settings_load(Settings *s, const char *path, const SettingOption *sys,
                    int (*sys_setting)(const char *key, const char *value)) {
     *s = (Settings){.scale = SCALE_FIT, .window_scale = 3, .record_misses = 1, .aspect_tv = 1};
     FILE *f = fopen(path, "r");
     if (!f) {
-        write_defaults(path, sys_text);
+        write_defaults(path, sys);
         return;
     }
     char line[1024];

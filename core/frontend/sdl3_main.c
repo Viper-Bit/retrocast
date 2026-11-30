@@ -375,8 +375,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     static uint32_t fb[MAX_W * MAX_H];
-    Menu menu = {.heading = heading, .system_name = sys->detector->name, .system = sys->options,
-                 .ini = ini_path, .sys_text = sys->settings};
+    Menu menu = {.heading = heading, .system_name = sys->detector->name, .system = sys->settings, .ini = ini_path};
     int running = 1, menu_hold = 0;
     while (running && !SDL_GetAtomicInt(&emu.done)) {
         SDL_Event e;

@@ -12,7 +12,14 @@
 #define APP_NAME "atari2600"
 #endif
 
-static const char SETTINGS[] = "# region: auto, ntsc, or pal\nregion = auto\n# mapper: auto, 2k, 4k, f8, f6, f4, f8sc, f6sc, f4sc, fa, e0, e7, or 3f\nmapper = auto\n";
+static const SettingOption SETTINGS[] = {
+    {"region", "Region", "auto=From the ROM|ntsc=NTSC|pal=PAL", "auto",
+     "The TV standard the game runs on: auto = from the game itself; ntsc or pal.", 0},
+    {"mapper", "Mapper", "auto=From the ROM|2k|4k|f8|f6|f4|f8sc|f6sc|f4sc|fa|e0|e7|3f", "auto",
+     "The cartridge's bank switching: auto = found from the ROM; set it for a\n"
+     "game found wrong.", 0},
+    {NULL, NULL, NULL, NULL, NULL, 0},
+};
 static int region = -1;
 static A26CartType mapper = A26_CART_AUTO;
 static Atari2600 machine;
@@ -101,10 +108,5 @@ static const char *sys_key(int key, char *buf, size_t len) { (void)key; (void)bu
 static void sys_close(void) { free(rom); rom = NULL; }
 
 extern const SystemDetector a26_detector;
-static const SettingOption OPTIONS[] = {
-    {"region", "Region", "auto=From the ROM|ntsc=NTSC|pal=PAL", 0},
-    {"mapper", "Mapper", "auto=From the ROM|2k|4k|f8|f6|f4|f8sc|f6sc|f4sc|fa|e0|e7|3f", 0},
-    {NULL, NULL, NULL, 0},
-};
 const System atari2600_system = {&a26_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, OPTIONS};
+    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close};

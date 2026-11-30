@@ -16,14 +16,14 @@
 #define APP_NAME "genesis"
 #endif
 
-static const char SETTINGS[] =
-    "# pad: 6 = the six-button pad (X, Y, Z, Mode on L, North, R, Select), 3 = the original three-button one\n"
-    "# (for the few early games that misread a six-button pad)\n"
-    "pad = 6\n"
-    "\n"
-    "# cpu_speed: the 68000's speed in percent of the real one (100 to 400). Above 100\n"
-    "# busy scenes slow down less; a game timed to the CPU may then run wrong.\n"
-    "cpu_speed = 100\n";
+static const SettingOption SETTINGS[] = {
+    {"pad", "Pad", "6=Six buttons|3=Three buttons", "6",
+     "6 = the six-button pad (X, Y, Z, Mode on L, North, R, Select); 3 = the\n"
+     "original three-button one, for the few early games that misread a\n"
+     "six-button pad.", 0},
+    SETTING_CPU_SPEED,
+    {NULL, NULL, NULL, NULL, NULL, 0},
+};
 
 static int six = 1;
 
@@ -127,10 +127,5 @@ static void sys_close(void) {
 }
 
 extern const SystemDetector md_detector;
-static const SettingOption OPTIONS[] = {
-    SETTING_CPU_SPEED,
-    {"pad", "Pad", "6=Six buttons|3=Three buttons", 0},
-    {NULL, NULL, NULL, 0},
-};
 const System genesis_system = {&md_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, OPTIONS};
+    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close};

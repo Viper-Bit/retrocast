@@ -14,34 +14,31 @@
 #define APP_NAME "nes"
 #endif
 
-static const char SETTINGS[] =
-    "# overscan: 1 = hide the top and bottom 8 lines, as a TV did (games\n"
-    "# leave scrolling leftovers there that nobody saw); 0 = all 240 lines\n"
-    "overscan = 1\n"
-    "\n"
-    "# overscan_sides: 1 = hide the left and right 8 columns too (TVs cut the\n"
-    "# sides a little; scrolling games often blank the leftmost 8 themselves)\n"
-    "overscan_sides = 0\n"
-    "\n"
-    "# sprite_limit: 1 = at most 8 sprites per line, as on the console (games\n"
-    "# flicker to show them all); 0 = draw every sprite: less flicker, but a few\n"
-    "# games hide things behind the limit on purpose\n"
-    "sprite_limit = 1\n"
-    "\n"
-    "# region: the console to run as: auto = what the ROM says (NES 2.0 header),\n"
-    "#         ntsc (USA/Japan, 60 Hz), pal (Europe, 50 Hz), dendy (Russian famiclone)\n"
-    "#         Forcing a region the game wasn't made for: NTSC games on pal run\n"
-    "#         slower but usually work; PAL-only games on ntsc often freeze or jam,\n"
-    "#         as on a real NTSC console (shorter frame, much shorter vblank)\n"
-    "region = auto\n"
-    "\n"
-    "# fds_bios: the Famicom Disk System BIOS (8 KB), needed for .fds disk images:\n"
-    "# a file name next to the program or the disk image, or a full path\n"
-    "fds_bios = disksys.rom\n"
-    "\n"
-    "# fds_auto_disk: 1 = swap disk sides when a game asks for another one;\n"
-    "# 0 = only with F6 (next side)\n"
-    "fds_auto_disk = 1\n";
+static const SettingOption SETTINGS[] = {
+    {"overscan", "Hide top and bottom", "1=8 lines, as a TV|0=Off", "1",
+     "1 = hide the top and bottom 8 lines, as a TV did (games leave scrolling\n"
+     "leftovers there that nobody saw); 0 = all 240 lines.", 0},
+    {"overscan_sides", "Hide the sides", "0=Off|1=8 columns", "0",
+     "1 = hide the left and right 8 columns too (TVs cut the sides a little;\n"
+     "scrolling games often blank the leftmost 8 themselves).", 0},
+    {"sprite_limit", "Sprite limit", "1=8 a line, as the console|0=Off: less flicker", "1",
+     "1 = at most 8 sprites per line, as on the console (games flicker to show\n"
+     "them all); 0 = draw every sprite: less flicker, but a few games hide\n"
+     "things behind the limit on purpose.", 1},
+    {"region", "Region", "auto=From the ROM|ntsc=NTSC|pal=PAL|dendy=Dendy", "auto",
+     "The console to run as: auto = what the ROM says (NES 2.0 header), ntsc\n"
+     "(USA/Japan, 60 Hz), pal (Europe, 50 Hz), dendy (Russian famiclone).\n"
+     "Forcing a region the game wasn't made for: NTSC games on pal run slower\n"
+     "but usually work; PAL-only games on ntsc often freeze or jam, as on a real\n"
+     "NTSC console (shorter frame, much shorter vblank).", 0},
+    {"fds_bios", NULL, NULL, "disksys.rom",
+     "The Famicom Disk System BIOS (8 KB), needed for .fds disk images: a file\n"
+     "name next to the program or the disk image, or a full path.", 0},
+    {"fds_auto_disk", "Disk sides", "1=Swap when asked|0=F6 only", "1",
+     "1 = swap disk sides when a game asks for another one; 0 = only with F6\n"
+     "(next side).", 0},
+    {NULL, NULL, NULL, NULL, NULL, 0},
+};
 
 static struct {
     int overscan, overscan_sides, sprite_limit, region, fds_auto_disk;
@@ -226,13 +223,5 @@ static void sys_close(void) {
 }
 
 extern const SystemDetector nes_detector;
-static const SettingOption OPTIONS[] = {
-    {"sprite_limit", "Sprite limit", "1=8 a line, as the console|0=Off: less flicker", 1},
-    {"region", "Region", "auto=From the ROM|ntsc=NTSC|pal=PAL|dendy=Dendy", 0},
-    {"overscan", "Hide top and bottom", "1=8 lines, as a TV|0=Off", 0},
-    {"overscan_sides", "Hide the sides", "0=Off|1=8 columns", 0},
-    {"fds_auto_disk", "Disk sides", "1=Swap when asked|0=F6 only", 0},
-    {NULL, NULL, NULL, 0},
-};
 const System nes_system = {&nes_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, OPTIONS};
+    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close};

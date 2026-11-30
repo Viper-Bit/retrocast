@@ -14,22 +14,21 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char SETTINGS[] =
-    "# bios: a BIOS option of the set, as MAME names it (unibios40, japan, asia, ...),\n"
-    "# or default for MAME's (euro). A recompiled game with its set built in keeps the\n"
-    "# BIOS it was built with (with mode = aes, the AES's default, built in beside it).\n"
-    "bios = default\n"
-    "\n"
-    "# mode: mvs = the arcade board, as MAME runs the sets; aes = the home console,\n"
-    "# with the AES BIOS from aes.zip beside the set (then bios is one of its options:\n"
-    "# asia, japan, unibios40, ...). The AES has no backup RAM (SET.nv) and keeps its\n"
-    "# own save states (SET.aes.state). Games save to the memory card, aes.card beside\n"
-    "# the sets, one card for every game.\n"
-    "mode = mvs\n"
-    "\n"
-    "# cpu_speed: the 68000's speed in percent of the real 12 MHz (100 to 400). Above\n"
-    "# 100 the slowdown in busy scenes goes; some games may then run wrong.\n"
-    "cpu_speed = 100\n";
+static const SettingOption SETTINGS[] = {
+    {"bios", NULL, NULL, "default",
+     "A BIOS option of the set, as MAME names it (unibios40, japan, asia, ...),\n"
+     "or default for MAME's (euro). A recompiled game with its set built in keeps\n"
+     "the BIOS it was built with (with mode = aes, the AES's default, built in\n"
+     "beside it).", 0},
+    {"mode", "Console", "mvs=MVS (arcade)|aes=AES (home)", "mvs",
+     "mvs = the arcade board, as MAME runs the sets; aes = the home console,\n"
+     "with the AES BIOS from aes.zip beside the set (then bios is one of its\n"
+     "options: asia, japan, unibios40, ...). The AES has no backup RAM (SET.nv)\n"
+     "and keeps its own save states (SET.aes.state). Games save to the memory\n"
+     "card, aes.card beside the sets, one card for every game.", 0},
+    SETTING_CPU_SPEED,
+    {NULL, NULL, NULL, NULL, NULL, 0},
+};
 
 static char bios_name[32];
 static int aes_mode;
@@ -232,10 +231,5 @@ static int load(const char *path, char *error, size_t size) { return neogeo_stat
 static const char *key(int code, char *text, size_t size) { (void)code; (void)text; (void)size; return NULL; }
 
 extern const SystemDetector neogeo_detector;
-static const SettingOption OPTIONS[] = {
-    SETTING_CPU_SPEED,
-    {"mode", "Console", "mvs=MVS (arcade)|aes=AES (home)", 0},
-    {NULL, NULL, NULL, 0},
-};
 const System neogeo_system = {&neogeo_detector, "neogeo", SETTINGS, setting, open_game, reset, frame,
-                              halted, save, load, key, close_game, OPTIONS};
+                              halted, save, load, key, close_game};

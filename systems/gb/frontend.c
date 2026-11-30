@@ -15,12 +15,14 @@
 #define APP_NAME "gb"
 #endif
 
-static const char SETTINGS[] =
-    "# palette: the four shades: green = the original screen's tint, gray = neutral grays\n"
-    "palette = green\n"
-    "# model: dmg, cgb, cgb-e or auto (cgb and cgb-e colourise original Game Boy games)\n"
-    "# (the game's header decides)\n"
-    "model = auto\n";
+static const SettingOption SETTINGS[] = {
+    {"palette", "Palette", "green=Green, as the screen|gray=Gray", "green",
+     "The four shades: green = the original screen's tint, gray = neutral grays.", 1},
+    {"model", "Model", "auto=From the ROM|dmg=Game Boy|cgb=Game Boy Color|cgb-e=Game Boy Color (CPU E)", "auto",
+     "auto = the game's header decides; dmg = the original Game Boy; cgb and\n"
+     "cgb-e colourise original Game Boy games.", 0},
+    {NULL, NULL, NULL, NULL, NULL, 0},
+};
 
 static int gray, model = GB_MODEL_AUTO;
 
@@ -178,10 +180,5 @@ static void sys_close(void) {
 }
 
 extern const SystemDetector gb_detector;
-static const SettingOption OPTIONS[] = {
-    {"palette", "Palette", "green=Green, as the screen|gray=Gray", 1},
-    {"model", "Model", "auto=From the ROM|dmg=Game Boy|cgb=Game Boy Color|cgb-e=Game Boy Color (CPU E)", 0},
-    {NULL, NULL, NULL, 0},
-};
 const System gb_system = {&gb_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, OPTIONS};
+    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close};
