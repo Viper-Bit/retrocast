@@ -153,7 +153,7 @@ static int run_file(const char *path, int verbose) {
     return passed == count;
 }
 
-/* Reset, an interrupt's entry and vector priority, CLI's one-instruction delay. */
+/* Reset, an interrupt's entry and vector priority, CLI's and RTI's one-instruction delay. */
 static int self_test(void) {
     int failures = 0;
 #define CHECK(cond) do { if (!(cond)) { printf("FAIL line %d: %s\n", __LINE__, #cond); failures++; } } while (0)
@@ -174,11 +174,18 @@ static int self_test(void) {
     c.p |= HUC_FLAG_T | HUC_FLAG_D;
     uint64_t before = c.cycles;
     huc6280_step(&c);  /* the timer first */
-    CHECK(c.cycles - before == 8 && c.pc == 0x5678 && c.s == 0xFC && c.p == HUC_FLAG_I);
+    CHECK(c.cycles - before == 7 && c.pc == 0x5678 && c.s == 0xFC && c.p == HUC_FLAG_I);
     CHECK(mem[0x1F01FF] == 0xE0 && mem[0x1F01FE] == 0x02 && mem[0x1F01FD] == (HUC_FLAG_T | HUC_FLAG_D));
     c.p &= ~HUC_FLAG_I, c.irq = HUC_IRQ1, c.pending = HUC_TIMER | HUC_IRQ1;  /* the timer dropped since the sample */
     huc6280_step(&c);
     CHECK(c.pc == 0x1234);
+    mem[0x0010] = 0x40, mem[0x0011] = 0xEA;  /* $E010: RTI, NOP */
+    c.pc = 0xE010, c.p = HUC_FLAG_I, c.irq = HUC_IRQ1, c.pending = 0, c.s = 0xFC;
+    mem[0x1F01FD] = 0, mem[0x1F01FE] = 0x11, mem[0x1F01FF] = 0xE0;
+    huc6280_step(&c);  /* RTI: P comes back after the last sample */
+    CHECK(c.pc == 0xE011 && !(c.p & HUC_FLAG_I) && !c.pending);
+    huc6280_step(&c);  /* so one instruction runs first */
+    CHECK(c.pc == 0xE012 && c.pending == HUC_IRQ1);
     if (!failures) puts("self: all checks passed");
     return failures == 0;
 }

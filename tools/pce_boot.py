@@ -5,7 +5,8 @@ MAME's pce (tg16 for "(USA" names), and how much of the picture matches.
 
 FOLDER holds .pce files (the library's .7z unpacked). OUT gets ours/, mame/
 and boot.csv: per game the share of pixels within 12 of MAME's per channel
-(MAME's 3-to-8-bit colour levels differ slightly), the mean difference, and
+(MAME's 3-to-8-bit colour levels differ slightly), the same among the pixels
+not black in both (lit), the mean difference, and
 the alignment found (MAME pixels per ours, x offset, line offset). MAME's
 snapshot is 1088 wide with the border; ours is the display at its own width.
 Runs that exist are reused: delete OUT to run again.
@@ -22,8 +23,10 @@ TOLERANCE = 12
 
 
 def compare(ours, mame):
-    """(match, mean difference, k, x, dy) for two RGB arrays (numpy, h x w x 3):
-    MAME's columns k apart from x, lines shifted by dy, as best they fit."""
+    """(match, mean difference, k, x, dy, lit) for two RGB arrays (numpy, h x w x 3):
+    MAME's columns k apart from x, lines shifted by dy, as best they fit. lit: the
+    match over the pixels not black in both, so that a blank picture matches none of
+    a dark one (1 when both are black)."""
     import numpy as np
     o, m = ours.astype(np.int16), mame.astype(np.int16)
     h, w = o.shape[:2]
@@ -49,7 +52,9 @@ def compare(ours, mame):
     o = o[:, left:left + mm.shape[1]]
     a, b = o[max(0, dy):h + min(0, dy)], mm[max(0, -dy):h + min(0, -dy)]
     diff = np.abs(a - b)
-    return float((diff.max(2) <= TOLERANCE).mean()), float(diff.mean()), k, x, dy
+    same = diff.max(2) <= TOLERANCE
+    lit = np.maximum(a, b).max(2) > TOLERANCE
+    return float(same.mean()), float(diff.mean()), k, x, dy, float(same[lit].mean()) if lit.any() else 1.0
 
 
 def main():
@@ -93,20 +98,22 @@ def main():
     with ThreadPoolExecutor(6) as ex:
         m_paths = list(ex.map(mame, range(len(games))))
     rows = []
-    matches = []
+    matches, lits = [], []
     for i, g in enumerate(games):
         if not o_paths[i] or not m_paths[i]:
-            rows.append([i, os.path.basename(g), "", "", "", "", "", "no picture"])
+            rows.append([i, os.path.basename(g), "", "", "", "", "", "", "no picture"])
             continue
         o = np.asarray(Image.open(o_paths[i]).convert("RGB"))
         m = np.asarray(Image.open(m_paths[i]).convert("RGB"))
-        match, diff, k, x, dy = compare(o, m)
+        match, diff, k, x, dy, lit = compare(o, m)
         matches.append(match)
-        rows.append([i, os.path.basename(g), "%.3f" % match, "%.1f" % diff, k, x, dy, "" if o.std() else "blank"])
+        lits.append(lit)
+        rows.append([i, os.path.basename(g), "%.3f" % match, "%.1f" % diff, k, x, dy, "%.3f" % lit,
+                     "" if o.std() else "both blank" if not m.std() else "blank"])
     with open(os.path.join(a.out, "boot.csv"), "w", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerows([["i", "game", "match", "diff", "k", "x", "dy", "note"]] + rows)
+        csv.writer(f).writerows([["i", "game", "match", "diff", "k", "x", "dy", "lit", "note"]] + rows)
     for t in (1.0, 0.95, 0.5):
-        print("match >= %.2f: %d of %d" % (t, sum(v >= t for v in matches), len(rows)))
+        print("match >= %.2f: %d of %d, of the lit pixels: %d" % (t, sum(v >= t for v in matches), len(rows), sum(v >= t for v in lits)))
 
 
 if __name__ == "__main__":

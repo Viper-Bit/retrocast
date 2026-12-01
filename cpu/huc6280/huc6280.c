@@ -130,8 +130,8 @@ static const char *const SPECIAL[][12] = {
      "lo |= @F << 8;", "idle(c);", "@J lo;"},
     {"RTS", "@R;", "idle(c);", "uint16_t lo = pull(c);", "lo |= pull(c) << 8;", "idle(c);", "idle(c);",
      "@J (uint16_t)(lo + 1);"},
-    {"RTI", "@R;", "idle(c);", "c->p = pull(c) & ~HUC_FLAG_B;", "uint16_t lo = pull(c);",
-     "lo |= pull(c) << 8;", "idle(c);", "@J lo;"},
+    {"RTI", "@R;", "idle(c);", "uint8_t p = pull(c) & ~HUC_FLAG_B;", "uint16_t lo = pull(c);",
+     "lo |= pull(c) << 8;", "idle(c);", "c->p = p;", "@J lo;"},  /* P after the last sample: one instruction runs before the next interrupt */
     {"BRA", "int8_t off = (int8_t)@F;", "idle(c);", "idle(c);", "@J (uint16_t)(@P + off);"},
     {"BSR", "int8_t off = (int8_t)@F;", "idle(c);", "push(c, (uint16_t)(@P - 1) >> 8);",
      "push(c, (uint16_t)(@P - 1) & 0xFF);", "idle(c);", "idle(c);", "idle(c);", "@J (uint16_t)(@P + off);"},

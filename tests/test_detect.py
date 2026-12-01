@@ -141,11 +141,9 @@ class TestDetect(unittest.TestCase):
 
     def test_c_detectors(self):
         built_ids = subprocess.run([RUNNER, "--systems"], capture_output=True, text=True).stdout.split()
-        if not (set(CMAKE_ID.values()) - {"pce"}).issubset(built_ids):  # opt-in
+        if not set(CMAKE_ID.values()).issubset(built_ids):
             self.skipTest("needs every system built (SYSTEMS), not " + " ".join(built_ids))
         for i, (name, data, want) in enumerate(CASES):
-            if want == "pce" and want not in built_ids:
-                continue
             with self.subTest(file=name, want=want):
                 r = subprocess.run([RUNNER, self.write(i, name, data)], capture_output=True, text=True)
                 if want is None:
