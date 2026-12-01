@@ -23,6 +23,20 @@ class TestRecompiledRandom(unittest.TestCase):
         share = float(re.search(r"coverage: ([\d.]+)%", r.stdout).group(1))
         self.assertGreater(share, 99.9, r.stdout)
 
+    def test_embedded(self):
+        """The ROM the program embeds (EMBED_ROM) is the file."""
+        r = subprocess.run([RUNNER, "-", "300", "-", "--diff"], capture_output=True, text=True, timeout=180)
+        self.assertIn("diff: 300 frames, no difference", r.stdout, r.stdout + r.stderr)
+        # a picture each, the same
+        with tempfile.TemporaryDirectory() as d:
+            pictures = []
+            for rom in (ROM, "-"):
+                path = os.path.join(d, "p.ppm")
+                subprocess.run([RUNNER, rom, "60", path], check=True, capture_output=True, timeout=180)
+                with open(path, "rb") as f:
+                    pictures.append(f.read())
+            self.assertEqual(pictures[0], pictures[1])
+
     def test_state(self):
         """Saved, loaded and run on: into the interpreter, the same machine and
         back; then states that must be refused."""

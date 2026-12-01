@@ -5,6 +5,7 @@
  * PCE_WAV=PATH: the sound, as a WAV (stereo, PSG_RATE). PCE_REGION=japan:
  * a PC Engine's region bit (default: a TurboGrafx-16's, pce.h).
  * PCE_SIX=1: six-button pads.
+ * ROM "-": the one a recompiled program embeds.
  * OUT.ppm "-": no picture. Anywhere after it: --play (scripted pad: Run and
  * I taps, then Right and I), --misses FILE (the ROM code interpreted, for
  * pcerecomp), --diff (the interpreter alongside, the whole machine compared
@@ -19,6 +20,7 @@
 #include "capture.h"
 #include "file.h"
 #include "pce.h"
+#include "recomp_rt.h"
 
 static Pce m, reference, fresh;
 
@@ -102,7 +104,10 @@ int main(int argc, char **argv) {
         return 2;
     }
     size_t size;
-    uint8_t *data = file_read(argv[1], &size);
+    const PceRecompProgram *p = pce_recomp_program;
+    const int embedded = !strcmp(argv[1], "-") && p && p->rom;
+    uint8_t *data = embedded ? malloc(size = p->rom_size) : file_read(argv[1], &size);
+    if (data && embedded) memcpy(data, p->rom, size);
     if (!data || pce_load(&m, data, size)) {
         fprintf(stderr, "%s: not a HuCard image\n", argv[1]);
         return 1;
@@ -174,11 +179,8 @@ int main(int argc, char **argv) {
         printf("coverage: %.3f%%\n", total ? 100.0 * (double)m.cycles_native / total : 0.0);
     }
     if (misses) {
-        FILE *f = fopen(misses, "w");
-        if (!f) { perror(misses); return 1; }
-        for (size_t i = 0, n = pce_code_index((unsigned)(m.rom_size / 0x2000), 0); i < n; i++)
-            if (m.misses[i]) fprintf(f, "MISS $%04X page %u\n", (unsigned)(i & 0xFFFF), (unsigned)(i >> 16));
-        if (fclose(f)) { perror(misses); return 1; }
+        FILE *f = fopen(misses, "w");  /* a trace starts empty */
+        if (!f || fclose(f) || pce_misses_save(&m, misses)) { perror(misses); return 1; }
         free(m.misses);
     }
     if (state) r |= check_state(state, frames), pce_free(&fresh);

@@ -14,6 +14,9 @@ typedef struct {
     /* The block with the instruction at pc, its 8 KB of addresses holding
      * ROM page `page`; NULL when that instruction was not recompiled. */
     PceRecompFn (*lookup)(uint16_t pc, unsigned page);
+    const char *rom_name;  /* the ROM's file name */
+    const uint8_t *rom;    /* the ROM, embedded; NULL if not (EMBED_ROM=OFF) */
+    size_t rom_size;
 } PceRecompProgram;
 
 /* Defined by the generated code; NULL in interpreter-only builds. */

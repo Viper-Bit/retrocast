@@ -87,6 +87,9 @@ void pce_map(Pce *m);  /* sets the pointers into the machine: after a load, also
 int pce_state_save(const Pce *m, const char *path);
 int pce_state_load(Pce *m, const char *path, char *err, size_t errlen);
 /* ROM code is known by its 8 KB page in the file and its address. */
+/* Writes m->misses to path as pcerecomp reads them, with what the file
+ * already lists; only when there is more than that. 0, or -1. */
+int pce_misses_save(Pce *m, const char *path);
 static inline size_t pce_code_index(unsigned page, uint16_t pc) { return (size_t)page << 16 | pc; }
 /* The ROM page mapped at address a, or ~0u when that is not ROM. */
 static inline unsigned pce_page_at(const Pce *m, uint16_t a) {
