@@ -19,6 +19,8 @@ A change to `site/` reaches the site with the next release, or run the workflow.
     python tools/site_data.py cps2 "<ROM-FOLDER>"
     python tools/site_data.py neogeo "<ROM-FOLDER>"
     python tools/site_data.py pce "<ROM-FOLDER>"
+    python tools/site_data.py atari7800 "<ROM-FOLDER>"
+    python tools/site_data.py atari5200 "<ROM-FOLDER>"    (the BIOS in it, also as a .7z)
     python tools/site_data.py mastersystem "D:/roms/Sega - Master System - Mark III" --upload
 
 It runs every game in the system's headless program (`build/`), writes

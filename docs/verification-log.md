@@ -11,7 +11,9 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [CPS-1](../systems/cps1/docs/verification-log.md),
 [CPS-2](../systems/cps2/docs/verification-log.md),
 [Neo Geo](../systems/neogeo/docs/verification-log.md),
-[PC Engine](../systems/pce/docs/verification-log.md).
+[PC Engine](../systems/pce/docs/verification-log.md),
+[Atari 7800](../systems/atari7800/docs/verification-log.md),
+[Atari 5200](../systems/atari5200/docs/verification-log.md).
 
 ## 2026-11-22 · One program for every system: retrocast, system detection
 - **Same output**: every generated file of a build of all systems (the

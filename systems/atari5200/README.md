@@ -1,0 +1,41 @@
+# Atari 5200
+
+The Atari 5200 part of [retrocast](../../README.md): `retrocast` plays a
+cartridge, `atari5200_headless` runs one without a window, and
+`atari5200recomp` recompiles one (through `-DROMS`, see the
+[root README](../../README.md#recompiling-a-game)).
+
+## Status
+- **BIOS**: the console's own (2 KB, CRC `4248d3e3`; the two-port console's
+  `c2ba2613` is taken too) in the game's folder or beside the program, under any
+  name, also in a zip. A recompiled game needs it too.
+- **Cartridges**: 4 to 32 KB, the two-chip 16 KB boards, the 40 KB Bounty Bob
+  board and the 64 to 512 KB Super Carts (those with a CART header). 180 of the
+  181 in the No-Intro set show a picture.
+- **Recompiled**: the code reached by a trace of scripted play and by your own
+  play (`NAME.misses`), but not the BIOS; `--diff` compares the machine with the
+  interpreter after every block and frame. All 181 cartridges ran 900 frames
+  without a difference, a median of 75% of their cycles recompiled. No faster
+  than the interpreter yet (#71).
+- **Picture and sound**: ANTIC and GTIA, a line at a time, so a change within a
+  line shows on the next; POKEY. NTSC, in MAME's colors.
+- **Saves**: save states (F2, F4).
+- **Not yet**: the trackball, analog sticks (the D-pad gives the ends and the
+  center), players 3 and 4.
+
+## Controls
+Upper fire button = A (keyboard X), lower = B (Z), Start (Enter), Pause = Select
+(Right Shift), `*` and `#` = L and R (Q and W), Reset = X or Y (S or A), the
+keypad's digits = the keyboard's (not kept in recordings).
+
+## Playing and testing
+```
+cmake -S . -B build -DSYSTEMS=atari5200 -DTESTS=ON
+cmake --build build --config Release
+build/retrocast path/to/game.a52
+build/atari5200_headless path/to/5200.rom path/to/game.a52 900 --play --ppm last.ppm
+ctest --test-dir build -C Release -R ^atari5200_
+```
+
+## Docs
+- [docs/verification-log.md](docs/verification-log.md): what was checked, and how

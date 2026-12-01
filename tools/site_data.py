@@ -8,7 +8,7 @@ WebP title screen per game into DIR/SYSTEM/ (never committed). --upload puts
 DIR's systems into site-images.zip on the release "site-images" (the other
 systems are kept from it), which the Pages workflow downloads. Needs Pillow; 7-Zip for .7z archives.
 """
-import argparse, concurrent.futures, datetime, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile
+import argparse, concurrent.futures, datetime, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
@@ -25,6 +25,8 @@ SYSTEMS = {
     "cps2": ("cps2_headless", (".zip",), 1950, False),
     "neogeo": ("neogeo_headless", (".zip",), 1184, False),
     "pce": ("pce_headless", (".pce",), 1200, False),
+    "atari7800": ("atari7800_headless", (".a78", ".bin"), 900, True),
+    "atari5200": ("atari5200_headless", (".a52", ".bin", ".car"), 900, True),
 }
 STOPPED = re.compile(r"\bhalted\b|jammed=1|result: (halted|locked)")
 RANK = {"ok": 0, "partial": 1, "no": 2}
@@ -112,6 +114,8 @@ def input_variants(system):
         return [["--play", "1"]]  # the NES's --play takes a seed
     if system == "genesis":
         return [[], [a for f in (300, 500, 700, 900, 1100, 1500, 2000, 2500, 3000) for a in ("--press", f"{f}:08")]]
+    if system in ("atari7800", "atari5200"):  # left alone first, as the Genesis
+        return [[], ["--play"]]
     return [["--play"]]
 
 
@@ -126,10 +130,34 @@ def pick_rom(folder, exts):
     return max(found, key=os.path.getsize) if found else None
 
 
+A52_BIOS = {"path": None}  # set by make()
+
+
+def find_a52_bios(folders, tmp):
+    """The Atari 5200's BIOS in folders, by its CRC, also inside a .7z or .zip named as one."""
+    for folder in folders:
+        for f in sorted(os.listdir(folder)):
+            path = os.path.join(folder, f)
+            if "BIOS" in f and f.lower().endswith((".7z", ".zip")):
+                work = tempfile.mkdtemp(dir=tmp)
+                subprocess.run([SEVENZIP, "e", "-y", "-o" + work, path], capture_output=True)
+                candidates = [os.path.join(work, n) for n in os.listdir(work)]
+            else:
+                candidates = [path] if os.path.isfile(path) else []
+            for c in candidates:
+                if os.path.getsize(c) == 2048:
+                    with open(c, "rb") as fh:
+                        if zlib.crc32(fh.read()) == 0x4248D3E3:
+                            return c
+    raise FileNotFoundError("the Atari 5200's BIOS (2 KB, CRC 4248d3e3) is not in " + ", ".join(folders))
+
+
 def command(system, rom, frames, ppm):
     exe = os.path.join(BUILD, SYSTEMS[system][0] + EXE)
     if system == "pce":
         return [exe, rom, str(frames), ppm]
+    if system == "atari5200":
+        return [exe, A52_BIOS["path"], rom, str(frames), "--ppm", ppm]
     return [exe, rom, "--frames", str(frames), "--ppm", ppm]
 
 
@@ -299,6 +327,9 @@ def make(system, folders, frames=None, images=None):
         groups = group(list(games))
     result = {}
     with tempfile.TemporaryDirectory() as tmp, concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as ex:
+        if system == "atari5200":
+            A52_BIOS["path"] = find_a52_bios(folders, tmp)
+
         def job(gid):
             st, ppm, _ = run_one(system, games[gid], frames, tmp)
             img = None

@@ -109,3 +109,13 @@ run with nothing new left the file alone. `AUTO_HINTS` now traces scripted play
 `NAME.misses` beside the program is always read: it replaces the hand-made
 `NAME.trace` the P4 section describes. Not checked: MSVC and the Makefile
 generators with a game (CI builds the fixture with gcc, clang and MSVC).
+
+## P8 release (#71)
+
+In the default `SYSTEMS`, the kit, the docs and the site. `make_release.py` with
+MSVC built SDL3 and every program, recompiled a cartridge made in the check with
+the staged kit, ran it with `--diff`, ran the headless program, and packed the
+archive. `tools/site_data.py` over the No-Intro folder (no upload): 68 of 70 games
+boot. Pole Position II's beta is in the
+same entry as the release, which boots. The diagnostic cartridge counts as
+partial (two colors or fewer) and the development card as not yet. Not checked: the release build on Linux and macOS.

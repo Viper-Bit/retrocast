@@ -156,6 +156,34 @@ def tiny_pce_rom(path):
         f.write(rom)
 
 
+def tiny_a78_rom(path):
+    """A 16 KB Atari 7800 cartridge with its header: a loop that counts in RAM."""
+    rom = bytearray(0x4000)
+    rom[:6] = bytes([0xEE, 0x00, 0x18, 0x4C, 0x00, 0xC0])  # loop: INC $1800; JMP loop
+    for vector in range(0x3FFA, 0x4000, 2):
+        rom[vector:vector + 2] = bytes([0x00, 0xC0])
+    header = bytearray(128)
+    header[0] = 1
+    header[1:10] = b"ATARI7800"
+    header[49:53] = len(rom).to_bytes(4, "big")
+    with open(path, "wb") as f:
+        f.write(header + rom)
+
+
+def tiny_a52_rom(path, bios):
+    """A 32 KB Atari 5200 cartridge that counts in RAM, and a BIOS that starts it."""
+    rom = bytearray(0x8000)
+    rom[:6] = bytes([0xEE, 0x00, 0x10, 0x4C, 0x00, 0x40])  # loop: INC $1000; JMP loop
+    rom[0x7FFE:] = bytes([0x00, 0x40])
+    with open(path, "wb") as f:
+        f.write(rom)
+    boot = bytearray(0x800)
+    boot[:3] = bytes([0x6C, 0xFE, 0xBF])  # JMP ($BFFE)
+    boot[0x7FA:] = bytes([0x00, 0xF8] * 3)
+    with open(bios, "wb") as f:
+        f.write(boot)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True, help="archive and folder name")
@@ -209,6 +237,10 @@ def main():
     tiny_atari_rom(atari_rom)
     pce_rom = os.path.join(work, "kit_check_pce.pce")
     tiny_pce_rom(pce_rom)
+    a78_rom = os.path.join(work, "kit_check_a78.a78")
+    tiny_a78_rom(a78_rom)
+    a52_rom, a52_bios = os.path.join(work, "kit_check_a52.a52"), os.path.join(work, "kit_check_a52.bios")
+    tiny_a52_rom(a52_rom, a52_bios)
     kit_build = os.path.join(work, "kit-build")
     cps2_image = os.path.join(work, "kit_check_cps2.op")
     cps2_source = os.path.join(work, "kit_check_cps2.c")
@@ -220,7 +252,7 @@ def main():
     with open(neogeo_code, "wb") as f:
         f.write(bytes.fromhex("0010f30000000100").ljust(0x100, bytes(1)) + bytes.fromhex("702a60fe").ljust(0x100, bytes(1)))
     run(os.path.join(stage, "neogeorecomp" + EXE), neogeo_code, os.path.join(work, "kit_check_neogeo.c"))
-    cmake_build(kit, kit_build, "-DROMS=" + ";".join((rom, gb_rom, md_rom, atari_rom, sms_rom, gg_rom, pce_rom)))
+    cmake_build(kit, kit_build, "-DROMS=" + ";".join((rom, gb_rom, md_rom, atari_rom, sms_rom, gg_rom, pce_rom, a78_rom, a52_rom)))
     run(os.path.join(kit_build, "kit_check_headless" + EXE), "--frames", "30")
     run(os.path.join(stage, "nes_headless" + EXE), rom, "--frames", "30")
     run(os.path.join(kit_build, "kit_check_gb_headless" + EXE), gb_rom, "--frames", "30", "--diff")
@@ -235,6 +267,10 @@ def main():
     run(os.path.join(stage, "atari2600_headless" + EXE), atari_rom, "--frames", "2")
     run(os.path.join(kit_build, "kit_check_pce_headless" + EXE), "-", "30", "-", "--diff")
     run(os.path.join(stage, "pce_headless" + EXE), pce_rom, "30", "-")
+    run(os.path.join(kit_build, "kit_check_a78_headless" + EXE), "--embedded", "--frames", "30", "--diff")
+    run(os.path.join(stage, "atari7800_headless" + EXE), a78_rom, "--frames", "30")
+    run(os.path.join(kit_build, "kit_check_a52_headless" + EXE), "--embedded", a52_bios, "30", "--diff")
+    run(os.path.join(stage, "atari5200_headless" + EXE), a52_bios, a52_rom, "30")
 
     # 5. archive
     os.makedirs(a.out, exist_ok=True)
