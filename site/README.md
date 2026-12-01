@@ -26,7 +26,9 @@ It runs every game in the system's headless program (`build/`), writes
 (256 px WebP, about 8 KB, marked "© its owner"). `--upload` updates
 `site-images.zip` on the release: the systems with data in `site-images/` are
 replaced, and every other system is kept as it was, so the folder may hold just
-the system you refreshed. The upload redeploys the site; nothing to commit.
+the system you refreshed. The upload does not redeploy the site: the list
+appears with the next published release, or when the workflow is run by hand in
+an exception. Nothing to commit.
 
 ## Building it locally
 

@@ -370,8 +370,7 @@ def upload(images):
                        check=True)
     subprocess.run(["gh", "release", "upload", "site-images", z, "--clobber"], check=True)
     print("uploaded", z)
-    # replacing an asset fires no release event: start the site build by hand
-    subprocess.run(["gh", "workflow", "run", "pages.yml"])
+    # no site build: the next published release shows it (or, by exception, the workflow run by hand)
 
 
 def main(argv):
