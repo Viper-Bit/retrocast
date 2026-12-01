@@ -1,5 +1,5 @@
 cpu6502_library(atari5200_cpu a52_)
-add_library(atari5200_core STATIC runtime/antic.c runtime/cart.c runtime/gtia.c runtime/machine.c)
+add_library(atari5200_core STATIC runtime/antic.c runtime/cart.c runtime/gtia.c runtime/detect.c runtime/machine.c runtime/a52_palette.c)
 target_include_directories(atari5200_core PUBLIC runtime)
 target_link_libraries(atari5200_core PUBLIC atari5200_cpu cpu6502_profile core)
 add_executable(atari5200_headless tests/headless.c)
@@ -8,6 +8,10 @@ target_link_libraries(atari5200_headless PRIVATE atari5200_core)
 
 add_executable(atari5200recomp recomp/main.c)
 target_link_libraries(atari5200recomp PRIVATE atari5200_core cpu6502_recomp)
+
+if(FRONTEND)
+    frontend_system(atari5200 atari5200_core)  # in retrocast
+endif()
 
 function(atari5200_recompile name rom)
     get_filename_component(rom "${rom}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")

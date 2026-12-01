@@ -97,13 +97,44 @@ static void tick(A78Machine *m, unsigned clocks) {
     }
 }
 
+/* INPT0-5. A two-button joystick (Proline) puts button 1 on INPT1 and button
+ * 2 on INPT0 (INPT3 and INPT2 for the second), high when pressed; both pull
+ * INPT4 (INPT5) low, unless the game turns that off by driving the port B
+ * line 2 (4) low. */
+static uint8_t buttons(const A78Machine *m, unsigned reg, uint8_t open_bus) {
+    unsigned pad = reg < 12 ? (reg - 8) / 2 : reg - 12;
+    unsigned level;
+    if (reg < 12) level = m->pads[pad] & (reg & 1 ? A78_BUTTON1 : A78_BUTTON2);
+    else {
+        unsigned line = pad ? 16 : 4;
+        int separate = (m->riot.ddr_b & line) && !(m->riot.out_b & line);
+        level = separate || !(m->pads[pad] & (A78_BUTTON1 | A78_BUTTON2));
+    }
+    return (uint8_t)((open_bus & 0x7f) | (level ? 0x80 : 0));
+}
+
+void a78_input(A78Machine *m, uint8_t pad0, uint8_t pad1, uint8_t switches) {
+    static const uint8_t lines[4] = {0x80, 0x40, 0x20, 0x10}; /* right, left, down, up */
+    m->pads[0] = pad0;
+    m->pads[1] = pad1;
+    m->riot.input_a = 0xff;
+    for (unsigned i = 0; i < 4; ++i) {
+        if (pad0 & (1u << i)) m->riot.input_a &= (uint8_t)~lines[i];
+        if (pad1 & (1u << i)) m->riot.input_a &= (uint8_t)~(lines[i] >> 4);
+    }
+    /* RESET, SELECT and PAUSE read 0 pressed; a difficulty switch reads 1 in position A. */
+    m->riot.input_b = (uint8_t)(0x3f & ~(switches & (A78_RESET | A78_SELECT | A78_PAUSE)));
+    m->riot.input_b |= switches & (A78_LEFT_A | A78_RIGHT_A);
+}
+
 uint8_t cpu_read(Cpu *cpu, uint16_t a) {
     A78Machine *m = cpu->bus;
     a = io_address(a);
     while (m->wsync) tick(m, 1);
     tick(m, a < 0x20 || (a >= 0x280 && a < 0x2a0) || riot_ram(a) ? 6 : 4);
     uint8_t value;
-    if (a < 0x20) value = a26_tia_read(&m->tia, a, cpu->open_bus);
+    if (a < 0x20 && (a & 15) >= 8 && (a & 15) < 14) value = buttons(m, a & 15, cpu->open_bus);
+    else if (a < 0x20) value = a26_tia_read(&m->tia, a, cpu->open_bus);
     else if (a == 0x28) value = (m->line < 16 || m->line >= vblank_start(m)) ? 0x80 : 0;
     else if ((a >= 0x280 && a < 0x2a0) || riot_ram(a)) value = a26_riot_read(&m->riot, a);
     else value = memory(m, a);
@@ -157,6 +188,7 @@ int a78_init_with_pokey(A78Machine *m, const uint8_t *rom, size_t size, A78CartT
     m->cpu.decimal_enabled = 1;
     a26_riot_init(&m->riot);
     a26_tia_init(&m->tia);
+    a78_input(m, 0, 0, 0);
     if (pal) m->tia.color_rate = 3546894;
     cpu_reset(&m->cpu);
     return 0;

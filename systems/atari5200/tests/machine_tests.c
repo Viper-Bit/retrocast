@@ -153,7 +153,39 @@ static int recompiler_fetch_guards(void) {
     return 0;
 }
 
+static int input(void) {
+    static uint8_t cart[32768];
+    memset(cart, 0x02, sizeof cart); /* the CPU jams: only the machine runs */
+    memset(bios, 0x02, sizeof bios);
+    CHECK(a52_init(&machine, cart, sizeof cart, bios, sizeof bios) == 0);
+    CHECK(cpu_read(&machine.cpu, 0xe800) == A52_POT_CENTER && cpu_read(&machine.cpu, 0xe807) == A52_POT_CENTER);
+    CHECK(cpu_read(&machine.cpu, 0xe808) == 0 && cpu_read(&machine.cpu, 0xe80f) == 0xff);
+    CHECK(cpu_read(&machine.cpu, 0xc010) == 1);
+    A52Pad pads[4] = {{A52_POT_MIN, A52_POT_MAX, 1, 0, 0x39}, {A52_POT_CENTER, A52_POT_CENTER, 0, 1, 0},
+                      {A52_POT_CENTER, A52_POT_CENTER, 0, 0, 0}, {A52_POT_CENTER, A52_POT_CENTER, 0, 0, 0}};
+    a52_input(&machine, pads);
+    CHECK(cpu_read(&machine.cpu, 0xe800) == A52_POT_MIN && cpu_read(&machine.cpu, 0xe801) == A52_POT_MAX);
+    CHECK(cpu_read(&machine.cpu, 0xc010) == 0 && cpu_read(&machine.cpu, 0xc011) == 1);
+    cpu_write(&machine.cpu, 0xe80f, 3);
+    cpu_write(&machine.cpu, 0xe80e, POKEY_IRQ_KEY | POKEY_IRQ_BREAK);
+    cpu_write(&machine.cpu, 0xc01f, 4); /* the first controller's keypad */
+    a52_frame(&machine);
+    CHECK(machine.sample_count > 700);
+    CHECK(cpu_read(&machine.cpu, 0xe809) == 0x39 && cpu_read(&machine.cpu, 0xe80f) == 0xfb);
+    CHECK((cpu_read(&machine.cpu, 0xe80e) & 0xc0) == 0x80 && machine.cpu.irq);
+    cpu_write(&machine.cpu, 0xe80e, 0);
+    cpu_write(&machine.cpu, 0xe80e, POKEY_IRQ_KEY | POKEY_IRQ_BREAK);
+    a52_frame(&machine); /* held: no second interrupt */
+    CHECK((cpu_read(&machine.cpu, 0xe80e) & 0xc0) == 0xc0);
+    cpu_write(&machine.cpu, 0xc01f, 5); /* the second one's: its lower fire button */
+    a52_frame(&machine);
+    CHECK(cpu_read(&machine.cpu, 0xe80f) == 0xf7 && (cpu_read(&machine.cpu, 0xe80e) & 0xc0) == 0x40);
+    return 0;
+}
+
 int main(void) {
+    CHECK(input() == 0);
+    memset(bios, 0, sizeof bios);
     int regressions = mode3_descenders();
     regressions |= bitmap_dma_replay();
     regressions |= hires_collisions();

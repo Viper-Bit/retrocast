@@ -77,7 +77,12 @@ void pokey_tick(Pokey *chip) {
 }
 
 uint8_t pokey_read(const Pokey *chip, unsigned reg) {
-    switch (reg & 15) {
+    reg &= 15;
+    if (reg < 8) return (uint8_t)~chip->pot[reg];
+    switch (reg) {
+    case 8: return (uint8_t)~chip->allpot;
+    case 9: return (uint8_t)~chip->key;
+    case 15: return (uint8_t)~chip->skstat;
     case 10:
         if (!(chip->skctl & 3)) return 255;
         return (uint8_t)(chip->audctl & POLY9 ? chip->poly9 : chip->poly17 >> 8);
@@ -103,7 +108,7 @@ void pokey_write(Pokey *chip, unsigned reg, uint8_t value) {
         chip->filter[0] = chip->filter[1] = 1;
         break;
     case 14:
-        chip->irq_enable = value & 7;
+        chip->irq_enable = value & 0xc7;
         chip->irq_pending &= chip->irq_enable;
         break;
     case 15:
@@ -128,6 +133,10 @@ unsigned pokey_level(const Pokey *chip) {
         if (signal || (control & VOLUME_ONLY)) level += control & 15;
     }
     return level;
+}
+
+void pokey_raise(Pokey *chip, uint8_t irq) {
+    chip->irq_pending |= chip->irq_enable & irq;
 }
 
 int pokey_irq(const Pokey *chip) {

@@ -1,6 +1,6 @@
 cpu6502_library(atari7800_cpu a78_)
 
-add_library(atari7800_core STATIC runtime/cart.c runtime/image.c runtime/machine.c runtime/maria.c runtime/a78_palette.c
+add_library(atari7800_core STATIC runtime/cart.c runtime/image.c runtime/machine.c runtime/maria.c runtime/detect.c runtime/a78_palette.c
     ../atari2600/runtime/tia.c ../atari2600/runtime/riot.c)
 target_include_directories(atari7800_core PUBLIC runtime ../atari2600/runtime)
 target_link_libraries(atari7800_core PUBLIC atari7800_cpu cpu6502_profile core)
@@ -17,6 +17,10 @@ target_link_libraries(atari7800_headless PRIVATE atari7800_compat)
 
 add_executable(atari7800recomp recomp/main.c)
 target_link_libraries(atari7800recomp PRIVATE atari7800_core cpu6502_recomp)
+
+if(FRONTEND)
+    frontend_system(atari7800 atari7800_core)  # in retrocast
+endif()
 
 function(atari7800_recompile name rom)
     get_filename_component(rom "${rom}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")

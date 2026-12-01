@@ -16,7 +16,7 @@ from tests.games import ROOT, built
 BUILD = os.environ.get("NES_BUILD", os.path.join(ROOT, "build"))
 EXE = ".exe" if os.name == "nt" else ""
 RUNNER = os.path.join(BUILD, "system_detect" + EXE)
-CMAKE_ID = {"nes": "nes", "gb": "gb", "genesis": "md", "atari2600": "a26", "mastersystem": "sms", "gamegear": "gg", "cps1": "cps1", "pce": "pce"}
+CMAKE_ID = {"nes": "nes", "gb": "gb", "genesis": "md", "atari2600": "a26", "mastersystem": "sms", "gamegear": "gg", "cps1": "cps1", "pce": "pce", "atari7800": "a78", "atari5200": "a52"}
 LOGO = bytes.fromhex("ceed6666cc0d000b03730083000c000d0008111f8889000edccc6ee6ddddd999"
                      "bbbb67636e0eecccdddc999fbbb9333e")
 
@@ -63,6 +63,17 @@ def pce(vector=0xE0, header=0, banks=32):
     rom = bytearray(header + banks * 0x2000)
     rom[header + 0x1FFF] = vector
     return bytes(rom)
+
+
+def a78():
+    rom = bytearray(128 + 4096)
+    rom[1:10] = b"ATARI7800"
+    rom[49:53] = (4096).to_bytes(4, "big")
+    return bytes(rom)
+
+
+def car(mapper):
+    return b"CART" + mapper.to_bytes(4, "big") + bytes(8 + 4096)
 
 
 def nes():
@@ -113,6 +124,14 @@ CASES = [  # file name, bytes, expected id (None: refused)
     ("odd.pce", pce()[:-1], None),
     ("game.bin", pce(), None),  # weak: .pce or --system
     ("game.sms", pce(banks=4), "sms"),
+    ("signed.bin", a78(), "a78"),
+    ("raw.a78", bytes(4096), "a78"),
+    ("banked.a78", bytes(131072), "a78"),
+    ("odd.a78", bytes(4095), None),
+    ("raw.a52", bytes(4096), "a52"),
+    ("raw.5200", bytes(40960), "a52"),
+    ("supported.car", car(20), "a52"),
+    ("unsupported.car", car(255), None),
     ("both.nes", both_headers(), "nes"),  # two sure answers, the extension decides
     ("both.rom", both_headers(), None),  # two sure answers, nothing decides: --system
     ("random.bin", bytes(range(256)) * 5, None),
@@ -219,37 +238,6 @@ class TestDetect(unittest.TestCase):
 CPS1 = os.environ.get("CPS1_ROMS_DIR", os.path.join(ROOT, "roms", "CAPCOM - Play System I"))
 CPS2_ZIP = os.path.join(os.path.dirname(CPS1), "CAPCOM - Play System II", "sfa.zip")
 SCRIPT = os.path.join(ROOT, "cmake", "detect_system.cmake")
-
-
-class TestAtariCMake(unittest.TestCase):
-    def test_cartridges(self):
-        # The runtime detectors arrive with the Atari frontend. Exercise
-        # only CMake here, including explicit extensions and CART mapper IDs.
-        a78 = bytearray(128 + 4096)
-        a78[1:10] = b"ATARI7800"
-        a78[49:53] = (4096).to_bytes(4, "big")
-        cart = b"CART" + (20).to_bytes(4, "big") + bytes(8 + 4096)
-        unsupported = b"CART" + (255).to_bytes(4, "big") + bytes(8 + 4096)
-        cases = [
-            ("signed.bin", a78, "atari7800"),
-            ("raw.a78", bytes(4096), "atari7800"),
-            ("raw.a52", bytes(4096), "atari5200"),
-            ("raw.5200", bytes(4096), "atari5200"),
-            ("supported.car", cart, "atari5200"),
-            ("unsupported.car", unsupported, None),
-        ]
-        with tempfile.TemporaryDirectory() as directory:
-            for name, data, want in cases:
-                with self.subTest(file=name):
-                    path = os.path.join(directory, name)
-                    with open(path, "wb") as file:
-                        file.write(data)
-                    result = subprocess.run(["cmake", "-DFILE=" + path, "-P", SCRIPT],
-                                            capture_output=True, text=True)
-                    if want is None:
-                        self.assertNotEqual(result.returncode, 0, result.stderr)
-                    else:
-                        self.assertEqual((result.returncode, result.stderr.strip()), (0, want))
 
 
 class TestCps1(unittest.TestCase):

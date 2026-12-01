@@ -2,7 +2,7 @@
 # and systems/*/runtime/detect.c, here for the build's ROMS list, so the
 # build and retrocast agree (tests/test_detect.py runs both on the same
 # files). detect_system(FILE VAR) sets VAR to nes, gb, genesis, atari2600,
-# mastersystem, gamegear, cps1, cps2, neogeo or pce, or stops with a message.
+# mastersystem, gamegear, cps1, cps2, neogeo, pce, atari7800 or atari5200, or stops with a message.
 #   cmake -DFILE=game.bin -P cmake/detect_system.cmake   prints it
 # The CPS-1 game table (systems/cps1/runtime/games.c, or GAMES_C): each
 # game's "CRC:size" list in cps1_files_<id>, its ids in cps1_games. A game
@@ -126,17 +126,6 @@ function(detect_system file out)
     file(READ "${file}" head LIMIT 512 HEX)  # two hex digits a byte
     get_filename_component(ext "${file}" LAST_EXT)
     string(TOLOWER "${ext}" ext)
-    # A78 signature or an explicit cartridge extension. Raw 5200 images
-    # share their sizes with other systems, so require a system extension.
-    if((size GREATER_EQUAL 128 AND head MATCHES "^..415441524937383030") OR ext STREQUAL ".a78")
-        set(${out} atari7800 PARENT_SCOPE)
-        return()
-    elseif(ext STREQUAL ".a52" OR ext STREQUAL ".5200" OR
-           (ext STREQUAL ".car" AND size GREATER_EQUAL 4112 AND
-            head MATCHES "^43415254000000(04|06|07|10|13|14|47|48|49|4a|9f)"))
-        set(${out} atari5200 PARENT_SCOPE)
-        return()
-    endif()
     set(nes 0)
     set(gb 0)
     set(md 0)
@@ -147,6 +136,8 @@ function(detect_system file out)
     set(cps2 0)
     set(neogeo 0)
     set(pce 0)
+    set(a78 0)
+    set(a52 0)
     cps1_table()  # read every time: a table the rule cannot read stops the build
     # CPS-1: a zip holding every file of a game in the table, by CRC and size
     if(ext STREQUAL ".zip" AND size GREATER_EQUAL 22)
@@ -275,6 +266,24 @@ function(detect_system file out)
             endif()
         endif()
     endif()
+    # Atari 7800: the A78 header; without one, whole 4 KB pages, .a78 decides
+    if(size GREATER_EQUAL 128 AND head MATCHES "^..415441524937383030")
+        set(a78 100)
+    elseif(size GREATER 0 AND size LESS_EQUAL 4194304)
+        math(EXPR rest "${size} % 4096")
+        if(rest EQUAL 0)
+            set(a78 10)
+        endif()
+    endif()
+    # Atari 5200: a CART header with a 5200 mapper; without one, a cartridge
+    # size, .a52 or .5200 decides
+    if(size GREATER_EQUAL 4112 AND head MATCHES "^43415254000000")
+        if(head MATCHES "^43415254000000(04|06|07|10|13|14|47|48|49|4a|9f)")
+            set(a52 100)
+        endif()
+    elseif(size EQUAL 4096 OR size EQUAL 8192 OR size EQUAL 16384 OR size EQUAL 32768 OR size EQUAL 40960)
+        set(a52 10)
+    endif()
     # the extension breaks ties (DETECT_EXT_BONUS)
     set(exts_nes ".nes;.fds")
     set(exts_gb ".gb;.gbc")
@@ -286,10 +295,12 @@ function(detect_system file out)
     set(exts_cps2 ".zip")
     set(exts_neogeo ".zip")
     set(exts_pce ".pce")
+    set(exts_a78 ".a78")
+    set(exts_a52 ".a52;.5200;.car")
     set(best "")
     set(best_score 0)
     set(tie "")
-    foreach(id nes gb md a26 sms gg cps1 cps2 neogeo pce)
+    foreach(id nes gb md a26 sms gg cps1 cps2 neogeo pce a78 a52)
         set(s ${${id}})
         if(s GREATER 0 AND ext IN_LIST exts_${id})
             math(EXPR s "${s} + 20")
@@ -318,6 +329,8 @@ function(detect_system file out)
     set(system_cps2 cps2)
     set(system_neogeo neogeo)
     set(system_pce pce)
+    set(system_a78 atari7800)
+    set(system_a52 atari5200)
     set(${out} ${system_${best}} PARENT_SCOPE)
 endfunction()
 

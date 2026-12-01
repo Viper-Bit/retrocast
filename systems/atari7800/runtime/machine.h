@@ -12,6 +12,9 @@ typedef struct {
     uint8_t irq_mask;
 } A78PokeyConfig;
 
+enum { A78_RIGHT = 1, A78_LEFT = 2, A78_DOWN = 4, A78_UP = 8, A78_BUTTON1 = 16, A78_BUTTON2 = 32 };
+enum { A78_RESET = 1, A78_SELECT = 2, A78_PAUSE = 8, A78_LEFT_A = 64, A78_RIGHT_A = 128 };
+
 typedef struct {
     Cpu cpu;
     A78Cart cart;
@@ -27,6 +30,7 @@ typedef struct {
     unsigned clock, line, frames, ri_phase;
     int pal;
     uint8_t control, locked, wsync;
+    uint8_t pads[2];
     Cpu6502RecompRun recomp;
 } A78Machine;
 
@@ -40,6 +44,8 @@ static inline int a78_cart_visible(const A78Machine *m, uint16_t pc) {
 }
 
 int a78_block_ready(A78Machine *m, uint16_t pc);
+/* The joysticks (A78_RIGHT...) and the console's switches (A78_RESET...), from the next cycle on. */
+void a78_input(A78Machine *m, uint8_t pad0, uint8_t pad1, uint8_t switches);
 void a78_frame(A78Machine *m);
 int a78_diff_frame(A78Machine *m, A78Machine *reference);
 #endif

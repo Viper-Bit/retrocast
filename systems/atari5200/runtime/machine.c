@@ -11,11 +11,38 @@ static uint8_t memory(void *bus, uint16_t address) {
     return 0xff;
 }
 
+/* POKEY's keyboard scan takes 64 lines. GTIA's CONSOL picks the controller
+ * whose keypad and lower fire button it sees. */
+static void scan_keys(A52Machine *m) {
+    const A52Pad *pad = &m->pads[m->gtia.reg[0x1f] & 3];
+    m->pokey.skstat = (uint8_t)((pad->key ? 4 : 0) | (pad->fire2 ? 8 : 0));
+    if (pad->key && pad->key != m->scanned_key) {
+        m->pokey.key = (uint8_t)~pad->key;
+        pokey_raise(&m->pokey, POKEY_IRQ_KEY);
+    }
+    if (pad->fire2 && !m->scanned_fire2) pokey_raise(&m->pokey, POKEY_IRQ_BREAK);
+    m->scanned_key = pad->key;
+    m->scanned_fire2 = pad->fire2;
+}
+
+static void sample(A52Machine *m) {
+    m->sample_sum += pokey_level(&m->pokey);
+    ++m->sample_clocks;
+    m->sample_phase += A52_RATE;
+    if (m->sample_phase < A52_CLOCK) return;
+    m->sample_phase -= A52_CLOCK;
+    if (m->sample_count < A52_AUDIO_MAX)
+        m->samples[m->sample_count++] = (float)m->sample_sum / (float)(m->sample_clocks * 60);
+    m->sample_sum = m->sample_clocks = 0;
+}
+
 static void tick(A52Machine *m) {
     pokey_tick(&m->pokey);
+    sample(m);
     m->cpu.irq = pokey_irq(&m->pokey) != 0;
     if (++m->cycle == A52_CYCLES) {
         m->cycle = 0;
+        if (!(m->line & 63)) scan_keys(m);
         if (++m->line == A52_LINES) {
             m->line = 0;
             ++m->frames;
@@ -78,6 +105,17 @@ void cpu_write(Cpu *cpu, uint16_t addr, uint8_t value) {
     }
 }
 
+void a52_input(A52Machine *m, const A52Pad pads[4]) {
+    m->triggers = 15;
+    m->pokey.allpot = 255;
+    for (unsigned i = 0; i < 4; ++i) {
+        m->pads[i] = pads[i];
+        if (pads[i].fire) m->triggers &= (uint8_t)~(1u << i);
+        m->pokey.pot[2 * i] = (uint8_t)~pads[i].x;
+        m->pokey.pot[2 * i + 1] = (uint8_t)~pads[i].y;
+    }
+}
+
 int a52_init(A52Machine *m, const uint8_t *rom, size_t size,
              const uint8_t *bios, size_t bios_size) {
     A52Cart cart;
@@ -85,7 +123,10 @@ int a52_init(A52Machine *m, const uint8_t *rom, size_t size,
     memset(m, 0, sizeof *m);
     m->cart = cart;
     m->bios = bios;
-    m->triggers = m->gtia.trigger_latch = 15;
+    m->gtia.trigger_latch = 15;
+    const A52Pad idle = {A52_POT_CENTER, A52_POT_CENTER, 0, 0, 0};
+    const A52Pad pads[4] = {idle, idle, idle, idle};
+    a52_input(m, pads);
     m->cpu.bus = m;
     m->cpu.decimal_enabled = 1;
     cpu_reset(&m->cpu);
@@ -128,6 +169,8 @@ static unsigned step(A52Machine *m) {
 
 int a52_diff_frame(A52Machine *m, A52Machine *reference) {
     unsigned frame = m->frames;
+    m->sample_count = 0;
+    if (reference) reference->sample_count = 0;
     while (m->frames == frame) {
         unsigned pc = m->cpu.pc;
         unsigned count = step(m);
