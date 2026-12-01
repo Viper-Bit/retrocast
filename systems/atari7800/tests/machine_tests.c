@@ -1,3 +1,4 @@
+#include "a78_palette.h"
 #include "machine.h"
 #include <stdio.h>
 
@@ -25,7 +26,16 @@ static int recompiler_pokey_overlay(void) {
     return 0;
 }
 
+static int palette(void) {
+    CHECK(a78_palette_color(0x0f, 0) == 0xffffff && a78_palette_color(0x0f, 1) == 0xffffff);
+    CHECK(a78_palette_color(0x10, 0) == 0x1a0700 && a78_palette_color(0x10, 1) == 0x001707);
+    CHECK(a78_palette_color(0x11, 0) != a78_palette_color(0x10, 0)); /* MARIA has 16 luminances */
+    CHECK(a78_palette_color(0xff, 0) == 0xffff96 && a78_palette_color(0xff, 1) == 0xfcff8e);
+    return 0;
+}
+
 int main(void) {
+    CHECK(palette() == 0);
     CHECK(recompiler_pokey_overlay() == 0);
     static uint8_t rom[32768];
     static A78Machine m;

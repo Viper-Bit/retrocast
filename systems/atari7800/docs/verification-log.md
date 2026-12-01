@@ -34,3 +34,15 @@ checks are described in the
 
 Food Fight and Ninja Golf each passed lockstep for 2,400 frames with the
 real BIOS.
+
+## Palette (#107)
+
+RGB output uses MAME 0.289's `a7800` palette (read from the running program;
+its `a7800p` palette is the same with the hues one place on), instead of the
+Atari 2600's. With the real BIOS on both sides, 61 consecutive MAME frames of
+each title screen were compared with `atari7800_headless --ppm` in RGB, over
+192 lines: Food Fight (USA) from frame 900, Ninja Golf (USA) from frames 450,
+600 and 700 and Ninja Golf (Europe) from frames 450 and 600 match 61 of 61.
+Each MAME frame was searched for among ours of nearby frames, as the two start
+out of step. Not compared: Food Fight (Europe)'s title, which the two reach at
+different times, and real hardware, whose colors vary with the television.

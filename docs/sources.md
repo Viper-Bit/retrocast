@@ -114,3 +114,4 @@ detail yet.
 - Stella, `src/emucore/tia/TIA.cxx` and `Player.hxx`, GPL-2.0-or-later, consulted for TIA write delays, horizontal sync, sprite motion clocks and collision gating: https://github.com/stella-emu/stella/tree/master/src/emucore/tia
 - Stella, `src/emucore/CartDetector.cxx`, `CartE7.cxx` and `CartE0.cxx`, GPL-2.0-or-later, consulted for the bankswitching schemes' detection signatures and the E7 and E0 layouts: https://github.com/stella-emu/stella/tree/master/src/emucore
 - Stella, `src/common/PaletteHandler.cxx`, GPL-2.0-or-later, standard NTSC and PAL color palettes: https://github.com/stella-emu/stella/blob/master/src/common/PaletteHandler.cxx
+- MAME 0.289, `src/mame/atari/a7800.cpp`, BSD-3-Clause, the Atari 7800's NTSC and PAL palettes (`systems/atari7800/runtime/a78_palette.c`), read from the running program: https://github.com/mamedev/mame/blob/mame0289/src/mame/atari/a7800.cpp
