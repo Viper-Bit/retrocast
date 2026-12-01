@@ -6,6 +6,7 @@
 #include "recomp_rt.h"
 #include "zip.h"  /* zip_crc32 */
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -272,6 +273,24 @@ void pce_frame(Pce *m, uint16_t pad) {
     m->frame_done = 0;
     while (!m->frame_done) step(m);
     if (m->budget != m->cpu.wait) huc6280_clock(&m->cpu);  /* up to date between frames */
+}
+
+int pce_misses_save(Pce *m, const char *path) {
+    size_t n = pce_code_index((unsigned)(m->rom_size / 0x2000), 0);
+    FILE *f = fopen(path, "r");
+    char line[128];
+    unsigned pc, page;
+    int fresh = 0;
+    while (f && fgets(line, sizeof line, f))
+        if (sscanf(line, "MISS $%x page %u", &pc, &page) == 2 && pc < 0x10000 && page < m->rom_size / 0x2000)
+            m->misses[pce_code_index(page, (uint16_t)pc)] = 2;
+    if (f) fclose(f);
+    for (size_t i = 0; i < n; i++) fresh |= m->misses[i] == 1;
+    if (!fresh) return 0;
+    if (!(f = fopen(path, "w"))) return -1;
+    for (size_t i = 0; i < n; i++)
+        if (m->misses[i]) fprintf(f, "MISS $%04X page %u\n", (unsigned)(i & 0xFFFF), (unsigned)(i >> 16));
+    return fclose(f) ? -1 : 0;
 }
 
 unsigned pce_take_audio(Pce *m, int16_t *out, unsigned max) {

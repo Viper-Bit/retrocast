@@ -1,4 +1,4 @@
-/* pcerecomp ROM -o OUT.c [--misses TRACE]...
+/* pcerecomp ROM -o OUT.c [--misses TRACE]... [--no-rom: do not embed the ROM]
  *
  * Recompiles the reachable HuC6280 instructions of a HuCard into C basic
  * blocks. Code is keyed by the 8 KB ROM page mapped at its address and the
@@ -127,7 +127,7 @@ static void load_misses(Work *w, const char *path) {
     fclose(f);
 }
 
-static void recompile(Work *w, Buf *o) {
+static void recompile(Work *w, Buf *o, const char *rom, int embed) {
     /* 1. every instruction reachable from the entry points */
     while (w->npending) {
         At at = w->pending[--w->npending];
@@ -186,21 +186,34 @@ static void recompile(Work *w, Buf *o) {
             bprintf(o, "        case 0x%04X: return b%u;\n", w->ins[i].at.pc, w->ins[i].block);
         bprintf(o, "        }\n        break;\n");
     }
-    bprintf(o, "    }\n    return NULL;\n}\n\nstatic const PceRecompProgram program = {0x%08Xu, lookup};\n", w->m->crc);
+    bprintf(o, "    }\n    return NULL;\n}\n\n");
+    if (embed) {
+        bprintf(o, "static const uint8_t rom_image[] = {");
+        for (size_t i = 0; i < w->m->rom_size; i++) bprintf(o, i % 16 ? "0x%02X," : "\n    0x%02X,", w->m->rom[i]);
+        bprintf(o, "\n};\n\n");
+    }
+    const char *name = rom;
+    for (const char *p = rom; *p; p++)
+        if (*p == '/' || *p == '\\') name = p + 1;
+    bprintf(o, "static const PceRecompProgram program = {0x%08Xu, lookup, \"", w->m->crc);
+    for (const char *p = name; *p; p++) bprintf(o, *p == '"' || *p == '\\' ? "\\%c" : "%c", *p);
+    bprintf(o, embed ? "\", rom_image, sizeof rom_image};\n" : "\", NULL, 0};\n");
     bprintf(o, "const PceRecompProgram *const pce_recomp_program = &program;\n");
     fprintf(stderr, "pcerecomp: %u instructions in %u blocks\n", (unsigned)w->n, nblocks);
 }
 
 static void usage(void) {
-    fprintf(stderr, "usage: pcerecomp ROM -o OUT.c [--misses TRACE]...\n");
+    fprintf(stderr, "usage: pcerecomp ROM -o OUT.c [--misses TRACE]... [--no-rom]\n");
     exit(2);
 }
 
 int main(int argc, char **argv) {
     const char *rom = NULL, *out = NULL;
+    int embed = 1;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "-o") && i + 1 < argc) out = argv[++i];
         else if (!strcmp(argv[i], "--misses") && i + 1 < argc) i++;  /* read below */
+        else if (!strcmp(argv[i], "--no-rom")) embed = 0;
         else if (argv[i][0] != '-' && !rom) rom = argv[i];
         else usage();
     }
@@ -227,7 +240,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "-o")) i++;
     }
     Buf o = {0};
-    recompile(&w, &o);
+    recompile(&w, &o, rom, embed);
     buf_write_file(out, &o);
     free(o.s);
     free(w.pending);

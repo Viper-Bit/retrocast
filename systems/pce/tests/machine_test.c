@@ -121,6 +121,23 @@ int main(void) {
     CHECK(m.bram[5] == 0x77 && m.tap == 0 && m.line == 0 && !m.japan && m.six);
     remove(path);
     CHECK(pce_state_load(&m, path, err, sizeof err) == -1);
+    /* misses: what the file lists stays, nothing is written without news */
+    const char *list = "pce_machine_test.misses";
+    static uint8_t slots[(sizeof big / 0x2000) << 16];
+    char text[128] = {0};
+    m.misses = slots;
+    FILE *f = fopen(list, "w");
+    if (f) fputs("MISS $E010 page 1\nMISS $FFFFF page 0\nMISS $E000 page 999\n", f), fclose(f);
+    slots[pce_code_index(1, 0xE010)] = 1;
+    CHECK(pce_misses_save(&m, list) == 0);
+    if ((f = fopen(list, "r"))) { CHECK(fread(text, 1, sizeof text - 1, f) == 57); fclose(f); }
+    slots[pce_code_index(2, 0x4000)] = 1;
+    CHECK(pce_misses_save(&m, list) == 0);
+    memset(text, 0, sizeof text);
+    if ((f = fopen(list, "r"))) { CHECK(fread(text, 1, sizeof text - 1, f) > 0); fclose(f); }
+    CHECK(!strcmp(text, "MISS $E010 page 1\nMISS $4000 page 2\n"));
+    remove(list);
+    m.misses = NULL;
     if (!failures) puts("pce machine: all checks passed");
     pce_free(&m);
     return failures != 0;

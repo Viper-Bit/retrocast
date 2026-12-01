@@ -1,7 +1,9 @@
 /* The PC Engine / TurboGrafx-16 behind core/frontend/system.h: a HuCard
  * image, the backup RAM in ROM.sav next to it, up to four pads (A = I,
  * B = II, Start = Run; Street Fighter II' gets six-button pads: Y, L, X, R =
- * III-VI) and the picture as the TV shows it, whatever the game's dot clock. */
+ * III-VI) and the picture as the TV shows it, whatever the game's dot clock.
+ * A recompiled game plays its embedded ROM when started without one, and
+ * notes the ROM code it had to interpret in NAME.misses for the next build. */
 #include <SDL3/SDL.h>
 #include <string.h>
 
@@ -27,7 +29,7 @@ enum { COLS = 264 * 4 };
 static Pce m;
 static int japan;
 static uint8_t bram[sizeof m.bram];  /* as ROM.sav has it */
-static char sav_path[1024];
+static char sav_path[1024], misses_path[1024];
 
 static int sys_setting(const char *key, const char *value) {
     if (strcmp(key, "region")) return 0;
@@ -37,17 +39,29 @@ static int sys_setting(const char *key, const char *value) {
 }
 
 static int sys_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
-    (void)settings;
-    if (!path) return SDL_snprintf(err, errlen, "usage: %s game.pce [--frames N] [--record FILE] [--replay FILE]", APP_NAME), 2;
+    const PceRecompProgram *p = pce_recomp_program;
+    const int embedded = !path && p && p->rom;
+    if (!path && !embedded) return SDL_snprintf(err, errlen, "usage: %s game.pce [--frames N] [--record FILE] [--replay FILE]", APP_NAME), 2;
     size_t size;
-    uint8_t *rom = SDL_LoadFile(path, &size);
-    if (!rom) return SDL_snprintf(err, errlen, "%s: %s", path, SDL_GetError()), 1;
-    int bad = pce_load(&m, rom, size);
-    SDL_free(rom);
+    char base[1024];
+    int bad;
+    if (embedded) {  /* saves and states: the ROM's file name next to the program */
+        bad = pce_load(&m, p->rom, p->rom_size);
+        SDL_snprintf(base, sizeof base, "%s%s", SDL_GetBasePath(), p->rom_name);
+        path = p->rom_name;
+    } else {
+        uint8_t *rom = SDL_LoadFile(path, &size);
+        if (!rom) return SDL_snprintf(err, errlen, "%s: %s", path, SDL_GetError()), 1;
+        bad = pce_load(&m, rom, size);
+        SDL_free(rom);
+        SDL_strlcpy(base, path, sizeof base);
+    }
     if (bad) return SDL_snprintf(err, errlen, "%s: not a HuCard image", path), 1;
     m.japan = japan;
     m.six = m.sf2 != 0;
-    SDL_snprintf(sav_path, sizeof sav_path, "%s.sav", path);
+    SDL_snprintf(sav_path, sizeof sav_path, "%s.sav", base);
+    SDL_snprintf(misses_path, sizeof misses_path, "%s%s.misses", SDL_GetBasePath(), APP_NAME);
+    if (m.recomp_on && settings->record_misses) m.misses = SDL_calloc(pce_code_index((unsigned)(m.rom_size / 0x2000), 0), 1);
     uint8_t *sav = SDL_LoadFile(sav_path, &size);
     if (sav && size == sizeof m.bram) memcpy(m.bram, sav, size);
     SDL_free(sav);
@@ -57,7 +71,7 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
         if (*p == '/' || *p == '\\') name = p + 1;
     SDL_strlcpy(info->name, name, sizeof info->name);
     SDL_strlcpy(info->tag, japan ? "PC Engine" : "TurboGrafx-16", sizeof info->tag);
-    SDL_snprintf(info->state_path, sizeof info->state_path, "%s.state", path);
+    SDL_snprintf(info->state_path, sizeof info->state_path, "%s.state", base);
     info->width = info->cols = COLS;
     info->height = PCE_HEIGHT;
     info->lines = 240;
@@ -111,6 +125,9 @@ static void sys_close(void) {
     /* most games never write it: no file for those */
     if (memcmp(bram, m.bram, sizeof bram) && !SDL_SaveFile(sav_path, m.bram, sizeof m.bram))
         SDL_Log("%s: %s", sav_path, SDL_GetError());
+    if (m.misses && pce_misses_save(&m, misses_path)) SDL_Log("%s: cannot write", misses_path);
+    SDL_free(m.misses);
+    m.misses = NULL;
     pce_free(&m);
 }
 
