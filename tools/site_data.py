@@ -365,24 +365,32 @@ def write_data(system, entries, images):
     print(f"{system}: {len(entries)} games, {n} -> {path}")
 
 
+def shown(data):
+    """The pictures a system's list shows: the only ones worth keeping."""
+    return {g["image"] + ".webp" for g in json.loads(data)["games"] if g.get("image")}
+
+
 def merged_zip(images, current, out):
     """Writes out: the systems with data in images (data/SYSTEM.json, SYSTEM/),
-    and every other system as it is in current (the release's zip, or None)."""
+    and every other system as it is in current (the release's zip, or None).
+    Only the lists and the pictures they show: a run makes one per version."""
     local = {f[:-5] for f in os.listdir(os.path.join(images, "data")) if f.endswith(".json")}
     with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as zf:  # WebP is already compressed
-        for root, _, files in os.walk(images):
-            for f in files:
-                p = os.path.join(root, f)
-                name = os.path.relpath(p, images).replace(os.sep, "/")
-                system = name[5:-5] if name.startswith("data/") else name.split("/")[0]
-                if f.endswith((".webp", ".json")) and system in local:
-                    zf.write(p, name)
+        for system in sorted(local):
+            path = os.path.join(images, "data", system + ".json")
+            zf.write(path, "data/%s.json" % system)
+            with open(path, "rb") as f:
+                for pic in sorted(shown(f.read())):
+                    zf.write(os.path.join(images, system, pic), "%s/%s" % (system, pic))
         if current:
             with zipfile.ZipFile(current) as old:
                 for name in old.namelist():
-                    system = name[5:-5] if name.startswith("data/") else name.split("/")[0]
-                    if system not in local:
-                        zf.writestr(old.getinfo(name), old.read(name))
+                    system = name[5:-5]
+                    if not name.startswith("data/") or not name.endswith(".json") or system in local:
+                        continue
+                    keep = {name} | {"%s/%s" % (system, pic) for pic in shown(old.read(name))}
+                    for n in sorted(keep & set(old.namelist())):
+                        zf.writestr(old.getinfo(n), old.read(n))
     return sorted(local)
 
 

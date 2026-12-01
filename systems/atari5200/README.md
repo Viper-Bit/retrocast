@@ -38,4 +38,5 @@ ctest --test-dir build -C Release -R ^atari5200_
 ```
 
 ## Docs
+- [docs/roadmap.md](docs/roadmap.md): what is open
 - [docs/verification-log.md](docs/verification-log.md): what was checked, and how

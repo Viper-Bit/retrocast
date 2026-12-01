@@ -1,4 +1,4 @@
-import os, sys, tempfile, unittest, zipfile
+import json, os, sys, tempfile, unittest, zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 import site_data
@@ -24,24 +24,26 @@ class Classify(unittest.TestCase):
 
 
 class MergedZip(unittest.TestCase):
-    def test_keeps_the_other_systems(self):  # a folder with one system must not drop the rest
+    def test_keeps_the_other_systems(self):  # a folder with one system must not drop the rest; unused pictures go
         with tempfile.TemporaryDirectory() as d:
             images = os.path.join(d, "images")
             os.makedirs(os.path.join(images, "data"))
             os.makedirs(os.path.join(images, "neogeo"))
-            for name, text in (("data/neogeo.json", "new"), ("neogeo/mslug.webp", "new")):
+            new, old = (json.dumps({"games": [{"image": i}, {"image": None}]}) for i in ("mslug", "1944"))
+            for name, text in (("data/neogeo.json", new), ("neogeo/mslug.webp", "new"), ("neogeo/mslugj.webp", "unused")):
                 with open(os.path.join(images, name), "w") as f:
                     f.write(text)
             current = os.path.join(d, "current.zip")
             with zipfile.ZipFile(current, "w") as z:
-                for name in ("data/cps2.json", "cps2/1944.webp", "data/neogeo.json", "neogeo/old.webp"):
+                for name in ("cps2/1944.webp", "cps2/1944j.webp", "data/neogeo.json", "neogeo/old.webp"):
                     z.writestr(name, "old")
+                z.writestr("data/cps2.json", old)
             out = os.path.join(d, "out.zip")
             self.assertEqual(site_data.merged_zip(images, current, out), ["neogeo"])
             with zipfile.ZipFile(out) as z:
                 got = {n: z.read(n).decode() for n in z.namelist()}
-        self.assertEqual(got, {"data/neogeo.json": "new", "neogeo/mslug.webp": "new",
-                               "data/cps2.json": "old", "cps2/1944.webp": "old"})
+        self.assertEqual(got, {"data/neogeo.json": new, "neogeo/mslug.webp": "new",
+                               "data/cps2.json": old, "cps2/1944.webp": "old"})
 
 
 class Group(unittest.TestCase):
