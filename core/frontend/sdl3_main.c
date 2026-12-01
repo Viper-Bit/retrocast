@@ -37,7 +37,7 @@
 #define APP_NAME "retrocast"  /* CMake sets the program's name */
 #endif
 
-enum { MAX_W = 512, MAX_H = 480, MAX_FRAMES = 8192, STICK_DEADZONE = 16000 };  /* MAX_FRAMES: sample frames */
+enum { MAX_W = 1056, MAX_H = 480, MAX_FRAMES = 8192, STICK_DEADZONE = 16000 };  /* MAX_FRAMES: sample frames */
 
 static SysInfo info;
 static const System *sys;
@@ -353,7 +353,7 @@ int main(int argc, char **argv) {
     SDL_Renderer *ren;
     /* starting size: window_scale x the content, smaller if the screen is */
     const int lines = info.lines, cols = info.cols;
-    const int width = !cfg.aspect_tv ? cols : (int)(cols * info.aspect + 0.5);  /* NES 8:7: 256 -> 292.6, rounded */
+    const int width = !cfg.aspect_tv ? cols / SDL_max(info.dot, 1) : (int)(cols * info.aspect + 0.5);  /* NES 8:7: 256 -> 292.6, rounded */
     int k = cfg.window_scale, cw = cfg.tv_frame ? tv_w(width) : width, ch = cfg.tv_frame ? tv_h(lines) : lines;
     SDL_Rect usable;
     if (SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable))
@@ -483,7 +483,7 @@ int main(int argc, char **argv) {
         const int fresh = emu.fb_new;
         char halt[256];
         SDL_strlcpy(halt, emu.halt, sizeof halt);
-        if (fresh) SDL_memcpy(fb, emu.fb, sizeof fb), emu.fb_new = 0;
+        if (fresh) SDL_memcpy(fb, emu.fb, (size_t)info.width * info.height * sizeof fb[0]), emu.fb_new = 0;
         SDL_UnlockMutex(emu.lock);
         if (!fresh && !menu.open) {
             SDL_Delay(1);

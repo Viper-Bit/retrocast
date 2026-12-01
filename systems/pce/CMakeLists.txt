@@ -1,6 +1,6 @@
 # PC Engine / TurboGrafx-16 (#69): opt-in (SYSTEMS=pce) until its release
 # phase. The machine (runtime/) on the HuC6280 (cpu/huc6280).
-add_library(pcecore STATIC runtime/pce.c runtime/video.c runtime/psg.c)
+add_library(pcecore STATIC runtime/pce.c runtime/video.c runtime/psg.c runtime/detect.c)
 target_include_directories(pcecore PUBLIC runtime)
 target_link_libraries(pcecore PUBLIC huc6280 core)
 if(NOT MSVC)
@@ -8,7 +8,7 @@ if(NOT MSVC)
 endif()
 
 add_library(pce_recomp_none STATIC runtime/recomp_none.c)
-target_link_libraries(pce_recomp_none PUBLIC pcecore)
+target_include_directories(pce_recomp_none PUBLIC $<TARGET_PROPERTY:pcecore,INTERFACE_INCLUDE_DIRECTORIES>)  # not linked: pcecore needs it, so it comes after
 
 add_executable(pce_headless tests/headless.c)
 target_link_libraries(pce_headless PRIVATE pcecore pce_recomp_none)
@@ -17,9 +17,8 @@ add_executable(pcerecomp recomp/main.c)
 target_link_libraries(pcerecomp PRIVATE pcecore pce_recomp_none huc6280_templates)
 
 # pce_recompile(NAME ROM): generates ${GEN_DIR}/NAME.c with pcerecomp and
-# builds NAME_headless. AUTO_HINTS traces the ROM in the interpreter first; a
-# NAME.misses file next to the program is always read. ROMS does not reach it
-# until the system has its detector (#69, P5).
+# builds NAME_headless and, with FRONTEND, NAME. AUTO_HINTS traces the ROM in the interpreter first; a
+# NAME.misses file next to the program is always read.
 function(pce_recompile name rom)
     set(played ${CMAKE_BINARY_DIR}/${name}.misses)
     if(NOT EXISTS ${played})
@@ -48,6 +47,10 @@ function(pce_recompile name rom)
     target_link_libraries(${name}_code PUBLIC pcecore)
     add_executable(${name}_headless ${CMAKE_SOURCE_DIR}/systems/pce/tests/headless.c)
     target_link_libraries(${name}_headless PRIVATE pcecore ${name}_code)
+    if(FRONTEND)
+        frontend(${name} pce)
+        target_link_libraries(${name} PRIVATE pcecore ${name}_code)
+    endif()
 endfunction()
 
 if(TESTS)
@@ -70,4 +73,8 @@ if(TESTS)
     set(AUTO_HINTS ON)  # the trace finds the pages switched in at run time
     set(AUTO_HINTS_FRAMES 300)
     pce_recompile(pcetest_random ${random})
+endif()
+
+if(FRONTEND)
+    frontend_system(pce pcecore pce_recomp_none)
 endif()

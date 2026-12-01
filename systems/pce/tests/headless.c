@@ -4,6 +4,7 @@
  * frame 300 (0 releases). PCE_EVERY=N: also OUT-<frame>.ppm every N frames.
  * PCE_WAV=PATH: the sound, as a WAV (stereo, PSG_RATE). PCE_REGION=japan:
  * a PC Engine's region bit (default: a TurboGrafx-16's, pce.h).
+ * PCE_SIX=1: six-button pads.
  * OUT.ppm "-": no picture. Anywhere after it: --play (scripted pad: Run and
  * I taps, then Right and I), --misses FILE (the ROM code interpreted, for
  * pcerecomp), --diff (the interpreter alongside, the whole machine compared
@@ -21,9 +22,9 @@ static Pce m, reference;
 static uint8_t scripted(long f) {
     long k = f % 60;
     uint8_t pad = 0;
-    if (f >= 60 && f <= 600 && k < 4) pad |= PAD_RUN;
-    if (f >= 60 && k >= 30 && k < 34) pad |= PAD_I;
-    if (f > 600) pad |= PAD_RIGHT;
+    if (f >= 60 && f <= 600 && k < 4) pad |= PCE_PAD_RUN;
+    if (f >= 60 && k >= 30 && k < 34) pad |= PCE_PAD_I;
+    if (f > 600) pad |= PCE_PAD_RIGHT;
     return pad;
 }
 
@@ -86,10 +87,11 @@ int main(int argc, char **argv) {
     free(data);
     const char *region = getenv("PCE_REGION");
     m.japan = reference.japan = region && !strcmp(region, "japan");
+    m.six = reference.six = getenv("PCE_SIX") != NULL;
     long frames = strtol(argv[2], NULL, 10);
     const char *every_s = getenv("PCE_EVERY");
     long every = every_s ? strtol(every_s, NULL, 10) : 0;
-    uint8_t pad = 0;
+    uint16_t pad = 0;
     const char *wav_path = getenv("PCE_WAV");
     FILE *wav = wav_path ? capture_wav_open(wav_path) : NULL;
     if (wav_path && !wav) { perror(wav_path); return 1; }
@@ -98,7 +100,7 @@ int main(int argc, char **argv) {
         for (int i = 4; i < argc; i++) {
             long at;
             unsigned bits;
-            if (sscanf(argv[i], "%ld:%x", &at, &bits) == 2 && at == f) pad = (uint8_t)bits;
+            if (sscanf(argv[i], "%ld:%x", &at, &bits) == 2 && at == f) pad = (uint16_t)bits;
         }
         if (play) pad = scripted(f);
         pce_frame(&m, pad);

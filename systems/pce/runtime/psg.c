@@ -10,7 +10,7 @@ static int16_t volume_table[32];
 static const uint8_t SCALE[16] = {0x00, 0x03, 0x05, 0x07, 0x09, 0x0B, 0x0D, 0x0F,
                                   0x10, 0x13, 0x15, 0x17, 0x19, 0x1B, 0x1D, 0x1F};
 
-void psg_reset(Psg *p) {
+void pce_psg_reset(Psg *p) {
     if (!volume_table[0]) {  /* 48 dB over 32 steps, the loudest a sixth of the range over 32 levels */
         double level = 65535.0 / 6.0 / 32.0;
         for (int i = 0; i < 31; i++, level /= pow(10.0, 1.5 / 20.0)) volume_table[i] = (int16_t)level;
@@ -19,7 +19,7 @@ void psg_reset(Psg *p) {
     p->ch[4].noise_seed = p->ch[5].noise_seed = 1;
 }
 
-void psg_write(Psg *p, unsigned reg, uint8_t v) {
+void pce_psg_write(Psg *p, unsigned reg, uint8_t v) {
     PsgChannel *c = &p->ch[p->select < 6 ? p->select : 0];
     int real = p->select < 6;  /* channels 6 and 7 do not exist */
     switch (reg & 15) {
@@ -99,7 +99,7 @@ static void clock(Psg *p, int32_t *l, int32_t *r) {
     }
 }
 
-unsigned psg_run(Psg *p, unsigned n, int16_t *out, unsigned max) {
+unsigned pce_psg_run(Psg *p, unsigned n, int16_t *out, unsigned max) {
     unsigned made = 0;
     int any = 0;
     for (int i = 0; i < 6; i++) any |= p->ch[i].control & 0x80;
