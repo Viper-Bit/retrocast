@@ -206,3 +206,18 @@ the staged kit, ran it with `--diff`, ran the headless program, and packed the
 archive. `tools/site_data.py` over the No-Intro folder (no upload): 105 of 107 games
 boot. A.E. and Microgammon (prototypes)
 count as partial (two colors or fewer). Not checked: the release build on Linux and macOS.
+
+## Lazy clock (#71)
+
+The machine runs only at a point of the line (the DMA, cycle 105, its end) or
+when a register is touched; POKEY skips the cycles in which nothing but its
+polynomials moves; GTIA's objects are placed once a line, and a dot's color is
+worked out once per cell. All 181 cartridges were run 600 frames of scripted
+play in the program before and after, every pixel of every frame the same, and
+900 frames of another script with the pictures and every sound sample the same.
+The first version differed in two (K-Razy Shoot-Out and Popeye): a key's
+interrupt, raised at a line's end, was seen a few cycles late;
+`atari5200_machine` checks it now. All pass `--state` at frames 97 and 900 and
+900 frames of recompiled lockstep. Pac-Man, 3,000 frames (gcc 15.2, `-O3`):
+4.8 s before, 1.27 s now; recompiled 1.35 s, so no faster than the interpreter.
+States of older builds do not load.

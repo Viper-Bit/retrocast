@@ -15,6 +15,10 @@ typedef struct {
 } Pokey;
 
 void pokey_tick(Pokey *chip);
+/* For a lazy clock: how many of the next cycles change nothing but the
+ * polynomials and dividers (no output, no interrupt), and running that many. */
+unsigned pokey_quiet(const Pokey *chip);
+void pokey_skip(Pokey *chip, unsigned cycles);
 uint8_t pokey_read(const Pokey *chip, unsigned reg);
 void pokey_write(Pokey *chip, unsigned reg, uint8_t value);
 unsigned pokey_level(const Pokey *chip);

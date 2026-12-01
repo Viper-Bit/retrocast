@@ -82,26 +82,41 @@ void a52_cart_select(A52Cart *cart, uint16_t address) {
         cart->bank[(address >> 12) & 1] = (uint8_t)(offset - 0xff6);
 }
 
-uint8_t a52_cart_read(A52Cart *cart, uint16_t address) {
-    a52_cart_select(cart, address);
-    if (address < 0x4000 || address >= 0xc000) return 0xff;
+/* Where address is in the ROM, or NULL. */
+static const uint8_t *a52_cart_at(const A52Cart *cart, uint16_t address) {
+    if (address < 0x4000 || address >= 0xc000) return NULL;
     if (cart->type >= SUPER_64 && cart->type <= SUPER_512)
-        return cart->rom[cart->bank[0] * 32768u + address - 0x4000];
+        return &cart->rom[cart->bank[0] * 32768u + address - 0x4000];
     if (cart->size == 40960) {
         unsigned alt = cart->type == BANKED_40_ALT;
         if (address < 0x6000) {
             unsigned half = (address >> 12) & 1;
-            return cart->rom[alt * 0x2000 + half * 0x4000 +
-                             cart->bank[half] * 0x1000 + (address & 0xfff)];
+            return &cart->rom[alt * 0x2000 + half * 0x4000 +
+                              cart->bank[half] * 0x1000 + (address & 0xfff)];
         }
-        if (address < 0x8000) return 0xff;
-        return cart->rom[(alt ? 0 : 0x8000) + (address & 0x1fff)];
+        if (address < 0x8000) return NULL;
+        return &cart->rom[(alt ? 0 : 0x8000) + (address & 0x1fff)];
     }
-    if (cart->type == LINEAR_32) return cart->rom[address - 0x4000];
+    if (cart->type == LINEAR_32) return &cart->rom[address - 0x4000];
     if (cart->type == TWO_CHIP_16)
-        return cart->rom[(address >= 0x6000 && address < 0xa000) ? address - 0x6000 : address & 0x3fff];
-    if (address < 0x8000) return 0xff;
-    return cart->rom[address & (cart->size - 1)];
+        return &cart->rom[(address >= 0x6000 && address < 0xa000) ? address - 0x6000 : address & 0x3fff];
+    if (address < 0x8000) return NULL;
+    return &cart->rom[address & (cart->size - 1)];
+}
+
+uint8_t a52_cart_read(A52Cart *cart, uint16_t address) {
+    a52_cart_select(cart, address);
+    const uint8_t *at = a52_cart_at(cart, address);
+    return at ? *at : 0xff;
+}
+
+const uint8_t *a52_cart_page(const A52Cart *cart, uint16_t address) {
+    /* every layout switches or mirrors in steps of at least 4 KB */
+    unsigned bank = a52_code_bank(cart, address), last = address | 0x7ffu;
+    if (address < 0x4000 || address >= 0xc000 || a52_code_byte(cart, bank, address) < 0) return NULL;
+    if (cart->size == 40960 && address < 0x6000 && (address & 0x800)) return NULL;
+    if (a52_code_banked(cart, address) && cart->size != 40960 && last >= 0xbfc0) return NULL;
+    return a52_cart_at(cart, address);
 }
 
 int a52_code_banked(const A52Cart *cart, uint16_t address) {

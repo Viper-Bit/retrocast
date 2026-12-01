@@ -22,6 +22,7 @@ typedef struct {
     uint8_t ram[0x4000];
     unsigned cycle, line, frames, dma;
     uint8_t wsync, triggers;
+    uint8_t mapped[2]; /* the banks the CPU's page map shows */
     uint8_t scanned_key, scanned_fire2; /* the keyboard scan's last result */
     A52Pad pads[4];
     unsigned sample_phase, sample_sum, sample_clocks, sample_count;
@@ -33,13 +34,16 @@ typedef struct {
 int a52_init(A52Machine *m, const uint8_t *rom, size_t size,
              const uint8_t *bios, size_t bios_size);
 static inline int a52_bank_fetch_ready(const A52Machine *m) {
-    return !m->dma && !m->wsync && (m->cycle < 2 || m->cycle >= 8);
+    unsigned cycle = m->cycle + (unsigned)m->cpu.bus_pending; /* never past a point of the line */
+    return !m->dma && !m->wsync && (cycle < 2 || cycle >= 8);
 }
 
 /* The controllers, read from the next cycle on. */
 void a52_input(A52Machine *m, const A52Pad pads[4]);
 int a52_block_ready(A52Machine *m, uint16_t pc);
 void a52_frame(A52Machine *m);
+/* After the struct was copied: its pointers into itself and the clock. */
+void a52_resume(A52Machine *m);
 /* Between frames: 0, or -1 (load: with why in err, the machine as it was). */
 int a52_state_save(const A52Machine *m, const char *path);
 int a52_state_load(A52Machine *m, const char *path, char *err, size_t errlen);

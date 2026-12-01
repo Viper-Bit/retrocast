@@ -22,6 +22,8 @@ enum { A78_RAM_16K = 0x3fff, A78_RAM_MIRRORED = 0x3eff /* A8 unconnected */ };
 
 /* ram_mask: one of those, or 0. */
 int a78_cart_init(A78Cart *cart, const uint8_t *rom, size_t size, A78CartType type, unsigned ram_mask);
+/* The 2 KB page at address as it is now, or NULL if it is not all plain ROM or RAM. */
+const uint8_t *a78_cart_page(const A78Cart *cart, uint16_t address);
 uint8_t a78_cart_read(const A78Cart *cart, uint16_t address);
 void a78_cart_write(A78Cart *cart, uint16_t address, uint8_t value);
 

@@ -54,6 +54,12 @@ static long rom_offset(const A78Cart *cart, unsigned bank, uint16_t address) {
     }
 }
 
+const uint8_t *a78_cart_page(const A78Cart *cart, uint16_t address) {
+    if (in_ram(cart, address)) return cart->ram_mask == A78_RAM_16K ? cart->ram + (address & 0x3800) : NULL;
+    long at = rom_offset(cart, cart->bank, address), last = rom_offset(cart, cart->bank, address | 0x7ff);
+    return at >= 0 && last == at + 0x7ff ? cart->rom + at : NULL;
+}
+
 uint8_t a78_cart_read(const A78Cart *cart, uint16_t address) {
     if (in_ram(cart, address)) return cart->ram[address & cart->ram_mask];
     long at = rom_offset(cart, cart->bank, address);

@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char MAGIC[8] = {'A', '7', '8', 'S', 'T', 'A', 'T', '1'};
+static const char MAGIC[8] = {'A', '7', '8', 'S', 'T', 'A', 'T', '2'};
 
 static uint32_t game(const A78Machine *m) {
     return cpu6502_rom_hash(m->cart.rom, m->cart.size) ^ (m->bios_size ? cpu6502_rom_hash(m->bios, m->bios_size) : 0);
@@ -29,7 +29,7 @@ static int sane(const A78Machine *s, const A78Machine *m) {
         s->pal != m->pal || s->bios_size != m->bios_size || t->color_rate != m->tia.color_rate ||
         s->pokey_config.base[0] != m->pokey_config.base[0] || s->pokey_config.base[1] != m->pokey_config.base[1] ||
         s->pokey_config.irq_mask != m->pokey_config.irq_mask) return 0;
-    if (s->clock >= 454 || s->line >= (m->pal ? 313u : 263u) || s->ri_phase >= 6 || s->pokey_phase > 3 ||
+    if (s->cpu.bus_pending || s->clock >= 454 || s->line >= (m->pal ? 313u : 263u) || s->ri_phase >= 6 || s->pokey_phase > 3 ||
         s->maria.offset < -1 || s->maria.offset > 15) return 0;
     if (s->riot.divider != 1 && s->riot.divider != 8 && s->riot.divider != 64 && s->riot.divider != 1024) return 0;
     /* as a26_load */
@@ -66,7 +66,7 @@ int a78_state_load(A78Machine *m, const char *path, char *err, size_t errlen) {
         copy->bios = m->bios;
         copy->recomp = m->recomp;
         memcpy(m, copy, sizeof *m);
-        m->cpu.bus = m;
+        a78_resume(m);
     }
     free(copy);
     return bad;

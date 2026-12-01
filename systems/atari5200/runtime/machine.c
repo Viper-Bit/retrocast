@@ -5,6 +5,8 @@
 
 static uint8_t memory(void *bus, uint16_t address) {
     A52Machine *m = bus;
+    const uint8_t *page = m->cpu.read_map[address >> 11];
+    if (page) return page[address & 0x7ff];
     if (address < 0x4000) return m->ram[address];
     if (address < 0xc000) return a52_cart_read(&m->cart, address);
     if (address >= 0xf800) return m->bios[address - 0xf800];
@@ -25,48 +27,119 @@ static void scan_keys(A52Machine *m) {
     m->scanned_fire2 = pad->fire2;
 }
 
-static void sample(A52Machine *m) {
-    m->sample_sum += pokey_level(&m->pokey);
-    ++m->sample_clocks;
-    m->sample_phase += A52_RATE;
-    if (m->sample_phase < A52_CLOCK) return;
-    m->sample_phase -= A52_CLOCK;
-    if (m->sample_count < A52_AUDIO_MAX)
-        m->samples[m->sample_count++] = (float)m->sample_sum / (float)(m->sample_clocks * 60);
-    m->sample_sum = m->sample_clocks = 0;
+/* The lazy clock: accesses to plain memory only count their cycles
+ * (cpu.bus_pending) up to the next point where something happens
+ * (cpu.bus_budget); everything else first runs the machine that far. */
+
+static void sound(A52Machine *m, unsigned cycles) {
+    while (cycles) {
+        unsigned step = pokey_quiet(&m->pokey);
+        unsigned left = (A52_CLOCK - m->sample_phase + A52_RATE - 1) / A52_RATE; /* to the next sample */
+        if (step > cycles) step = cycles;
+        if (step > left) step = left;
+        if (step) pokey_skip(&m->pokey, step);
+        else {
+            pokey_tick(&m->pokey);
+            m->cpu.irq = pokey_irq(&m->pokey) != 0;
+            step = 1;
+        }
+        m->sample_sum += pokey_level(&m->pokey) * step;
+        m->sample_clocks += step;
+        m->sample_phase += A52_RATE * step;
+        cycles -= step;
+        if (m->sample_phase < A52_CLOCK) continue;
+        m->sample_phase -= A52_CLOCK;
+        if (m->sample_count < A52_AUDIO_MAX)
+            m->samples[m->sample_count++] = (float)m->sample_sum / (float)(m->sample_clocks * 60);
+        m->sample_sum = m->sample_clocks = 0;
+    }
+    m->cpu.irq = pokey_irq(&m->pokey) != 0;
 }
 
-static void tick(A52Machine *m) {
-    pokey_tick(&m->pokey);
-    sample(m);
-    m->cpu.irq = pokey_irq(&m->pokey) != 0;
-    if (++m->cycle == A52_CYCLES) {
-        m->cycle = 0;
-        if (!(m->line & 63)) scan_keys(m);
-        if (++m->line == A52_LINES) {
-            m->line = 0;
-            ++m->frames;
+enum { DMA_CYCLE = 8, WSYNC_CYCLE = 105 };
+
+/* The cycles to the next point of the line: its DMA, WSYNC's end, or its own. */
+static unsigned to_point(const A52Machine *m) {
+    return (m->cycle < DMA_CYCLE ? DMA_CYCLE : m->cycle < WSYNC_CYCLE ? WSYNC_CYCLE : A52_CYCLES) - m->cycle;
+}
+
+/* The 2 KB pages that are plain memory. */
+static void map(A52Machine *m) {
+    Cpu *c = &m->cpu;
+    for (unsigned page = 0; page < 32; ++page) {
+        uint16_t a = (uint16_t)(page << 11);
+        c->write_map[page] = a < 0x4000 ? m->ram + a : NULL;
+        c->read_map[page] = a < 0x4000 ? m->ram + a : a >= 0xf800 ? m->bios : a52_cart_page(&m->cart, a);
+    }
+    c->bus_step = 1;
+    m->mapped[0] = m->cart.bank[0];
+    m->mapped[1] = m->cart.bank[1];
+}
+
+static void remap(A52Machine *m) {
+    if (m->mapped[0] != m->cart.bank[0] || m->mapped[1] != m->cart.bank[1]) map(m);
+}
+
+static void run(A52Machine *m, unsigned cycles) {
+    while (cycles) {
+        unsigned step = to_point(m);
+        if (step > cycles) step = cycles;
+        sound(m, step);
+        m->cycle += step;
+        cycles -= step;
+        if (m->cycle == A52_CYCLES) {
+            m->cycle = 0;
+            if (!(m->line & 63)) scan_keys(m);
+            if (++m->line == A52_LINES) {
+                m->line = 0;
+                ++m->frames;
+            }
+        }
+        if (m->cycle == WSYNC_CYCLE && m->wsync) --m->wsync;
+        /* Schedule scanline DMA as one block. Overscan and refresh still clock POKEY. */
+        if (m->cycle == DMA_CYCLE) {
+            m->dma += a52_antic_line(&m->video, &m->gtia, m->line, memory,
+                                     m, m->triggers, &m->cpu.nmi);
+            remap(m);
         }
     }
-    if (m->cycle == 105 && m->wsync) --m->wsync;
-    /* Schedule scanline DMA as one block. Overscan and refresh still clock POKEY. */
-    if (m->cycle == 8) {
-        m->dma += a52_antic_line(&m->video, &m->gtia, m->line, memory,
-                                 m, m->triggers, &m->cpu.nmi);
-    }
+}
+
+static void catch_up(A52Machine *m) {
+    run(m, (unsigned)m->cpu.bus_pending);
+    m->cpu.bus_pending = 0;
+}
+
+/* DMA holds the CPU, WSYNC its reads, and a timer can interrupt between any
+ * two cycles (the keyboard only at a line's end). */
+static void set_budget(A52Machine *m) {
+    int held = m->dma || m->wsync || (m->pokey.irq_enable & 7);
+    if (m->cpu.irq != (pokey_irq(&m->pokey) != 0)) held = 1; /* just raised: the CPU sees it on the next cycle */
+    m->cpu.bus_budget = held ? 0 : (int32_t)to_point(m);
+}
+
+void a52_resume(A52Machine *m) {
+    m->cpu.bus = m;
+    map(m);
+    set_budget(m);
 }
 
 static void wait_for_bus(A52Machine *m, int reading) {
     while (m->dma || (reading && m->wsync)) {
-        if (m->dma) --m->dma;
-        tick(m);
+        unsigned step = to_point(m);
+        if (m->dma) {
+            if (step > m->dma) step = m->dma;
+            m->dma -= step;
+        }
+        run(m, step);
     }
 }
 
 uint8_t cpu_read(Cpu *cpu, uint16_t addr) {
     A52Machine *m = cpu->bus;
+    catch_up(m);
     wait_for_bus(m, 1);
-    tick(m);
+    run(m, 1);
     uint8_t value;
     if ((addr & 0xf000) == 0xc000) value = a52_gtia_read(&m->gtia, addr, m->triggers);
     else if ((addr & 0xff00) == 0xd400) {
@@ -77,14 +150,17 @@ uint8_t cpu_read(Cpu *cpu, uint16_t addr) {
         }
     } else if ((addr & 0xf800) == 0xe800) value = pokey_read(&m->pokey, addr);
     else value = memory(m, addr);
+    remap(m);
+    set_budget(m);
     return cpu->open_bus = value;
 }
 
 void cpu_write(Cpu *cpu, uint16_t addr, uint8_t value) {
     A52Machine *m = cpu->bus;
     /* ANTIC HALT holds both bus directions. WSYNC asserts RDY for reads. */
+    catch_up(m);
     wait_for_bus(m, 0);
-    tick(m);
+    run(m, 1);
     cpu->open_bus = value;
     if (addr < 0x4000) m->ram[addr] = value;
     else if (addr < 0xc000) a52_cart_select(&m->cart, addr);
@@ -103,6 +179,8 @@ void cpu_write(Cpu *cpu, uint16_t addr, uint8_t value) {
         pokey_write(&m->pokey, addr, value);
         m->cpu.irq = pokey_irq(&m->pokey) != 0;
     }
+    remap(m);
+    set_budget(m);
 }
 
 void a52_input(A52Machine *m, const A52Pad pads[4]) {
@@ -129,6 +207,7 @@ int a52_init(A52Machine *m, const uint8_t *rom, size_t size,
     a52_input(m, pads);
     m->cpu.bus = m;
     m->cpu.decimal_enabled = 1;
+    a52_resume(m);
     cpu_reset(&m->cpu);
     return 0;
 }
@@ -145,8 +224,10 @@ int a52_block_ready(A52Machine *m, uint16_t pc) {
 static unsigned step(A52Machine *m) {
     Cpu *cpu = &m->cpu;
     if (cpu->jammed) {
+        catch_up(m);
         if (m->dma) --m->dma;
-        tick(m);
+        run(m, 1);
+        set_budget(m);
         return 1;
     }
     if ((m->recomp.program || m->recomp.trace) && !cpu->poll_prev &&
@@ -176,15 +257,19 @@ int a52_diff_frame(A52Machine *m, A52Machine *reference) {
         unsigned count = step(m);
         if (!reference) continue;
         while (count--) step(reference);
-        if (memcmp(&m->cpu, &reference->cpu, offsetof(Cpu, bus)) ||
-            memcmp((const unsigned char *)&m->cpu + offsetof(Cpu, open_bus),
-                   (const unsigned char *)&reference->cpu + offsetof(Cpu, open_bus),
-                   sizeof(Cpu) - offsetof(Cpu, open_bus)) ||
+        if (memcmp(&m->cpu, &reference->cpu, offsetof(Cpu, bus)) || m->cpu.open_bus != reference->cpu.open_bus ||
+            m->cpu.bus_pending != reference->cpu.bus_pending ||
             m->frames != reference->frames) {
             fprintf(stderr, "Atari diff: CPU or frame timing diverged at $%04x, cycle %llu\n",
                     pc, (unsigned long long)m->cpu.cycles);
             return -1;
         }
+    }
+    catch_up(m);
+    set_budget(m);
+    if (reference) {
+        catch_up(reference);
+        set_budget(reference);
     }
     if (reference && memcmp((const unsigned char *)m + offsetof(A52Machine, cart),
                             (const unsigned char *)reference + offsetof(A52Machine, cart),

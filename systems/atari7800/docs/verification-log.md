@@ -119,3 +119,18 @@ archive. `tools/site_data.py` over the No-Intro folder (no upload): 68 of 70 gam
 boot. Pole Position II's beta is in the
 same entry as the release, which boots. The diagnostic cartridge counts as
 partial (two colors or fewer) and the development card as not yet. Not checked: the release build on Linux and macOS.
+
+## Lazy clock (#71)
+
+The machine runs only at a point of the line (the DMA, its end) or when a
+register is touched; accesses to plain memory only count their clocks. The TIA
+runs its sound alone (its picture is never shown, so its collision latches stay
+clear), and the RIOT skips to its next event. All 124 cartridges were run 600
+frames of scripted play in the program before and after: every pixel of every
+frame and every sound sample are the same. All pass `--state` at frames 97 and
+900 and 900 frames of recompiled lockstep. Ninja Golf, 3,000 frames (gcc 15.2,
+`-O3`): 3.6 s before, 0.68 s now; Ballblazer (POKEY, still run cycle by cycle)
+4.4 s and 1.9 s. Recompiled code stays no faster than the interpreter (0.72 s):
+the picture and the sound take most of the time. A table in place of the
+blocks' `switch`, a shorter check before each block and shared bus helpers were
+tried and gained nothing, so they are left out. States of older builds do not load.

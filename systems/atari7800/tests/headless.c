@@ -179,7 +179,7 @@ int main(int argc, char **argv) {
     }
     if (diff) {
         memcpy(&reference, &machine, sizeof reference);
-        reference.cpu.bus = &reference;
+        a78_resume(&reference);
         reference.recomp = (Cpu6502RecompRun){0};
     }
     static Cpu6502Trace traced;

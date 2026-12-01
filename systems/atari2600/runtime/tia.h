@@ -32,6 +32,7 @@ typedef struct {
 
 void a26_tia_init(A26Tia *tia);
 void a26_tia_tick(void *ctx);
+void a26_tia_sound(A26Tia *tia, unsigned ticks);  /* only the sound, for the Atari 7800: the picture stands still */
 uint8_t a26_tia_read(void *ctx, uint16_t address, uint8_t open_bus);
 void a26_tia_write(void *ctx, uint16_t address, uint8_t value);
 int a26_tia_ready(void *ctx);

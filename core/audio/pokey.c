@@ -76,6 +76,27 @@ void pokey_tick(Pokey *chip) {
     clock_pair(chip, 0, ctl & JOIN_12);
 }
 
+unsigned pokey_quiet(const Pokey *chip) {
+    if (chip->borrow[0] | chip->borrow[1] | chip->borrow[2] | chip->borrow[3]) return 0;
+    if (!(chip->skctl & 3)) return ~0u;
+    if (chip->audctl & (FAST_1 | FAST_3)) return 0;
+    return chip->audctl & CLOCK_15KHZ ? 113 - chip->clock114 : 27 - chip->clock28;
+}
+
+void pokey_skip(Pokey *chip, unsigned cycles) {
+    if (!(chip->skctl & 3)) return;
+    unsigned p4 = chip->poly4, p5 = chip->poly5, p9 = chip->poly9, p17 = chip->poly17;
+    for (unsigned i = 0; i < cycles; ++i) {
+        p4 = ((p4 << 1) | (~((p4 >> 2) ^ (p4 >> 3)) & 1)) & 15;
+        p5 = ((p5 << 1) | (~((p5 >> 2) ^ (p5 >> 4)) & 1)) & 31;
+        p9 = (p9 >> 1) | (((p9 ^ (p9 >> 5)) & 1) << 8);
+        p17 = ((p17 >> 1) & 0xff7f) | (((p17 >> 8 ^ p17 >> 13) & 1) << 7) | ((p17 & 1) << 16);
+    }
+    chip->poly4 = p4, chip->poly5 = p5, chip->poly9 = p9, chip->poly17 = p17;
+    chip->clock28 = (chip->clock28 + cycles) % 28;
+    chip->clock114 = (chip->clock114 + cycles) % 114;
+}
+
 uint8_t pokey_read(const Pokey *chip, unsigned reg) {
     reg &= 15;
     if (reg < 8) return (uint8_t)~chip->pot[reg];
