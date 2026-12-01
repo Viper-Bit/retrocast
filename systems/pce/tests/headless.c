@@ -8,7 +8,10 @@
  * OUT.ppm "-": no picture. Anywhere after it: --play (scripted pad: Run and
  * I taps, then Right and I), --misses FILE (the ROM code interpreted, for
  * pcerecomp), --diff (the interpreter alongside, the whole machine compared
- * after every frame) and --coverage. */
+ * after every frame), --coverage, --load FILE (starts from that state) and
+ * --state FILE: at the end saves a state, runs 120 frames on, then loads it
+ * into a machine just made (interpreted), into this one, and the fresh one's
+ * own state into this one; each must reach the same machine. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,7 +20,7 @@
 #include "file.h"
 #include "pce.h"
 
-static Pce m, reference;
+static Pce m, reference, fresh;
 
 static uint8_t scripted(long f) {
     long k = f % 60;
@@ -50,6 +53,41 @@ static long differs(const Pce *a, const Pce *b) {
     return -1;
 }
 
+static void run_on(Pce *s, long f) {
+    static int16_t sound[2 * PCE_AUDIO_MAX];
+    for (long k = 0; k < 120; k++) {
+        pce_frame(s, scripted(f + k));
+        pce_take_audio(s, sound, PCE_AUDIO_MAX);
+    }
+}
+
+/* --state. The fresh machine's memory is filled first: what a load leaves out shows. */
+static int check_state(const char *path, long f) {
+    static Pce want;
+    char err[128];
+    fresh.recomp_on = 0;
+    fresh.japan = m.japan, fresh.six = m.six;
+    for (int i = 0; i < 3; i++) {
+        Pce *from = i == 2 ? &fresh : &m, *to = i ? &m : &fresh;
+        if (i != 1) {  /* i = 1: the same file again */
+            if (pce_state_save(from, path)) { perror(path); return 1; }
+            run_on(from, f);
+            memcpy(&want, from, sizeof want);
+        }
+        if (!i) {
+            memset(fresh.ram, 0x5A, sizeof fresh.ram);
+            memset(fresh.video.vram, 0x5A, sizeof fresh.video.vram);
+        }
+        if (pce_state_load(to, path, err, sizeof err)) { printf("state: %s\n", err); return 1; }
+        run_on(to, f);
+        long at = differs(to, &want);
+        if (at >= 0) { printf("state: load %d: byte %ld differs after 120 frames\n", i, at); return 1; }
+        if (i == 1) f += 120, pce_state_load(&fresh, path, err, sizeof err), run_on(&fresh, f - 120);
+    }
+    printf("state: the same after 120 frames, 3 loads\n");
+    return 0;
+}
+
 static int save(const char *path) {
     if (capture_ppm(path, m.video.frame, m.video.width, PCE_HEIGHT, PCE_MAX_WIDTH)) {
         perror(path);
@@ -70,15 +108,19 @@ int main(int argc, char **argv) {
         return 1;
     }
     const char *misses = NULL;
+    const char *state = NULL, *from = NULL;
     int play = 0, diff = 0, coverage = 0;
     for (int i = 4; i < argc; i++) {
         if (!strcmp(argv[i], "--play")) play = 1;
         else if (!strcmp(argv[i], "--diff")) diff = 1;
         else if (!strcmp(argv[i], "--coverage")) coverage = 1;
         else if (!strcmp(argv[i], "--misses") && i + 1 < argc) misses = argv[++i];
+        else if (!strcmp(argv[i], "--state") && i + 1 < argc) state = argv[++i];
+        else if (!strcmp(argv[i], "--load") && i + 1 < argc) from = argv[++i];
         else if (argv[i][0] == '-') { fprintf(stderr, "pce_headless: unknown option %s\n", argv[i]); return 2; }
     }
     if (misses && !(m.misses = calloc(pce_code_index((unsigned)(m.rom_size / 0x2000), 0), 1))) { perror("misses"); return 1; }
+    if (state && pce_load(&fresh, data, size)) return 1;
     if (diff) {
         if (!m.recomp_on) { fprintf(stderr, "--diff needs recompiled code for this ROM\n"); return 2; }
         if (pce_load(&reference, data, size)) return 1;
@@ -88,6 +130,8 @@ int main(int argc, char **argv) {
     const char *region = getenv("PCE_REGION");
     m.japan = reference.japan = region && !strcmp(region, "japan");
     m.six = reference.six = getenv("PCE_SIX") != NULL;
+    char err[128];
+    if (from && pce_state_load(&m, from, err, sizeof err)) { printf("load: %s\n", err); return 1; }
     long frames = strtol(argv[2], NULL, 10);
     const char *every_s = getenv("PCE_EVERY");
     long every = every_s ? strtol(every_s, NULL, 10) : 0;
@@ -137,6 +181,7 @@ int main(int argc, char **argv) {
         if (fclose(f)) { perror(misses); return 1; }
         free(m.misses);
     }
+    if (state) r |= check_state(state, frames), pce_free(&fresh);
     if (diff) pce_free(&reference);
     pce_free(&m);
     return r;

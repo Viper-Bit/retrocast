@@ -103,12 +103,8 @@ static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int ma
 }
 
 static const char *sys_halted(char *buf, size_t len) { (void)buf, (void)len; return NULL; }  /* a HuC6280 cannot jam */
-static int sys_state_save(const char *path) { (void)path; return -1; }  /* #69, P6 */
-static int sys_state_load(const char *path, char *err, size_t len) {
-    (void)path;
-    SDL_strlcpy(err, "not supported on the PC Engine yet", len);
-    return -1;
-}
+static int sys_state_save(const char *path) { return pce_state_save(&m, path); }
+static int sys_state_load(const char *path, char *err, size_t len) { return pce_state_load(&m, path, err, len); }
 static const char *sys_key(int key, char *buf, size_t len) { (void)key, (void)buf, (void)len; return NULL; }
 
 static void sys_close(void) {
