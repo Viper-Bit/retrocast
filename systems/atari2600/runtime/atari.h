@@ -14,11 +14,12 @@ typedef struct Atari2600 {
     uint16_t audio_lfsr[2];
     unsigned sample_phase;
     int pal;
-    const A26RecompProgram *program;
+    const Cpu6502Program *program;
     struct Atari2600 *reference;
-    uint8_t *trace;
+    Cpu6502Trace *trace;
     uint64_t compiled_cycles, total_cycles;
     int diff_failed;
+    uint64_t frame_end; /* CPU cycles: a frame without a vertical sync ends here */
 } Atari2600;
 
 int a26_init(Atari2600 *atari, const uint8_t *rom, size_t size, A26CartType type, int pal);

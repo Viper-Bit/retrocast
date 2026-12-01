@@ -104,8 +104,9 @@ class TestRecompiler(unittest.TestCase):
         source = os.path.join(BUILD, "gen", "a26_banked.c")
         with open(source, encoding="utf-8") as file:
             generated = file.read()
-        self.assertNotIn("static void b1_ff7(", generated)
-        self.assertNotIn("static void b0_ff9(", generated)
+        self.assertIn("block_1_f", generated)
+        self.assertNotIn("block_1_fff7(", generated)
+        self.assertNotIn("block_0_fff9(", generated)
         result = run(BANKED, "--frames", "4", "--diff")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -131,7 +132,7 @@ class TestRecompiler(unittest.TestCase):
             result = run(RECOMPILER, rom, "-o", output, "--hints", hints)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             with open(output, encoding="utf-8") as file:
-                self.assertIn(", 2, 1, lookup}", file.read())
+                self.assertIn("a26_recomp_program = {&cpu6502_program, 2, 1}", file.read())
             with open(hints, "w", encoding="utf-8") as file:
                 file.write('region = "invalid"\n')
             self.assertNotEqual(run(RECOMPILER, rom, "-o", output, "--hints", hints).returncode, 0)

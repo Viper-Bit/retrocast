@@ -13,13 +13,13 @@ add_library(atari2600_bus STATIC runtime/bus.c runtime/riot.c)
 target_link_libraries(atari2600_bus PUBLIC atari2600_cart atari2600_cpu)
 
 add_library(atari2600_core STATIC runtime/atari.c runtime/tia.c runtime/palette.c)
-target_link_libraries(atari2600_core PUBLIC atari2600_bus core)
+target_link_libraries(atari2600_core PUBLIC atari2600_bus cpu6502_profile core)
 
 add_library(atari2600_none STATIC runtime/recomp_none.c)
 target_link_libraries(atari2600_none PUBLIC atari2600_cpu)
 
 add_executable(atari2600recomp recomp/main.c)
-target_link_libraries(atari2600recomp PRIVATE atari2600_loader atari2600_cart cpu6502_templates)
+target_link_libraries(atari2600recomp PRIVATE atari2600_loader atari2600_cart cpu6502_recomp)
 
 add_executable(atari2600_headless tests/headless.c)
 target_link_libraries(atari2600_headless PRIVATE atari2600_core atari2600_loader atari2600_none)

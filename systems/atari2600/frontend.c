@@ -46,23 +46,23 @@ static int sys_setting(const char *key, const char *value) {
 
 static int sys_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
     (void)settings;
-    int embedded = !path && a26_recomp_program && a26_recomp_program->rom;
+    int embedded = !path && a26_recomp_program.code && a26_recomp_program.code->image;
     if (!path && !embedded) { snprintf(err, errlen, "usage: atari2600 ROM [--frames N]"); return 1; }
     if (embedded) {
-        path = a26_recomp_program->rom_name;
-        rom_size = a26_recomp_program->rom_size;
+        path = a26_recomp_program.code->name;
+        rom_size = a26_recomp_program.code->size;
         rom = malloc(rom_size);
         if (!rom) { snprintf(err, errlen, "out of memory"); return 1; }
-        memcpy(rom, a26_recomp_program->rom, rom_size);
+        memcpy(rom, a26_recomp_program.code->image, rom_size);
     } else if (a26_load_rom(path, &rom, &rom_size, err, errlen)) return 1;
-    selected_pal = region < 0 ? (a26_recomp_program ? a26_recomp_program->pal :
+    selected_pal = region < 0 ? (a26_recomp_program.code ? a26_recomp_program.pal :
         (strstr(path, "(Europe)") != NULL || strstr(path, "(PAL)") != NULL)) : region;
-    if (mapper == A26_CART_AUTO && a26_recomp_program) mapper = (A26CartType)a26_recomp_program->mapper;
+    if (mapper == A26_CART_AUTO && a26_recomp_program.code) mapper = (A26CartType)a26_recomp_program.mapper;
     if (a26_init(&machine, rom, rom_size, mapper, selected_pal)) {
         snprintf(err, errlen, "unsupported ROM size for selected mapper");
         free(rom); rom = NULL; return 1;
     }
-    if (a26_recomp_program && !machine.program) {
+    if (a26_recomp_program.code && !machine.program) {
         snprintf(err, errlen, "ROM or hardware configuration does not match compiled code");
         free(rom); rom = NULL; return 1;
     }
