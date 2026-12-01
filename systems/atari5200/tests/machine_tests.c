@@ -116,6 +116,7 @@ static int vertical_scroll_edges(void) {
 
 static int dma_halts_writes(void) {
     CHECK(a52_init(&machine, rom, 8192, bios, sizeof bios) == 0);
+    machine.cpu.bus_pending = 0;
     machine.cycle = 20;
     machine.dma = 3;
     machine.wsync = 1;
@@ -227,6 +228,17 @@ static int input(void) {
     cpu_write(&machine.cpu, 0xe80e, POKEY_IRQ_KEY | POKEY_IRQ_BREAK);
     a52_frame(&machine); /* held: no second interrupt */
     CHECK((cpu_read(&machine.cpu, 0xe80e) & 0xc0) == 0xc0);
+    /* A key seen at a line's end interrupts from the next cycle on. */
+    cpu_write(&machine.cpu, 0xe80e, 0);
+    cpu_write(&machine.cpu, 0xe80e, POKEY_IRQ_KEY);
+    machine.scanned_key = 0;
+    machine.line = 64, machine.cycle = 113, machine.dma = 0, machine.wsync = 0;
+    (void)cpu_read(&machine.cpu, 0x10);
+    CHECK(!machine.cpu.irq && machine.cpu.bus_budget == 0);
+    (void)cpu_read(&machine.cpu, 0x10);
+    CHECK(machine.cpu.irq && machine.cpu.bus_budget > 0);
+    cpu_write(&machine.cpu, 0xe80e, 0);
+    cpu_write(&machine.cpu, 0xe80e, POKEY_IRQ_KEY | POKEY_IRQ_BREAK);
     cpu_write(&machine.cpu, 0xc01f, 5); /* the second one's: its lower fire button */
     a52_frame(&machine);
     CHECK(cpu_read(&machine.cpu, 0xe80f) == 0xf7 && (cpu_read(&machine.cpu, 0xe80e) & 0xc0) == 0x40);
@@ -294,6 +306,7 @@ int main(void) {
     cpu_write(&machine.cpu, 0xc01e, 0);
     CHECK(cpu_read(&machine.cpu, 0xc004) == 0);
     unsigned line = machine.line;
+    machine.cpu.bus_pending = 0;
     machine.cycle = 20;
     cpu_write(&machine.cpu, 0xd40a, 0);
     (void)cpu_read(&machine.cpu, 0);
@@ -308,12 +321,16 @@ int main(void) {
     /* PRIOR=0 combines player 0 and PF0; disabling DMA keeps the graphics latch. */
     A52Gtia gtia = {0};
     a52_gtia_write(&gtia, 0x12, 0x24);
+    a52_gtia_write(&gtia, 0, 40);
     const uint8_t graphics[] = {0x80, 0, 0, 0, 0};
     a52_gtia_latch(&gtia, graphics, 1, 0, 15);
     a52_gtia_latch(&gtia, graphics, 0, 1, 15);
-    CHECK(a52_gtia_pixel(&gtia, 0, 1, 0x42, 0) == 0x66);
+    uint8_t objects[192];
+    a52_gtia_objects(&gtia, objects);
+    CHECK(!objects[7] && objects[8] == 1 && !objects[9]);
+    CHECK(a52_gtia_pixel(&gtia, objects[8], 1, 0x42, 0) == 0x66);
     a52_gtia_write(&gtia, 0x1b, 4);
-    CHECK(a52_gtia_pixel(&gtia, 0, 1, 0x42, 0) == 0x42);
+    CHECK(a52_gtia_pixel(&gtia, objects[8], 1, 0x42, 0) == 0x42);
 
     /* A regular display-list jump uses one blank scanline before its target. */
     CHECK(a52_init(&machine, rom, 8192, bios, sizeof bios) == 0);

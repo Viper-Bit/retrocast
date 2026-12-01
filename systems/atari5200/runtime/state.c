@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char MAGIC[8] = {'A', '5', '2', 'S', 'T', 'A', 'T', '1'};
+static const char MAGIC[8] = {'A', '5', '2', 'S', 'T', 'A', 'T', '2'};
 
 static uint32_t game(const A52Machine *m) {
     return cpu6502_rom_hash(m->cart.rom, m->cart.size) ^ cpu6502_rom_hash(m->bios, 2048);
@@ -26,7 +26,7 @@ static int sane(const A52Machine *s, const A52Machine *m) {
     const A52Antic *v = &s->video;
     return s->cart.size == m->cart.size && s->cart.type == m->cart.type &&
            s->cart.bank[0] < a52_code_banks(&m->cart) && s->cart.bank[1] < a52_code_banks(&m->cart) &&
-           s->cycle < A52_CYCLES && s->line < A52_LINES && s->dma <= 1024 && s->wsync <= 2 && s->triggers <= 15 &&
+           !s->cpu.bus_pending && s->cycle < A52_CYCLES && s->line < A52_LINES && s->dma <= 1024 && s->wsync <= 2 && s->triggers <= 15 &&
            v->row <= 15 && v->remaining <= 16 && s->sample_count <= A52_AUDIO_MAX &&
            s->sample_phase < A52_CLOCK && s->sample_clocks <= A52_CLOCK / A52_RATE + 1;
 }
@@ -51,7 +51,7 @@ int a52_state_load(A52Machine *m, const char *path, char *err, size_t errlen) {
         copy->bios = m->bios;
         copy->recomp = m->recomp;
         memcpy(m, copy, sizeof *m);
-        m->cpu.bus = m;
+        a52_resume(m);
     }
     free(copy);
     return bad;

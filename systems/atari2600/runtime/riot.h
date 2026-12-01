@@ -14,6 +14,7 @@ typedef struct {
 
 void a26_riot_init(A26Riot *riot);
 void a26_riot_tick(A26Riot *riot);
+void a26_riot_run(A26Riot *riot, unsigned ticks);  /* that many ticks, its registers untouched meanwhile */
 uint8_t a26_riot_read(A26Riot *riot, uint16_t address);
 void a26_riot_write(A26Riot *riot, uint16_t address, uint8_t value);
 

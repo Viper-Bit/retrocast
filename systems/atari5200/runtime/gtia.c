@@ -38,20 +38,26 @@ void a52_gtia_latch(A52Gtia *g, const uint8_t *dma, unsigned mask, int even, uin
     }
 }
 
-static int object_bit(unsigned x, unsigned position, unsigned size, unsigned bits) {
+static void draw(uint8_t objects[192], unsigned position, unsigned size, unsigned graphics, unsigned bits, uint8_t object) {
     static const unsigned scale[] = {1, 2, 1, 4};
-    return x >= position ? (int)((x - position) / scale[size & 3]) : (int)bits;
+    unsigned wide = scale[size & 3];
+    for (unsigned i = 0; i < bits * wide; ++i)
+        if (graphics & (1u << (bits - 1 - i / wide)) && position + i >= 32 && position + i < 32 + 192)
+            objects[position + i - 32] |= object;
+}
+
+void a52_gtia_objects(const A52Gtia *g, uint8_t objects[192]) {
+    memset(objects, 0, 192);
+    for (unsigned n = 0; n < 4; ++n) {
+        draw(objects, g->reg[n], g->reg[8 + n], g->graphics[n], 8, (uint8_t)(1u << n));
+        draw(objects, g->reg[4 + n], g->reg[12] >> (2 * n), g->graphics[4] >> (2 * n) & 3, 2, (uint8_t)(16u << n));
+    }
 }
 
 /* Field 0 is background and fields 1 through 4 are PF0 through PF3. */
-uint8_t a52_gtia_pixel(A52Gtia *g, unsigned x, unsigned field, uint8_t color, int hires_on) {
-    unsigned players = 0, missiles = 0;
-    for (unsigned n = 0; n < 4; ++n) {
-        int p = object_bit(x, g->reg[n], g->reg[8 + n], 8);
-        int m = object_bit(x, g->reg[4 + n], g->reg[12] >> (2 * n), 2);
-        if (p < 8 && (g->graphics[n] & (0x80u >> p))) players |= 1u << n;
-        if (m < 2 && (g->graphics[4] & ((2u << (2 * n)) >> m))) missiles |= 1u << n;
-    }
+uint8_t a52_gtia_pixel(A52Gtia *g, unsigned objects_here, unsigned field, uint8_t color, int hires_on) {
+    if (!objects_here) return color;
+    unsigned players = objects_here & 15, missiles = objects_here >> 4;
 
     unsigned pf = field && field != A52_UNLIT_PF2 ? 1u << (field - 1) : 0;
     if (field == A52_UNLIT_PF2) field = 3; /* Keep PF2 color and priority. */

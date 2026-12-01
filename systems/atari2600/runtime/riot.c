@@ -29,6 +29,19 @@ void a26_riot_tick(A26Riot *riot) {
     riot->pa7_previous = stable;
 }
 
+void a26_riot_run(A26Riot *riot, unsigned ticks) {
+    /* two ticks settle PA7, whose pin stays as it is; the last one sets `wrapped` */
+    for (unsigned i = 0; i < 2 && ticks; i++, ticks--) a26_riot_tick(riot);
+    while (ticks) {
+        unsigned skip = ticks - 1;
+        if (riot->flags & 0x80) riot->timer = (uint8_t)(riot->timer - skip);  /* counts every tick */
+        else if (skip > riot->divider - 1 - riot->phase) skip = riot->divider - 1 - riot->phase;
+        riot->phase = (riot->phase + skip) % riot->divider;
+        a26_riot_tick(riot);
+        ticks -= skip + 1;
+    }
+}
+
 uint8_t a26_riot_read(A26Riot *riot, uint16_t address) {
     if (!(address & 0x200)) return riot->ram[address & 0x7F];
     switch (address & 7) {

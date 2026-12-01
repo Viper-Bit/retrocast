@@ -15,7 +15,7 @@ cartridge, `atari7800_headless` runs one without a window, and
   play (`NAME.misses`); `--diff` compares the machine with the interpreter after
   every block and frame. All 124 cartridges ran 900 frames without a difference,
   a median of 99.8% of their cycles recompiled. No faster than the interpreter
-  yet, as the machine's work on every cycle takes nearly all the time (#71).
+  (50 to 70 times real time), as the picture and the sound take most of the time.
 - **Picture and sound**: MARIA, a line at a time, in MAME's colors; the TIA and
   up to two POKEYs. NTSC and PAL. No BIOS is needed.
 - **Saves**: save states (F2, F4).

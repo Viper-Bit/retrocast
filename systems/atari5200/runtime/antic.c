@@ -155,24 +155,34 @@ unsigned a52_antic_line(A52Antic *a, A52Gtia *g, unsigned line, A52DmaRead read,
         }
     }
     unsigned left = (A52_WIDTH - visible) / 2;
+    uint8_t objects[A52_WIDTH / 2];
+    a52_gtia_objects(g, objects);
+    uint8_t *out = a->frame[line - A52_FIRST_LINE];
+    uint8_t back = g->reg[0x1a] & 0xfe, color = back;
+    unsigned field = 0, last = ~0u;
+    int hires_on = 0;
+    unsigned start = left + shift - (span - visible) / 2; /* where the first cell starts, or before the left edge */
+    unsigned dots = mode >= 2 ? pixels[mode] * bit_count / 8 : 1; /* a cell: the dots of one color */
     for (unsigned x = 0; x < A52_WIDTH; ++x) {
-        unsigned field = 0;
-        int hires_on = 0;
-        uint8_t color = g->reg[0x1a] & 0xfe;
-        if (count && x >= left && x < left + visible) {
-            unsigned offset = x - left + (span - visible) / 2;
-            if (offset >= shift) {
-                offset -= shift;
-                unsigned i = offset / pixels[mode];
-                unsigned group = (offset % pixels[mode]) * (8 / bit_count) / pixels[mode];
+        if (count && x >= left && x < left + visible && (int)(x - start) >= 0) {
+            unsigned cell = (x - start) / dots;
+            if (cell != last) {
+                last = cell;
+                field = 0;
+                unsigned i = cell * bit_count / 8, group = cell % (8 / bit_count);
                 unsigned data = mode < 8 ? letters[i] : a->data[i];
                 unsigned pixel = (data >> (8 - bit_count * (group + 1))) & ((1u << bit_count) - 1);
                 color = pixel_color(g, mode, pixel, a->data[i], hires, special, &field);
                 hires_on = pixel && hires && !special;
             }
+        } else if (last != ~0u || color != back) {
+            last = ~0u;
+            field = 0;
+            color = back;
+            hires_on = 0;
         }
         /* The left edge of a 384-pixel playfield is color clock $20. */
-        a->frame[line - A52_FIRST_LINE][x] = a52_gtia_pixel(g, 32 + x / 2, field, color, hires_on);
+        out[x] = objects[x / 2] ? a52_gtia_pixel(g, objects[x / 2], field, color, hires_on) : color;
     }
     if (dma && a->remaining && !a->waiting) {
         a->row = (uint8_t)((a->row + 1) & 15);

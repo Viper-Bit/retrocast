@@ -16,7 +16,7 @@ cartridge, `atari5200_headless` runs one without a window, and
   play (`NAME.misses`), but not the BIOS; `--diff` compares the machine with the
   interpreter after every block and frame. All 181 cartridges ran 900 frames
   without a difference, a median of 75% of their cycles recompiled. No faster
-  than the interpreter yet (#71).
+  than the interpreter (about 40 times real time).
 - **Picture and sound**: ANTIC and GTIA, a line at a time, so a change within a
   line shows on the next; POKEY. NTSC, in MAME's colors.
 - **Saves**: save states (F2, F4).

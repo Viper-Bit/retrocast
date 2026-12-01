@@ -119,23 +119,7 @@ static void tick_motion(A26Tia *t) {
     t->motion_counter = (t->motion_counter + 1) & 15;
 }
 
-void a26_tia_tick(void *ctx) {
-    A26Tia *t = ctx;
-    if (t->pending_count) {
-        if (t->next_hmove) t->next_hmove--;
-        for (unsigned reg = 0; reg < sizeof t->reg; reg++) {
-            if (t->pending_delay[reg] && --t->pending_delay[reg] == 0) {
-                apply_register(t, reg, t->pending_value[reg]);
-                t->pending_count--;
-                if (reg == 0x2A && t->next_hmove) {
-                    t->pending_delay[reg] = t->next_hmove;
-                    t->next_hmove = 0;
-                    t->pending_count++;
-                }
-            }
-        }
-    }
-    tick_motion(t);
+static void sound_tick(A26Tia *t) {
     if (t->audio_clock == 9 || t->audio_clock == 81) {
         audio_phase0(t, 0); audio_phase0(t, 1);
     }
@@ -157,6 +141,40 @@ void a26_tia_tick(void *ctx) {
             t->audio_hash = (t->audio_hash ^ bits) * UINT64_C(1099511628211);
         }
     }
+}
+
+void a26_tia_sound(A26Tia *t, unsigned ticks) {
+    while (ticks) {
+        unsigned clock = t->audio_clock;
+        unsigned skip = (clock <= 9 ? 9 : clock <= 37 ? 37 : clock <= 81 ? 81 : clock <= 149 ? 149 : 227) - clock;
+        unsigned sample = (t->color_rate - 1 - t->sample_phase) / 44100;  /* ticks before the next sample's */
+        if (skip > sample) skip = sample;
+        if (skip > ticks - 1) skip = ticks - 1;
+        t->audio_clock = (uint8_t)(clock + skip);
+        t->sample_phase += 44100 * skip;
+        sound_tick(t);
+        ticks -= skip + 1;
+    }
+}
+
+void a26_tia_tick(void *ctx) {
+    A26Tia *t = ctx;
+    if (t->pending_count) {
+        if (t->next_hmove) t->next_hmove--;
+        for (unsigned reg = 0; reg < sizeof t->reg; reg++) {
+            if (t->pending_delay[reg] && --t->pending_delay[reg] == 0) {
+                apply_register(t, reg, t->pending_value[reg]);
+                t->pending_count--;
+                if (reg == 0x2A && t->next_hmove) {
+                    t->pending_delay[reg] = t->next_hmove;
+                    t->next_hmove = 0;
+                    t->pending_count++;
+                }
+            }
+        }
+    }
+    tick_motion(t);
+    sound_tick(t);
     int x = (int)t->x - t->rsync_skip - 68;
     if (x >= 0 && x < A26_WIDTH && t->y < A26_HEIGHT) {
         if (x == 0 || x == 80) t->pf_reflect = t->reg[0x0A] & 1;

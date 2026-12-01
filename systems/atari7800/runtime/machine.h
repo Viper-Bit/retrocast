@@ -47,6 +47,8 @@ int a78_block_ready(A78Machine *m, uint16_t pc);
 /* The joysticks (A78_RIGHT...) and the console's switches (A78_RESET...), from the next cycle on. */
 void a78_input(A78Machine *m, uint8_t pad0, uint8_t pad1, uint8_t switches);
 void a78_frame(A78Machine *m);
+/* After the struct was copied: its pointers into itself and the clock. */
+void a78_resume(A78Machine *m);
 /* Between frames: 0, or -1 (load: with why in err, the machine as it was). */
 int a78_state_save(const A78Machine *m, const char *path);
 int a78_state_load(A78Machine *m, const char *path, char *err, size_t errlen);

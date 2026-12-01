@@ -46,48 +46,73 @@ static uint8_t memory(A78Machine *m, uint16_t a) {
     return m->cpu.open_bus;
 }
 
-static uint8_t dma_read(void *ctx, uint16_t a) { return memory(ctx, a); }
+static uint8_t dma_read(void *ctx, uint16_t a) {
+    const A78Machine *m = ctx;
+    const uint8_t *page = m->cpu.read_map[a >> 11];
+    return page ? page[a & 0x7ff] : memory(ctx, a);
+}
 
 static unsigned vblank_start(const A78Machine *m) {
     return m->pal ? 308 : 258;
 }
 
-static void tick(A78Machine *m, unsigned clocks) {
-    while (clocks--) {
+/* The lazy clock: accesses to plain memory only count their clocks
+ * (cpu.bus_pending) up to the next point where something happens
+ * (cpu.bus_budget); everything else first runs the machine that far. */
+
+static void devices(A78Machine *m, unsigned clocks) {
+    unsigned ticks = m->ri_phase + clocks;
+    m->ri_phase = ticks % 6;
+    a26_riot_run(&m->riot, ticks / 6);
+    if (!m->pokey_config.base[0] && !m->pokey_config.base[1]) {
+        /* the TIA ticks on the even clocks */
+        a26_tia_sound(&m->tia, (m->clock + clocks + 1) / 2 - (m->clock + 1) / 2);
+        return;
+    }
+    for (unsigned clock = m->clock; clocks--; ++clock) {
         /* The cartridge clock runs during CPU stalls and slower TIA/RIOT accesses. */
-        if (m->pokey_config.base[0] || m->pokey_config.base[1]) {
-            m->pokey_phase = (m->pokey_phase + 1) & 3;
-            if (!m->pokey_phase) {
-                if (m->pokey_config.base[0]) pokey_tick(&m->pokey[0]);
-                if (m->pokey_config.base[1]) pokey_tick(&m->pokey[1]);
-                update_irq(m);
-            }
+        m->pokey_phase = (m->pokey_phase + 1) & 3;
+        if (!m->pokey_phase) {
+            if (m->pokey_config.base[0]) pokey_tick(&m->pokey[0]);
+            if (m->pokey_config.base[1]) pokey_tick(&m->pokey[1]);
+            update_irq(m);
         }
-        if (!(m->clock & 1)) {
-            unsigned count = m->tia.sample_count;
-            a26_tia_tick(&m->tia);
-            if (m->tia.sample_count != count && (m->pokey_config.base[0] || m->pokey_config.base[1])) {
-                /* Point sampling can alias high POKEY tones at the output rate. */
-                unsigned level = pokey_level(&m->pokey[0]) + pokey_level(&m->pokey[1]);
-                unsigned chips = m->pokey_config.base[0] && m->pokey_config.base[1] ? 2 : 1;
-                /* Average the TIA and installed POKEYs to keep full-scale output in range. */
-                m->tia.samples[count] = (m->tia.samples[count] + (float)level / 60.0f) /
-                                        (float)(chips + 1);
-            }
+        if (clock & 1) continue;
+        unsigned count = m->tia.sample_count;
+        a26_tia_sound(&m->tia, 1);
+        if (m->tia.sample_count != count) {
+            /* Point sampling can alias high POKEY tones at the output rate. */
+            unsigned level = pokey_level(&m->pokey[0]) + pokey_level(&m->pokey[1]);
+            unsigned chips = m->pokey_config.base[0] && m->pokey_config.base[1] ? 2 : 1;
+            /* Average the TIA and installed POKEYs to keep full-scale output in range. */
+            m->tia.samples[count] = (m->tia.samples[count] + (float)level / 60.0f) /
+                                    (float)(chips + 1);
         }
-        if (++m->ri_phase == 6) {
-            m->ri_phase = 0;
-            a26_riot_tick(&m->riot);
-        }
-        if (++m->clock == 454) {
+    }
+}
+
+enum { LINE_CLOCKS = 454, DMA_CLOCK = 28 };
+
+/* The clocks to the next point of the line: its DMA, or its end. */
+static unsigned to_point(const A78Machine *m) {
+    return (m->clock < DMA_CLOCK ? DMA_CLOCK : LINE_CLOCKS) - m->clock;
+}
+
+static void run(A78Machine *m, unsigned clocks) {
+    while (clocks) {
+        unsigned step = to_point(m);
+        if (step > clocks) step = clocks;
+        devices(m, step);
+        m->clock += step;
+        clocks -= step;
+        if (m->clock == LINE_CLOCKS) {
             m->clock = 0;
             m->wsync = 0;
             if (++m->line == (m->pal ? 313u : 263u)) {
                 m->line = 0;
                 ++m->frames;
             }
-        }
-        if (m->clock == 28 && m->line >= 16 && m->line < vblank_start(m)) {
+        } else if (m->clock == DMA_CLOCK && m->line >= 16 && m->line < vblank_start(m)) {
             int nmi = 0;
             unsigned dma = a78_maria_line(&m->maria, dma_read, m, m->line - 16, &nmi);
             if (nmi) m->cpu.nmi = 1;
@@ -95,6 +120,39 @@ static void tick(A78Machine *m, unsigned clocks) {
             clocks += stall < 426 ? stall : 426;
         }
     }
+}
+
+/* Runs the clocks counted so far, and more. */
+static void catch_up(A78Machine *m, unsigned clocks) {
+    run(m, (unsigned)m->cpu.bus_pending + clocks);
+    m->cpu.bus_pending = 0;
+}
+
+/* A POKEY that can interrupt does it between any two cycles; WSYNC holds the next read. */
+static void set_budget(A78Machine *m) {
+    m->cpu.bus_budget = m->wsync || m->pokey_config.irq_mask ? 0 : (int32_t)to_point(m);
+}
+
+/* The 2 KB pages that are plain memory. The first two hold registers. */
+static void map(A78Machine *m) {
+    Cpu *c = &m->cpu;
+    for (unsigned page = 2; page < 32; ++page) {
+        uint16_t a = (uint16_t)(page << 11);
+        c->write_map[page] = a >= 0x1800 && a < 0x2800 ? m->ram + a - 0x1800 :
+                             m->cart.ram_mask == A78_RAM_16K && a >= 0x4000 && a < 0x8000 && !mapped_pokey(m, a)
+                                 ? m->cart.ram + (a & 0x3fff) : NULL;
+        c->read_map[page] = c->write_map[page] ? c->write_map[page] :
+                            a >= 0x4000 && !mapped_pokey(m, a) ? a78_cart_page(&m->cart, a) : NULL;
+        if (m->bios_size && !(m->control & 4) && a + 0x7ffu >= 0x10000 - m->bios_size)
+            c->read_map[page] = NULL;
+    }
+    c->bus_step = 4;
+}
+
+void a78_resume(A78Machine *m) {
+    m->cpu.bus = m;
+    map(m);
+    set_budget(m);
 }
 
 /* INPT0-5. A two-button joystick (Proline) puts button 1 on INPT1 and button
@@ -127,24 +185,41 @@ void a78_input(A78Machine *m, uint8_t pad0, uint8_t pad1, uint8_t switches) {
     m->riot.input_b |= switches & (A78_LEFT_A | A78_RIGHT_A);
 }
 
+/* The RAM in the pages of the registers (the zero page and the stack), while nothing is due. */
+static uint8_t *plain_ram(A78Machine *m, uint16_t a) {
+    int32_t due = m->cpu.bus_pending + 4;
+    if (a < 0x40 || a >= 0x200 || due >= m->cpu.bus_budget) return NULL;
+    m->cpu.bus_pending = due;
+    return &m->ram[a + 0x800];
+}
+
 uint8_t cpu_read(Cpu *cpu, uint16_t a) {
     A78Machine *m = cpu->bus;
     a = io_address(a);
-    while (m->wsync) tick(m, 1);
-    tick(m, a < 0x20 || (a >= 0x280 && a < 0x2a0) || riot_ram(a) ? 6 : 4);
+    const uint8_t *ram = plain_ram(m, a);
+    if (ram) return cpu->open_bus = *ram;
+    catch_up(m, 0);
+    while (m->wsync) run(m, to_point(m));
+    run(m, a < 0x20 || (a >= 0x280 && a < 0x2a0) || riot_ram(a) ? 6 : 4);
     uint8_t value;
     if (a < 0x20 && (a & 15) >= 8 && (a & 15) < 14) value = buttons(m, a & 15, cpu->open_bus);
     else if (a < 0x20) value = a26_tia_read(&m->tia, a, cpu->open_bus);
     else if (a == 0x28) value = (m->line < 16 || m->line >= vblank_start(m)) ? 0x80 : 0;
     else if ((a >= 0x280 && a < 0x2a0) || riot_ram(a)) value = a26_riot_read(&m->riot, a);
     else value = memory(m, a);
+    set_budget(m);
     return cpu->open_bus = value;
 }
 
 void cpu_write(Cpu *cpu, uint16_t a, uint8_t value) {
     A78Machine *m = cpu->bus;
     a = io_address(a);
-    tick(m, a < 0x20 || (a >= 0x280 && a < 0x2a0) || riot_ram(a) ? 6 : 4);
+    uint8_t *plain = plain_ram(m, a);
+    if (plain) {
+        cpu->open_bus = *plain = value;
+        return;
+    }
+    catch_up(m, a < 0x20 || (a >= 0x280 && a < 0x2a0) || riot_ram(a) ? 6 : 4);
     cpu->open_bus = value;
     Pokey *pokey = mapped_pokey(m, a);
     if (pokey) {
@@ -154,6 +229,7 @@ void cpu_write(Cpu *cpu, uint16_t a, uint8_t value) {
         if (!m->locked) {
             m->control = value;
             m->locked = value & 1;
+            map(m);
         }
         a26_tia_write(&m->tia, a, value);
     } else if (a < 0x40) {
@@ -162,11 +238,14 @@ void cpu_write(Cpu *cpu, uint16_t a, uint8_t value) {
     } else if ((a >= 0x280 && a < 0x2a0) || riot_ram(a)) {
         a26_riot_write(&m->riot, a, value);
     } else if (a >= 0x4000) {
+        unsigned bank = m->cart.bank;
         a78_cart_write(&m->cart, a, value);
+        if (m->cart.bank != bank) map(m);
     } else {
         int ram = ram_index(a);
         if (ram >= 0) m->ram[ram] = value;
     }
+    set_budget(m);
 }
 
 int a78_init(A78Machine *m, const uint8_t *rom, size_t size, A78CartType type,
@@ -191,6 +270,7 @@ int a78_init_with_pokey(A78Machine *m, const uint8_t *rom, size_t size, A78CartT
     a26_tia_init(&m->tia);
     a78_input(m, 0, 0, 0);
     if (pal) m->tia.color_rate = 3546894;
+    a78_resume(m);
     cpu_reset(&m->cpu);
     return 0;
 }
@@ -203,7 +283,8 @@ int a78_block_ready(A78Machine *m, uint16_t pc) {
 static unsigned step(A78Machine *m) {
     Cpu *cpu = &m->cpu;
     if (cpu->jammed) {
-        tick(m, 4);
+        catch_up(m, 4);
+        set_budget(m);
         return 1;
     }
     if ((m->recomp.program || m->recomp.trace) && !cpu->poll_prev &&
@@ -233,15 +314,19 @@ int a78_diff_frame(A78Machine *m, A78Machine *reference) {
         unsigned count = step(m);
         if (!reference) continue;
         while (count--) step(reference);
-        if (memcmp(&m->cpu, &reference->cpu, offsetof(Cpu, bus)) ||
-            memcmp((const unsigned char *)&m->cpu + offsetof(Cpu, open_bus),
-                   (const unsigned char *)&reference->cpu + offsetof(Cpu, open_bus),
-                   sizeof(Cpu) - offsetof(Cpu, open_bus)) ||
+        if (memcmp(&m->cpu, &reference->cpu, offsetof(Cpu, bus)) || m->cpu.open_bus != reference->cpu.open_bus ||
+            m->cpu.bus_pending != reference->cpu.bus_pending ||
             m->frames != reference->frames) {
             fprintf(stderr, "Atari diff: CPU or frame timing diverged at $%04x, cycle %llu\n",
                     pc, (unsigned long long)m->cpu.cycles);
             return -1;
         }
+    }
+    catch_up(m, 0);
+    set_budget(m);
+    if (reference) {
+        catch_up(reference, 0);
+        set_budget(reference);
     }
     if (reference && memcmp((const unsigned char *)m + offsetof(A78Machine, cart),
                             (const unsigned char *)reference + offsetof(A78Machine, cart),
