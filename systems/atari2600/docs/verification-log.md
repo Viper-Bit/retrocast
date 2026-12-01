@@ -14,3 +14,21 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
   including decimal arithmetic. NES CPU and recompiler regressions passed.
 - A Windows release kit was built and its packaged interpreter and recompiler
   were smoke-tested.
+
+## 2026-12-02 · The shared 6502 recompiler (#71)
+- `atari2600recomp` uses `cpu/6502/cpu6502_recomp`, as the 5200 and 7800 do:
+  blocks of up to twelve instructions with constant operands, where its own
+  emitter made one function an instruction. A block stops at a frame's end and
+  when the bank changes; hotspots and RAM stay with the interpreter.
+- All 841 cartridges of the No-Intro folder were traced for 600 frames of
+  scripted play with the program before and after, recompiled, and run in
+  lockstep: the 762 the recompiler takes match the interpreter with both, and
+  end on the same picture and CPU state (58 use bankswitching it refuses, 18 are
+  cartridges the machine does not take, 3 have no cartridge's size, with both
+  too). Share of cycles recompiled: median 99.94% (100% before, as instructions
+  at a page's end are now interpreted).
+- Pitfall! (USA), 1,500 frames: recompiled 1.65 s (1.65 s before), interpreted
+  1.62 s: the TIA, run dot by dot, takes the time.
+- `cpu6502_recomp_tests` checks what the recompiler leaves to the interpreter: an
+  instruction next to a page's edge and next to a byte that is not plain ROM.
+  Each check was taken out, and the test failed.
