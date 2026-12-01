@@ -153,6 +153,56 @@ static int recompiler_fetch_guards(void) {
     return 0;
 }
 
+/* GTIA's special modes belong to the high-resolution modes only. */
+static int special_modes(void) {
+    for (unsigned mode = 4; mode < 15; ++mode) {
+        static uint8_t plain[A52_WIDTH];
+        for (unsigned prior = 0; prior < 4; ++prior) {
+            video_setup(mode);
+            memset(machine.ram + 0x300, 0x5b, 64);
+            memset(machine.ram + 0x400, 0x1b, 1024);
+            machine.gtia.reg[0x1b] = (uint8_t)(prior << 6);
+            video_line(0);
+            if (!prior) memcpy(plain, machine.video.frame[0], sizeof plain);
+            else CHECK(!memcmp(plain, machine.video.frame[0], sizeof plain));
+        }
+    }
+    return 0;
+}
+
+/* Rows 8 and 9 of a glyph in modes 2 and 3 show nothing, but for mode 3's descenders. */
+static int blank_rows(void) {
+    for (unsigned mode = 2; mode <= 3; ++mode) {
+        for (unsigned row = 0; row < 10; ++row) {
+            video_setup(mode | 0x20);
+            memset(machine.ram + 0x400, 0xff, 8);
+            machine.ram[0x300] = 0; /* not a descender */
+            machine.video.reg[5] = (uint8_t)row; /* VSCROL: the first row shown */
+            video_line(0);
+            CHECK((machine.video.frame[0][40] == 0x3e) == (row < 8));
+        }
+    }
+    return 0;
+}
+
+/* A JMP after a scrolled region lasts VSCROL + 1 lines and reads its address on each. */
+static int scrolled_jump(void) {
+    video_setup(0x20 | 14); /* one scrolled line of mode E at VSCROL 0 */
+    machine.ram[0x203] = 1; /* JMP $0300 */
+    machine.ram[0x204] = 0, machine.ram[0x205] = 3;
+    machine.ram[0x300] = 0, machine.ram[0x301] = 4; /* where its second line reads: $0400 */
+    machine.ram[0x400] = 0x41, machine.ram[0x401] = 0x23, machine.ram[0x402] = 1;
+    video_line(0);
+    machine.video.reg[5] = 1;
+    video_line(1);
+    CHECK(machine.video.list == 0x300);
+    CHECK(video_line(2) == 11); /* refresh and two address bytes */
+    CHECK(machine.video.list == 0x400);
+    video_line(3);
+    CHECK(machine.video.list == 0x123);
+    return 0;
+}
+
 static int input(void) {
     static uint8_t cart[32768];
     memset(cart, 0x02, sizeof cart); /* the CPU jams: only the machine runs */
@@ -185,6 +235,9 @@ static int input(void) {
 
 int main(void) {
     CHECK(input() == 0);
+    CHECK(special_modes() == 0);
+    CHECK(blank_rows() == 0);
+    CHECK(scrolled_jump() == 0);
     memset(bios, 0, sizeof bios);
     int regressions = mode3_descenders();
     regressions |= bitmap_dma_replay();
@@ -299,6 +352,16 @@ int main(void) {
     CHECK(cpu_read(&machine.cpu, 0x4000) == 0x12);
     (void)cpu_read(&machine.cpu, 0xbfe0);
     CHECK(cpu_read(&machine.cpu, 0x4000) == 0x58);
+    /* 16 KB starting below $8000: two chips, each mirrored */
+    static uint8_t chips[16384];
+    chips[0] = 0x11;
+    chips[0x2000] = 0x22;
+    chips[0x3fff] = 0x60;
+    CHECK(a52_init(&machine, chips, sizeof chips, bios, sizeof bios) == 0);
+    CHECK(cpu_read(&machine.cpu, 0x6000) == 0x11 && cpu_read(&machine.cpu, 0x8000) == 0x22);
+    chips[0x3fff] = 0x80;
+    CHECK(a52_init(&machine, chips, sizeof chips, bios, sizeof bios) == 0);
+    CHECK(cpu_read(&machine.cpu, 0x6000) == 0xff && cpu_read(&machine.cpu, 0x8000) == 0x11);
     ++super[11];
     CHECK(a52_init(&machine, super, sizeof super, bios, sizeof bios) != 0);
     return 0;

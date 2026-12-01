@@ -37,7 +37,7 @@ typedef struct {
 int a78_init(A78Machine *m, const uint8_t *rom, size_t size, A78CartType type,
              const uint8_t *bios, size_t bios_size, int pal);
 int a78_init_with_pokey(A78Machine *m, const uint8_t *rom, size_t size, A78CartType type,
-                        const uint8_t *bios, size_t bios_size, int pal, A78PokeyConfig pokey);
+                        const uint8_t *bios, size_t bios_size, int pal, A78PokeyConfig pokey, unsigned ram_mask);
 static inline int a78_cart_visible(const A78Machine *m, uint16_t pc) {
     return !m->bios_size || (m->control & 4) ||
            (unsigned)pc + 3 < 0x10000 - m->bios_size;

@@ -23,6 +23,15 @@ static int recompiler_pokey_overlay(void) {
     CHECK(!a78_block_ready(&m, 0x4000));
     CHECK(!a78_block_ready(&m, 0x7fff));
     CHECK(a78_block_ready(&m, 0x8000));
+    /* Under the BIOS the cartridge is not seen, nor is a block ready whose instruction's last byte is under it. */
+    m.bios_size = 0x1000;
+    CHECK(a78_block_ready(&m, 0xeffc) && !a78_block_ready(&m, 0xeffd) && !a78_block_ready(&m, 0xf000));
+    m.control = 4;
+    CHECK(a78_block_ready(&m, 0xf000));
+    /* RAM at $4000 is not recompiled. */
+    m.pokey_config.base[0] = 0;
+    m.cart.ram_mask = A78_RAM_16K;
+    CHECK(!a78_block_ready(&m, 0x4000) && a78_block_ready(&m, 0x8000));
     return 0;
 }
 
@@ -154,7 +163,7 @@ int main(void) {
     CHECK(cpu_read(&m.cpu, 0x0040) == 1);
     /* The two POKEYs decode independently and only wired IRQs reach SALLY. */
     A78PokeyConfig pokey = {{0x0450, 0x0440}, 2};
-    CHECK(a78_init_with_pokey(&m, rom, sizeof rom, A78_LINEAR, NULL, 0, 0, pokey) == 0);
+    CHECK(a78_init_with_pokey(&m, rom, sizeof rom, A78_LINEAR, NULL, 0, 0, pokey, 0) == 0);
     cpu_write(&m.cpu, 0x045f, 3);
     cpu_write(&m.cpu, 0x045e, 1);
     cpu_write(&m.cpu, 0x0459, 0);

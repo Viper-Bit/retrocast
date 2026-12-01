@@ -8,6 +8,7 @@ typedef struct {
     const uint8_t *rom;
     size_t size;
     A78CartType type;
+    unsigned ram_mask;
     int pal;
     A78PokeyConfig pokey;
 } A78Image;

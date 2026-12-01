@@ -116,4 +116,5 @@ detail yet.
 - Stella, `src/common/PaletteHandler.cxx`, GPL-2.0-or-later, standard NTSC and PAL color palettes: https://github.com/stella-emu/stella/blob/master/src/common/PaletteHandler.cxx
 - MAME 0.289, `src/mame/atari/a7800.cpp`, BSD-3-Clause, the Atari 7800's NTSC and PAL palettes (`systems/atari7800/runtime/a78_palette.c`), read from the running program: https://github.com/mamedev/mame/blob/mame0289/src/mame/atari/a7800.cpp
 - MAME 0.289, the Atari 5200's palette (`systems/atari5200/runtime/a52_palette.c`), read from the running program: https://github.com/mamedev/mame/blob/mame0289/src/mame/atari/atari400.cpp
+- MAME 0.289 `hash/a7800.xml` (read: CRCs and boards) and its a78 cartridge slots (bank layouts, from memory, checked by the games running): `systems/atari7800/runtime/cart.c` and `image.c`; no code copied
 - Atari 5200 keypad codes (`systems/atari5200/frontend.c`) and the 7800's two-button joystick lines (`systems/atari7800/runtime/machine.c`): from memory, checked by games starting and taking the buttons

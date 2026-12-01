@@ -18,7 +18,10 @@ static unsigned raw_16k_type(const uint8_t *rom, size_t size) {
         0xb3b8e314u, 0xb68d61e8u, 0xb8faaec3u, 0xbd52623bu, 0xbfd30c01u,
         0xc597c087u, 0xce07d9adu, 0xcfd4a7f9u, 0xd9ae4518u, 0xe8b130c4u,
         0xecbd1853u, 0xecfa624fu, 0xf1f42bbdu, 0xfd541c80u,
+        0x041ad5b3u, /* RealSports Soccer's beta, like the release */
     };
+    /* The linear layout has nothing below $8000 to start at. */
+    if (rom[0x3fff] >= 0x40 && rom[0x3fff] < 0x80) return TWO_CHIP_16;
     uint32_t crc = zip_crc32(rom, size);
     for (size_t i = 0; i < sizeof two_chip_crc / sizeof *two_chip_crc; ++i)
         if (two_chip_crc[i] == crc) return TWO_CHIP_16;

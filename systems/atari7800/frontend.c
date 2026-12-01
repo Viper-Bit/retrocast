@@ -40,7 +40,7 @@ static int sys_setting(const char *key, const char *value) {
 }
 
 static int start(void) {
-    return a78_init_with_pokey(&m, game.rom, game.size, game.type, NULL, 0, pal, game.pokey);
+    return a78_init_with_pokey(&m, game.rom, game.size, game.type, NULL, 0, pal, game.pokey, game.ram_mask);
 }
 
 static int sys_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
