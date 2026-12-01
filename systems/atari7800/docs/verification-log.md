@@ -61,3 +61,22 @@ whole (292 lines kept, 240 before). `atari7800_machine` checks the joystick,
 both button modes and the console switches. The window needs no BIOS. Not
 checked: hardware, the sound by ear, light guns, paddles and keypads (none is
 supported).
+
+## Cartridge boards (#71)
+
+Banked dumps without a header now load: 144 KB is the nine-bank SuperGame,
+other sizes over 48 KB the SuperGame, and the boards a size does not tell (RAM
+at $4000, with or without A8; POKEY at $4000; Absolute; Activision, in either
+order of its halves) are found by CRC, from MAME 0.289's software list and
+No-Intro's dumps of Double Dragon and Rampage. Headers (v1-v3 and v4) name the
+same boards. Run as the window runs them, 121 of the 124 cartridges show a
+picture (55 before, 66 refused): all that were refused were looked at. Left:
+the development card jams (MAME lists it as not working), Pole Position II's beta
+stays blank, with the BIOS too, and Donkey Kong (USA) was between two pictures.
+All 124 recompiled (900 frames traced and played): none differs from the
+interpreter, a median of 99.8% of the cycles recompiled, under 90% the High
+Score Cartridge (0%) and Fatal Run (USA 23.8%, Europe 62.2%). Double Dragon and
+Rampage, which ran no recompiled code as SuperGames, do. `atari7800_cart` checks
+each board and both headers, `atari7800_machine` the code under the BIOS and
+RAM. Not checked: hardware, the pictures against MAME, banked RAM and the other
+boards of the v4 header (refused).

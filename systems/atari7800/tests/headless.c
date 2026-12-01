@@ -73,7 +73,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     size_t bios_size = bios_path ? load(bios_path, bios, sizeof bios) : 0;
-    if ((bios_path && !bios_size) || a78_init_with_pokey(&machine, game.rom, game.size, game.type, bios, bios_size, game.pal, game.pokey)) {
+    if ((bios_path && !bios_size) || a78_init_with_pokey(&machine, game.rom, game.size, game.type, bios, bios_size, game.pal, game.pokey, game.ram_mask)) {
         fprintf(stderr, "cannot load cartridge or BIOS\n");
         return 1;
     }

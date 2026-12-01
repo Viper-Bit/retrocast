@@ -152,3 +152,19 @@ MAME 0.289's `a5200` palette. POKEY's pot scan is always done, and a scan of
 the keyboard takes its result every 64 lines without debouncing. Not checked:
 hardware, the sound by ear, the trackball, and the sticks' analog range (the
 D-pad gives its ends and center).
+
+## Two-chip dumps (#71)
+
+A 16 KB dump that starts below $8000 is a two-chip board, as the linear one has
+nothing there. MAME's list does not know 23 such dumps; with the CRC of
+RealSports Soccer's beta (which starts in the second chip) added, 180 of the 181
+cartridges show a picture (163 before): 12 of the 13 that jammed and all 5 blank
+ones were two-chip boards run as linear ones, and betas such as Moon Patrol's ran with
+garbage. All 16 KB dumps were run both ways. Left: Atari PAM Diagnostics (v2.0)
+jams either way; MAME lists it as not working. All 181 recompiled (900 frames
+traced and played): none differs from the interpreter, a median of 75.3% of the
+cycles recompiled (the BIOS is not), lowest Gorf (16.5%).
+
+The three tests that were missing are in `atari5200_machine` (GTIA modes off
+modes that are not high-resolution, blank rows 8-9, a JMP ending a scrolled
+region); each was seen to fail with its rule broken.

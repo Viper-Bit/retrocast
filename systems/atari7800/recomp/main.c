@@ -10,7 +10,7 @@ static int code(void *context, unsigned bank, uint16_t pc) {
 
 static void stop(void *context, unsigned bank, uint16_t pc, char *out, size_t size) {
     const A78Cart *cart = context;
-    if (cart->type == A78_SUPERGAME && pc >= 0x8000 && pc < 0xc000)
+    if (a78_code_banked(cart, pc))
         snprintf(out, size, "m->frames != frame || !a78_cart_visible(m, c->pc) || m->cart.bank != %u", bank);
     else snprintf(out, size, "m->frames != frame || !a78_cart_visible(m, c->pc)");
 }
@@ -31,10 +31,10 @@ int main(int argc, char **argv) {
     int failed = ferror(f) || size == sizeof image;
     fclose(f);
     if (failed) goto invalid;
-    A78Cart cart;
+    static A78Cart cart;
     A78Image game;
     if (a78_image_parse(&game, image, size) ||
-        a78_cart_init(&cart, game.rom, game.size, game.type)) goto invalid;
+        a78_cart_init(&cart, game.rom, game.size, game.type, game.ram_mask)) goto invalid;
     uint16_t entries[3];
     for (unsigned i = 0; i < 3; ++i) {
         uint16_t vector = (uint16_t)(0xfffa + 2 * i);

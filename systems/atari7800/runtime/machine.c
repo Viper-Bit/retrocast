@@ -171,14 +171,15 @@ void cpu_write(Cpu *cpu, uint16_t a, uint8_t value) {
 
 int a78_init(A78Machine *m, const uint8_t *rom, size_t size, A78CartType type,
              const uint8_t *bios, size_t bios_size, int pal) {
-    return a78_init_with_pokey(m, rom, size, type, bios, bios_size, pal, (A78PokeyConfig){0});
+    return a78_init_with_pokey(m, rom, size, type, bios, bios_size, pal, (A78PokeyConfig){0}, 0);
 }
 
 int a78_init_with_pokey(A78Machine *m, const uint8_t *rom, size_t size, A78CartType type,
-                        const uint8_t *bios, size_t bios_size, int pal, A78PokeyConfig pokey) {
+                        const uint8_t *bios, size_t bios_size, int pal, A78PokeyConfig pokey,
+                        unsigned ram_mask) {
     if ((bios_size && !bios) || bios_size > 0x4000) return -1;
     memset(m, 0, sizeof *m);
-    if (a78_cart_init(&m->cart, rom, size, type)) return -1;
+    if (a78_cart_init(&m->cart, rom, size, type, ram_mask)) return -1;
     m->pokey_config = pokey;
     m->bios = bios;
     m->bios_size = bios_size;
@@ -195,7 +196,8 @@ int a78_init_with_pokey(A78Machine *m, const uint8_t *rom, size_t size, A78CartT
 }
 
 int a78_block_ready(A78Machine *m, uint16_t pc) {
-    return pc >= 0x4000 && a78_cart_visible(m, pc) && !mapped_pokey(m, pc);
+    return pc >= 0x4000 && a78_cart_visible(m, pc) && !mapped_pokey(m, pc) &&
+           !(m->cart.ram_mask && pc < 0x8000);
 }
 
 static unsigned step(A78Machine *m) {
