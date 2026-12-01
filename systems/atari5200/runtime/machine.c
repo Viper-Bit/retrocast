@@ -1,4 +1,6 @@
 #include "machine.h"
+#include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 
 static uint8_t memory(void *bus, uint16_t address) {
@@ -90,12 +92,66 @@ int a52_init(A52Machine *m, const uint8_t *rom, size_t size,
     return 0;
 }
 
-void a52_frame(A52Machine *m) {
+int a52_block_ready(A52Machine *m, uint16_t pc) {
+    if (pc < 0x4000 || pc >= 0xc000) return 0;
+    /* ANTIC can change a bank during DMA. A constant fetch can occur as
+     * late as JSR's sixth CPU cycle. Let the interpreter cross the DMA
+     * boundary or a bus stall when instruction bytes are banked. */
+    return !a52_code_banked(&m->cart, pc) ||
+           a52_bank_fetch_ready(m);
+}
+
+static unsigned step(A52Machine *m) {
+    Cpu *cpu = &m->cpu;
+    if (cpu->jammed) {
+        if (m->dma) --m->dma;
+        tick(m);
+        return 1;
+    }
+    if ((m->recomp.program || m->recomp.trace) && !cpu->poll_prev &&
+        a52_block_ready(m, cpu->pc)) {
+        unsigned bank = a52_code_bank(&m->cart, cpu->pc);
+        if (m->recomp.trace) cpu6502_trace_mark(m->recomp.trace, bank, cpu->pc);
+        Cpu6502Block fn = m->recomp.program ? m->recomp.program->lookup(bank, cpu->pc) : NULL;
+        if (fn) {
+            uint64_t before = cpu->cycles;
+            unsigned count = fn(cpu);
+            m->recomp.cycles += cpu->cycles - before;
+            m->recomp.instructions += count;
+            ++m->recomp.blocks;
+            return count;
+        }
+    }
+    cpu_step(cpu);
+    return 1;
+}
+
+int a52_diff_frame(A52Machine *m, A52Machine *reference) {
     unsigned frame = m->frames;
     while (m->frames == frame) {
-        if (m->cpu.jammed) {
-            if (m->dma) --m->dma;
-            tick(m);
-        } else cpu_step(&m->cpu);
+        unsigned pc = m->cpu.pc;
+        unsigned count = step(m);
+        if (!reference) continue;
+        while (count--) step(reference);
+        if (memcmp(&m->cpu, &reference->cpu, offsetof(Cpu, bus)) ||
+            memcmp((const unsigned char *)&m->cpu + offsetof(Cpu, open_bus),
+                   (const unsigned char *)&reference->cpu + offsetof(Cpu, open_bus),
+                   sizeof(Cpu) - offsetof(Cpu, open_bus)) ||
+            m->frames != reference->frames) {
+            fprintf(stderr, "Atari diff: CPU or frame timing diverged at $%04x, cycle %llu\n",
+                    pc, (unsigned long long)m->cpu.cycles);
+            return -1;
+        }
     }
+    if (reference && memcmp((const unsigned char *)m + offsetof(A52Machine, cart),
+                            (const unsigned char *)reference + offsetof(A52Machine, cart),
+                            offsetof(A52Machine, recomp) - offsetof(A52Machine, cart))) {
+        fprintf(stderr, "Atari diff: machine state diverged at frame %u\n", m->frames);
+        return -1;
+    }
+    return 0;
+}
+
+void a52_frame(A52Machine *m) {
+    (void)a52_diff_frame(m, NULL);
 }

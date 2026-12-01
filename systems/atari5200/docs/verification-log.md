@@ -53,6 +53,50 @@ changes, precise DMA contention, and retail frame parity remain open. POKEY
 timer interrupts and sound generation reuse the common core. Analog controller
 and keypad behavior are pending.
 
+## P4 6502 recompiler
+
+Pass cartridges through the shared `ROMS` setting. Raw cartridges need an
+`.a52` or `.5200` extension. Atari 5200 CART files can keep `.car`.
+
+```sh
+cmake -S . -B build-a52 -DSYSTEMS=atari5200 -DFRONTEND=OFF -DROMS=/path/game.a52
+cmake --build build-a52 --target game_headless
+build-a52/game_headless --embedded BIOS 240 --diff
+```
+
+With `EMBED_ROM=OFF`, run `game_headless BIOS ROM 240 --diff`. The real
+BIOS is supplied at runtime. `AUTO_HINTS` traces a direct cartridge boot
+through the cartridge's entry vector, using a synthetic bootstrap. To
+collect entries from the real BIOS or from a longer run, record a trace
+in the build folder as `<game-target>.trace` before configuring. Trace files
+are tied to the cartridge hash.
+
+```sh
+cmake --build build-a52 --target atari5200_headless
+build-a52/atari5200_headless BIOS /path/game.a52 240 --trace build-a52/game.trace
+```
+
+The shared 6502 emitter builds blocks with constant cartridge bytes. Each
+fetch preserves the machine bus cycle. The dispatcher checks the cartridge
+hash at load and the current mapped bank at block entry. Blocks stop for
+interrupts, frame boundaries and mapper changes. The interpreter handles
+firmware, RAM code, unmapped entries and banked fetches that could overlap
+ANTIC DMA.
+
+`--diff` runs the interpreter for the same number of instructions as each
+compiled block, checks CPU state after the block, and compares the machine
+state at frame boundaries. The test cartridge executes randomized 6502
+instructions, switches banks through both reads and writes, and checks
+that POKEY timer IRQs stop a compiled block midstream. CTest requires at
+least 70% of CPU cycles to run in generated code. The MAME comparison
+script also accepts
+`--diff` for a build of its synthetic cartridge.
+
+The synthetic recompile matched MAME on all 15 steady-state frames. Pac-Man
+passed lockstep for 3,000 frames. Centipede, Galaxian and Bounty Bob Strikes
+Back! passed for 1,200 frames each. The retail MAME comparisons above
+still apply.
+
 ## References
 
 - [Altirra Hardware Reference Manual](https://www.atari800xl.eu/docs/reference/altirra-hardware-reference-manual.pdf)

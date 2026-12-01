@@ -36,3 +36,8 @@ function(cpu6502_library name prefix)
     endif()
 endfunction()
 cpu6502_library(cpu6502 "")
+
+add_library(cpu6502_profile STATIC EXCLUDE_FROM_ALL cpu6502_profile.c)
+target_include_directories(cpu6502_profile PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+add_library(cpu6502_recomp STATIC EXCLUDE_FROM_ALL cpu6502_recomp.c)
+target_link_libraries(cpu6502_recomp PUBLIC cpu6502_templates cpu6502_profile)
