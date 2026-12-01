@@ -77,6 +77,7 @@ class Group(unittest.TestCase):
 
     def test_command(self):  # pce_headless takes ROM FRAMES OUT.ppm
         self.assertEqual(site_data.command("pce", "g.pce", 1200, "f.ppm")[1:], ["g.pce", "1200", "f.ppm"])
+        self.assertEqual(site_data.command("atari5200", "g.a52", 900, "f.ppm")[1:], [None, "g.a52", "900", "--ppm", "f.ppm"])
         self.assertEqual(site_data.command("nes", "g.nes", 300, "f.ppm")[1:], ["g.nes", "--frames", "300", "--ppm", "f.ppm"])
 
     def test_pick_rom(self):  # an archive with the game and a small extra (Sonic & Knuckles' lock-on patch)

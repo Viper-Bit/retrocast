@@ -1,10 +1,10 @@
 retrocast - static recompiler for NES, Famicom Disk System, Game Boy, Game Boy Color,
-Genesis / Mega Drive, Atari 2600, Master System, Game Gear, PC Engine /
+Genesis / Mega Drive, Atari 2600, 5200 and 7800, Master System, Game Gear, PC Engine /
 TurboGrafx-16, Neo Geo and Capcom arcade games (CPS-1 and CPS-2)
 https://github.com/Viper-Bit/retrocast
 
 No games are included. Use your own legally dumped games (.nes, .fds, .gb, .gbc,
-.md, .a26, .sms, .gg, .pce; CPS-1: the game's .zip as MAME and FBNeo name it).
+.md, .a26, .sms, .gg, .pce, .a78, .a52; CPS-1: the game's .zip as MAME and FBNeo name it).
 
 
 WHAT IS IN HERE
@@ -12,9 +12,9 @@ WHAT IS IN HERE
   retrocast       Plays a game of the SDL-supported systems in the built-in
                   interpreter. Usage: retrocast path/to/game
                   The system is read from the file itself (its header);
-                  --system nes|gb|md|a26|sms|gg|pce picks one when the file does
-                  not say (Atari 2600 games and HuCards have no header: name
-                  them .a26 and .pce;
+                  --system nes|gb|md|a26|sms|gg|pce|a78|a52 picks one when the
+                  file does not say (games without a header: name Atari
+                  ones .a26, .a78 or .a52 and HuCards .pce;
                   Sega 8-bit games without one: .sms or .gg).
 
   One headless program and one recompiler per system:
@@ -29,6 +29,8 @@ WHAT IS IN HERE
     CPS-2                      cps2_headless       cps2recomp
     Neo Geo MVS and AES        neogeo_headless     neogeorecomp
     PC Engine / TurboGrafx-16  pce_headless        pcerecomp
+    Atari 7800                 atari7800_headless  atari7800recomp
+    Atari 5200                 atari5200_headless  atari5200recomp
 
     *_headless      Plays a game without a window, for scripts and checks
                     (frames to run, pictures, sound, recordings, ...).
@@ -78,12 +80,16 @@ X, Y, Z = Q, S, W (left shoulder, North, right shoulder); Mode = Right Shift.
 Master System pad: button 1 = Z, button 2 = X, Pause = Enter.
 PC Engine pad: I = X, II = Z, Run = Enter, Select = Right Shift; Street Fighter
 II' has six buttons: III, IV, V, VI = A, Q, S, W.
+Atari 7800: button 1 = Z, button 2 = X, Reset = Enter, Select = Right Shift,
+Pause = A or S.
+Atari 5200: upper fire = X, lower fire = Z, Start = Enter, Pause = Right Shift,
+* and # = Q and W, Reset = A or S, the keypad's digits = 0-9.
 CPS-1: buttons 1, 2, 3 = Z, X, S (gamepad South, East, North); a coin =
 Right Shift (Back); Start = Enter; Street Fighter II's kicks = A, Q, W;
 Forgotten Worlds' dial = Q, W.
 Settings are in nes.ini / gb.ini / genesis.ini / atari2600.ini /
-mastersystem.ini / cps1.ini / cps2.ini / neogeo.ini / pce.ini next to retrocast, one
-per system, created on first run with each setting's help. The menu (Esc)
+mastersystem.ini / cps1.ini / cps2.ini / neogeo.ini / pce.ini / atari7800.ini /
+atari5200.ini next to retrocast, one per system, created on first run with each setting's help. The menu (Esc)
 changes them and writes the file at once; a recompiled game keeps its own
 GAME.ini beside it.
 
@@ -112,7 +118,7 @@ things recompile more of it:
   - the build plays each game for a while first (scripted, about 6 seconds)
     and recompiles everything that ran; -DAUTO_HINTS=OFF skips this;
   - your own play (NES, Game Boy, Genesis, Master System,
-    PC Engine and CPS-1 games): the game notes code it had to
+    PC Engine, Atari 7800, Atari 5200 and CPS-1 games): the game notes code it had to
     interpret in build/my_game.misses, and the next
     "cmake --build build --config Release" recompiles it.
 
@@ -191,6 +197,23 @@ region = japan in pce.ini makes it a PC Engine. Saves (the backup RAM) are kept
 in game.pce.sav next to the game; a save state holds them too. Large games
 take a minute or two and up to 1 GB of memory to recompile. No CD-ROM games
 or SuperGrafx yet. More: systems/pce/README.md on the project page.
+
+
+ATARI 7800
+
+Cartridges with a header (.a78) or without one (name them .a78). No BIOS is
+needed. PAL when the header or "(Europe)" in the file name says so, or region =
+pal in atari7800.ini, which has the difficulty switches too. No light guns,
+paddles or keypads yet. More: systems/atari7800/README.md on the project page.
+
+
+ATARI 5200
+
+Cartridges (.a52, or .car with a header). The console's BIOS (2 KB, CRC
+4248d3e3, not included) goes in the game's folder or beside retrocast, under any
+name; a recompiled game needs it too. With it in the game's folder, the kit
+recompiles more of the game. More: systems/atari5200/README.md on the project
+page.
 
 
 LICENSES

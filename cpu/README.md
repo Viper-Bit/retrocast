@@ -7,6 +7,7 @@ calls, so every system with the same CPU uses the same code.
 | CPU | Systems | Tests | Folder |
 |-----|---------|-------|--------|
 | 6502 (the NES's 2A03) | NES and Famicom Disk System | SingleStepTests 2A03, nestest | [6502/](6502/) |
+| 6502 (the 6502C, decimal mode) | Atari 7800 and Atari 5200, a copy each | NMOS SingleStepTests (decimal), nestest | [6502/](6502/) |
 | 6507 (a 6502: 13 address lines, no IRQ or NMI, decimal mode) | Atari 2600, its own copy of the 6502 | NMOS decimal vectors | [6502/](6502/) |
 | SM83 | Game Boy and Game Boy Color | SingleStepTests sm83 | [sm83/](sm83/) |
 | Z80 | Genesis / Mega Drive, CPS-1, CPS-2 and Neo Geo (sound CPU), Master System / Mark III and Game Gear (main CPU) | SingleStepTests z80 | [z80/](z80/) |
@@ -52,7 +53,7 @@ makes CI test the systems that use it.
 share one program. What makes that work:
 - **Link symbols** are separate: the Z80 and 68000 prefix everything
   (`z80_*`, `m68k_*`), the SM83's interpreter is `gb_cpu_*`.
-- **The 6502 on two systems** (the NES and the Atari 2600): each system
+- **The 6502 on four systems** (the NES and the Atari 2600, 5200 and 7800): each system
   implements the bus the interpreter calls (`cpu_read`, `cpu_write`), so
   each gets its own copy of the interpreter. `cpu6502_library(NAME PREFIX)`
   (`6502/CMakeLists.txt`) builds one with `CPU6502_PREFIX` defined, which

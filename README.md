@@ -24,12 +24,14 @@ own.
 | Capcom Play System II (arcade) | SDL window, headless runner, and 68000 recompiler; 323 of 324 game sets showed boot progress | [systems/cps2/README.md](systems/cps2/README.md) |
 | Neo Geo MVS (arcade) and AES (home) | MAME game sets with the MVS BIOS, or as on the AES (`mode = aes`: the AES BIOS from `aes.zip`, the memory card): 68000 and Z80, the LSPC picture, YM2610 sound, the protected and encrypted cartridges, backup RAM and save states; recompiled (68000); 278 of 282 game sets boot, 269 match MAME frame for frame at 20 seconds | [systems/neogeo/README.md](systems/neogeo/README.md) |
 | PC Engine / TurboGrafx-16 | HuCards: HuC6280, VDC and VCE, PSG, up to four pads (six buttons in Street Fighter II'), backup RAM; recompiled; all 411 HuCards tried run, 407 match MAME's picture at frame 1200 by 95% or more; no CD-ROM² or SuperGrafx | [systems/pce/README.md](systems/pce/README.md) |
+| Atari 7800 | MARIA, TIA and POKEY sound, SuperGame, RAM, Absolute and Activision cartridges (with or without a header), NTSC and PAL, two-button joysticks; recompiled; no light gun or paddles | [systems/atari7800/README.md](systems/atari7800/README.md) |
+| Atari 5200 | ANTIC, GTIA and POKEY, 4 to 512 KB cartridges, sticks and keypads; recompiled; needs the console's BIOS | [systems/atari5200/README.md](systems/atari5200/README.md) |
 
 ## How it works
 1. Each system has a recompiler (`systems/nes/recomp/` → `nesrecomp`, `systems/gb/recomp/`
    → `gbrecomp`, `systems/genesis/recomp/` → `genesisrecomp`, `systems/mastersystem/recomp/`
    → `smsrecomp`, also for the Game Gear, `systems/cps1/recomp/` → `cps1recomp`,
-   `systems/cps2/recompile.c` → `cps2recomp`, `systems/pce/recomp/` → `pcerecomp`; C, built and run by CMake). It finds the reachable code and
+   `systems/cps2/recompile.c` → `cps2recomp`, `systems/pce/recomp/` → `pcerecomp`, `systems/atari7800/recomp/` → `atari7800recomp`, `systems/atari5200/recomp/` → `atari5200recomp`; C, built and run by CMake). It finds the reachable code and
    emits one C function per basic block, plus the ROM itself. Before that,
    the build plays the game for a while in the interpreter to find code
    static analysis cannot.
@@ -52,8 +54,8 @@ Details: [docs/architecture.md](docs/architecture.md); plans:
 Windows (x64, arm64), Linux (x64, arm64; glibc 2.35+) and macOS (arm64):
 `retrocast`, which plays a game of any system in the interpreter; per
 system a headless program (`nes_headless`, `gb_headless`, `genesis_headless`,
-`atari2600_headless`, `sms_headless`, `cps1_headless`, `cps2_headless`, `neogeo_headless`, `pce_headless`) and a recompiler (`nesrecomp`,
-`gbrecomp`, `genesisrecomp`, `atari2600recomp`, `smsrecomp`, `cps1recomp`, `cps2recomp`, `neogeorecomp`, `pcerecomp`); and a **kit** that recompiles your games
+`atari2600_headless`, `sms_headless`, `cps1_headless`, `cps2_headless`, `neogeo_headless`, `pce_headless`, `atari7800_headless`, `atari5200_headless`) and a recompiler (`nesrecomp`,
+`gbrecomp`, `genesisrecomp`, `atari2600recomp`, `smsrecomp`, `cps1recomp`, `cps2recomp`, `neogeorecomp`, `pcerecomp`, `atari7800recomp`, `atari5200recomp`); and a **kit** that recompiles your games
 into native programs with only CMake and a C compiler installed (SDL3 comes
 prebuilt). `README.txt` in the archive explains both. Archives are made by
 `tools/make_release.py` (`.github/workflows/release.yml`: push a tag `v*`
@@ -79,17 +81,18 @@ and FDS headers, the Game Boy's logo and header checksum, the Genesis
 "SEGA" at $100, the Master System's "TMR SEGA" at $1FF0/$3FF0/$7FF0/$1FFF0;
 the Atari 2600 has no header and is recognised by its size and reset vector,
 with the `.a26` extension to confirm, and a HuCard by its size and reset
-vector, with `.pce`. When a file is unclear it says so;
-`--system nes|gb|md|a26|sms|gg|pce` picks one. Each system keeps its settings in
+vector, with `.pce`; an Atari 7800 cartridge by its A78 header or `.a78`, a 5200 one
+by its CART header or `.a52`. When a file is unclear it says so;
+`--system nes|gb|md|a26|sms|gg|pce|a78|a52` picks one. Each system keeps its settings in
 its own file next to the program (`nes.ini`, `gb.ini`, `genesis.ini`,
-`atari2600.ini`, `mastersystem.ini`, `gamegear.ini`, `pce.ini`).
+`atari2600.ini`, `mastersystem.ini`, `gamegear.ini`, `pce.ini`, `atari7800.ini`, `atari5200.ini`).
 Builds are **Release**; tests, timings and full-speed play assume it. Keep
 `--config Release` with Visual Studio (the default generator with MSVC):
 without it `cmake --build` builds Debug, which is too slow to play.
 Ninja and Makefiles ignore the flag and build Release anyway. Programs are
 put in `build/` with every generator (no `Release/` or `Debug/` subfolder).
 Headless (no SDL3): add `-DFRONTEND=OFF`. Only some systems:
-`-DSYSTEMS=gb` (default `nes;gb;genesis;atari2600;mastersystem;cps1;cps2;neogeo;pce`; `mastersystem` includes the Game Gear). Warnings as errors: `-DWERROR=ON`. Test programs: `-DTESTS=ON` ([Contributing](#contributing)). On Windows the game programs open
+`-DSYSTEMS=gb` (default `nes;gb;genesis;atari2600;mastersystem;cps1;cps2;neogeo;pce;atari7800;atari5200`; `mastersystem` includes the Game Gear). Warnings as errors: `-DWERROR=ON`. Test programs: `-DTESTS=ON` ([Contributing](#contributing)). On Windows the game programs open
 no console window; use the `_headless` programs for text output.
 
 ## Recompiling a game
@@ -131,7 +134,9 @@ Start; Select+Start = the menu (D-pad, A, B or Start = back, L/R = tabs). Each s
 A, B, Select, Start and the directions; the Genesis: A on Y, B on B, C on
 A, X on L, Y on X, Z on R, Mode on Select; the Master System: button 1
 on B, button 2 on A, the console's Pause on Start; the PC Engine: I on A,
-II on B, Run on Start, III-VI on Y, L, X, R; CPS-1 and CPS-2: buttons
+II on B, Run on Start, III-VI on Y, L, X, R; the Atari 7800: button 1 on B, 2 on A,
+Reset on Start, Pause on X or Y; the Atari 5200: the upper fire button on A, the lower on B,
+Start, Pause on Select, * and # on L and R, Reset on X or Y, digits on the keyboard; CPS-1 and CPS-2: buttons
 1–3 on B, A and X, a coin on Select, and Start).
 
 | Key | Action |

@@ -1,4 +1,5 @@
 #include "machine.h"
+#include "a52_palette.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -93,12 +94,13 @@ int main(int argc, char **argv) {
     char *end = NULL;
     errno = 0;
     unsigned long frames = argc >= 4 ? strtoul(argv[3], &end, 10) : 0;
-    const char *capture = NULL, *trace = NULL, *state = NULL;
+    const char *capture = NULL, *trace = NULL, *state = NULL, *ppm = NULL;
     int diff = 0;
     if (argc < 4 || errno || !end || *end || !frames || frames > 1000000) goto usage;
     for (int i = 4; i < argc; ++i) {
         if (!strcmp(argv[i], "--diff")) diff = 1;
         else if (!strcmp(argv[i], "--play")) playing = 1;
+        else if (!strcmp(argv[i], "--ppm") && i + 1 < argc) ppm = argv[++i];
         else if (!strcmp(argv[i], "--state") && i + 1 < argc) state = argv[++i];
         else if (!strcmp(argv[i], "--trace") && i + 1 < argc) trace = argv[++i];
         else if (argv[i][0] != '-' && !capture) capture = argv[i];
@@ -176,6 +178,21 @@ int main(int argc, char **argv) {
             break;
         }
     }
+    if (ppm && !failed) { /* the part a TV shows, as the window */
+        FILE *f = fopen(ppm, "wb");
+        if (f) {
+            fprintf(f, "P6\n336 224\n255\n");
+            for (int y = 8; y < 232; ++y)
+                for (int x = 24; x < 360; ++x) {
+                    uint32_t rgb = a52_palette_color(machine.video.frame[y][x]);
+                    putc((int)(rgb >> 16 & 255), f), putc((int)(rgb >> 8 & 255), f), putc((int)(rgb & 255), f);
+                }
+        }
+        if (!f || ferror(f) | fclose(f)) {
+            perror(ppm);
+            failed = 1;
+        }
+    }
     if (out && fclose(out)) {
         perror(capture);
         failed = 1;
@@ -203,6 +220,6 @@ int main(int argc, char **argv) {
     return failed || (!bootstrap && machine.cpu.jammed);
 
 usage:
-    fprintf(stderr, "usage: atari5200_headless {BIOS ROM|--embedded BIOS|--cart-boot ROM} FRAMES [raw-frames] [--trace FILE] [--diff] [--play] [--state FILE]\n");
+    fprintf(stderr, "usage: atari5200_headless {BIOS ROM|--embedded BIOS|--cart-boot ROM} FRAMES [raw-frames] [--trace FILE] [--diff] [--play] [--state FILE] [--ppm FILE]\n");
     return 2;
 }

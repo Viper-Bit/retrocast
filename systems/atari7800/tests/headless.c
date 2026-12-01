@@ -15,6 +15,12 @@ static size_t load(const char *path, uint8_t *bytes, size_t capacity) {
     return n;
 }
 
+#ifdef ATARI_RECOMPILED
+#define EMBEDDED_NAME cpu6502_program.name
+#else
+#define EMBEDDED_NAME ""
+#endif
+
 static int playing;
 
 /* Scripted play: Reset now and then, the joystick around, both buttons. */
@@ -147,6 +153,8 @@ int main(int argc, char **argv) {
         fprintf(stderr, "unsupported A78 cartridge image\n");
         return 1;
     }
+    /* as the window: a dump without a header has only its name to say */
+    if (strstr(embedded ? EMBEDDED_NAME : argv[1], "(Europe)")) game.pal = 1;
     size_t bios_size = bios_path ? load(bios_path, bios, sizeof bios) : 0;
     if ((bios_path && !bios_size) || a78_init_with_pokey(&machine, game.rom, game.size, game.type, bios, bios_size, game.pal, game.pokey, game.ram_mask)) {
         fprintf(stderr, "cannot load cartridge or BIOS\n");
