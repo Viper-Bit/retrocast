@@ -1,5 +1,5 @@
 #include "image.h"
-#include "palette.h"
+#include "a78_palette.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -169,7 +169,7 @@ int main(int argc, char **argv) {
         if (!f) return 1;
         fprintf(f, "P6\n%d %d\n255\n", A78_WIDTH, A78_HEIGHT);
         for (size_t i = 0; i < sizeof machine.maria.pixels; ++i) {
-            uint32_t rgb = a26_palette_color(machine.maria.pixels[i], game.pal);
+            uint32_t rgb = a78_palette_color(machine.maria.pixels[i], game.pal);
             uint8_t pixel[] = {(uint8_t)(rgb >> 16), (uint8_t)(rgb >> 8), (uint8_t)rgb};
             fwrite(pixel, 1, sizeof pixel, f);
         }

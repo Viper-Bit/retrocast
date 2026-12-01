@@ -1,13 +1,13 @@
 cpu6502_library(atari7800_cpu a78_)
 
-add_library(atari7800_core STATIC runtime/cart.c runtime/image.c runtime/machine.c runtime/maria.c
-    ../atari2600/runtime/tia.c ../atari2600/runtime/riot.c ../atari2600/runtime/palette.c)
+add_library(atari7800_core STATIC runtime/cart.c runtime/image.c runtime/machine.c runtime/maria.c runtime/a78_palette.c
+    ../atari2600/runtime/tia.c ../atari2600/runtime/riot.c)
 target_include_directories(atari7800_core PUBLIC runtime ../atari2600/runtime)
 target_link_libraries(atari7800_core PUBLIC atari7800_cpu cpu6502_profile core)
 add_executable(atari7800_headless tests/headless.c)
 target_link_libraries(atari7800_headless PRIVATE atari7800_core)
 cpu6502_library(atari7800_compat_cpu a78_compat_)
-add_library(atari7800_compat STATIC tests/compat.c
+add_library(atari7800_compat STATIC tests/compat.c ../atari2600/runtime/palette.c
     ../atari2600/runtime/atari.c ../atari2600/runtime/bus.c
     ../atari2600/runtime/cart.c ../atari2600/runtime/recomp_none.c)
 target_include_directories(atari7800_compat PRIVATE ../atari2600/runtime)
