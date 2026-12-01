@@ -11,7 +11,7 @@ calls, so every system with the same CPU uses the same code.
 | SM83 | Game Boy and Game Boy Color | SingleStepTests sm83 | [sm83/](sm83/) |
 | Z80 | Genesis / Mega Drive, CPS-1, CPS-2 and Neo Geo (sound CPU), Master System / Mark III and Game Gear (main CPU) | SingleStepTests z80 | [z80/](z80/) |
 | 68000 | Genesis / Mega Drive, CPS-1, CPS-2 and Neo Geo (main CPU) | SingleStepTests m68000 | [m68k/](m68k/) |
-| HuC6280 (a 65C02 with an MMU, block transfers and the T flag) | PC Engine (in progress, #69) | SingleStepTests huc6280 | [huc6280/](huc6280/) |
+| HuC6280 (a 65C02 with an MMU, block transfers and the T flag) | PC Engine / TurboGrafx-16 | SingleStepTests huc6280 | [huc6280/](huc6280/) |
 
 ## What a CPU folder holds
 - The instruction templates, written once: the opcode table and C per

@@ -19,7 +19,6 @@ int huc6280_interrupt(Huc6280 *c) {
     c->p = (uint8_t)((c->p & ~(HUC_FLAG_D | HUC_FLAG_T)) | HUC_FLAG_I);
     uint16_t lo = rd(c, vector);
     c->pc = (uint16_t)(lo | rd(c, vector + 1) << 8);
-    idle(c);
     return 1;
 }
 

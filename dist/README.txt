@@ -1,10 +1,10 @@
 retrocast - static recompiler for NES, Famicom Disk System, Game Boy, Game Boy Color,
-Genesis / Mega Drive, Atari 2600, Master System, Game Gear and Capcom arcade
-games (CPS-1 and CPS-2)
+Genesis / Mega Drive, Atari 2600, Master System, Game Gear, PC Engine /
+TurboGrafx-16, Neo Geo and Capcom arcade games (CPS-1 and CPS-2)
 https://github.com/Viper-Bit/retrocast
 
 No games are included. Use your own legally dumped games (.nes, .fds, .gb, .gbc,
-.md, .a26, .sms, .gg; CPS-1: the game's .zip as MAME and FBNeo name it).
+.md, .a26, .sms, .gg, .pce; CPS-1: the game's .zip as MAME and FBNeo name it).
 
 
 WHAT IS IN HERE
@@ -12,8 +12,9 @@ WHAT IS IN HERE
   retrocast       Plays a game of the SDL-supported systems in the built-in
                   interpreter. Usage: retrocast path/to/game
                   The system is read from the file itself (its header);
-                  --system nes|gb|md|a26|sms|gg picks one when the file does not
-                  say (Atari 2600 games have no header: name them .a26;
+                  --system nes|gb|md|a26|sms|gg|pce picks one when the file does
+                  not say (Atari 2600 games and HuCards have no header: name
+                  them .a26 and .pce;
                   Sega 8-bit games without one: .sms or .gg).
 
   One headless program and one recompiler per system:
@@ -27,6 +28,7 @@ WHAT IS IN HERE
     CPS-1                      cps1_headless       cps1recomp
     CPS-2                      cps2_headless       cps2recomp
     Neo Geo MVS and AES        neogeo_headless     neogeorecomp
+    PC Engine / TurboGrafx-16  pce_headless        pcerecomp
 
     *_headless      Plays a game without a window, for scripts and checks
                     (frames to run, pictures, sound, recordings, ...).
@@ -69,16 +71,18 @@ F10 = TV frame, F11 or Alt+Enter = fullscreen, Esc = the menu (the game
 pauses: resume, save and load state, reset, quit; the settings, saved to
 the .ini at once).
 Gamepads work too: players 1-4 in the order connected (3 and 4 in the
-CPS-1 games that have them). Select+Start opens the menu: the D-pad
+CPS-1 and PC Engine games that have them). Select+Start opens the menu: the D-pad
 moves, A changes or does, B or Start goes back, L and R switch tabs.
 Genesis pad: A, B, C = keyboard A, Z, X (gamepad West, South, East);
 X, Y, Z = Q, S, W (left shoulder, North, right shoulder); Mode = Right Shift.
 Master System pad: button 1 = Z, button 2 = X, Pause = Enter.
+PC Engine pad: I = X, II = Z, Run = Enter, Select = Right Shift; Street Fighter
+II' has six buttons: III, IV, V, VI = A, Q, S, W.
 CPS-1: buttons 1, 2, 3 = Z, X, S (gamepad South, East, North); a coin =
 Right Shift (Back); Start = Enter; Street Fighter II's kicks = A, Q, W;
 Forgotten Worlds' dial = Q, W.
 Settings are in nes.ini / gb.ini / genesis.ini / atari2600.ini /
-mastersystem.ini / cps1.ini / cps2.ini / neogeo.ini next to retrocast, one
+mastersystem.ini / cps1.ini / cps2.ini / neogeo.ini / pce.ini next to retrocast, one
 per system, created on first run with each setting's help. The menu (Esc)
 changes them and writes the file at once; a recompiled game keeps its own
 GAME.ini beside it.
@@ -107,7 +111,8 @@ Code the recompiler cannot find on its own runs in the interpreter. Two
 things recompile more of it:
   - the build plays each game for a while first (scripted, about 6 seconds)
     and recompiles everything that ran; -DAUTO_HINTS=OFF skips this;
-  - your own play (NES, Game Boy, Genesis, Master System and CPS-1 games): the game notes code it had to
+  - your own play (NES, Game Boy, Genesis, Master System,
+    PC Engine and CPS-1 games): the game notes code it had to
     interpret in build/my_game.misses, and the next
     "cmake --build build --config Release" recompiles it.
 
@@ -176,6 +181,16 @@ the 256x192 picture, in 12-bit colour (sound is mono). sms_headless and
 smsrecomp run Game Gear games too. Games with cartridge RAM keep it in
 game.gg.sav next to the game. More: systems/mastersystem/README.md on the
 project page.
+
+
+PC ENGINE / TURBOGRAFX-16
+
+HuCards (.pce, with or without a copier's header). Unpack .7z and .zip files
+first. The console is a TurboGrafx-16, which plays the Japanese games too;
+region = japan in pce.ini makes it a PC Engine. Saves (the backup RAM) are kept
+in game.pce.sav next to the game; a save state holds them too. Large games
+take a minute or two and up to 1 GB of memory to recompile. No CD-ROM games
+or SuperGrafx yet. More: systems/pce/README.md on the project page.
 
 
 LICENSES

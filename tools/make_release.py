@@ -145,6 +145,17 @@ def tiny_atari_rom(path):
         f.write(rom)
 
 
+def tiny_pce_rom(path):
+    """An 8 KB HuCard: fast, RAM at $2000 and a loop that counts in it."""
+    rom = bytearray(0x2000)
+    code = bytes([0x78, 0xD4, 0xA9, 0xF8, 0x53, 0x02, 0xEE, 0x00, 0x20, 0x80, 0xFB])  # SEI; CSH; LDA #$F8; TAM #2; loop: INC $2000; BRA loop
+    rom[:len(code)] = code
+    for vector in range(0x1FF6, 0x2000, 2):
+        rom[vector:vector + 2] = bytes([0x00, 0xE0])
+    with open(path, "wb") as f:
+        f.write(rom)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True, help="archive and folder name")
@@ -196,6 +207,8 @@ def main():
     tiny_md_rom(md_rom)
     atari_rom = os.path.join(work, "kit_check_atari.a26")
     tiny_atari_rom(atari_rom)
+    pce_rom = os.path.join(work, "kit_check_pce.pce")
+    tiny_pce_rom(pce_rom)
     kit_build = os.path.join(work, "kit-build")
     cps2_image = os.path.join(work, "kit_check_cps2.op")
     cps2_source = os.path.join(work, "kit_check_cps2.c")
@@ -207,7 +220,7 @@ def main():
     with open(neogeo_code, "wb") as f:
         f.write(bytes.fromhex("0010f30000000100").ljust(0x100, bytes(1)) + bytes.fromhex("702a60fe").ljust(0x100, bytes(1)))
     run(os.path.join(stage, "neogeorecomp" + EXE), neogeo_code, os.path.join(work, "kit_check_neogeo.c"))
-    cmake_build(kit, kit_build, "-DROMS=" + ";".join((rom, gb_rom, md_rom, atari_rom, sms_rom, gg_rom)))
+    cmake_build(kit, kit_build, "-DROMS=" + ";".join((rom, gb_rom, md_rom, atari_rom, sms_rom, gg_rom, pce_rom)))
     run(os.path.join(kit_build, "kit_check_headless" + EXE), "--frames", "30")
     run(os.path.join(stage, "nes_headless" + EXE), rom, "--frames", "30")
     run(os.path.join(kit_build, "kit_check_gb_headless" + EXE), gb_rom, "--frames", "30", "--diff")
@@ -220,6 +233,8 @@ def main():
     run(os.path.join(stage, "genesis_headless" + EXE), md_rom, "--frames", "30")
     run(os.path.join(kit_build, "kit_check_atari_headless" + EXE), "--frames", "2", "--diff")
     run(os.path.join(stage, "atari2600_headless" + EXE), atari_rom, "--frames", "2")
+    run(os.path.join(kit_build, "kit_check_pce_headless" + EXE), "-", "30", "-", "--diff")
+    run(os.path.join(stage, "pce_headless" + EXE), pce_rom, "30", "-")
 
     # 5. archive
     os.makedirs(a.out, exist_ok=True)

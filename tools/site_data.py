@@ -24,6 +24,7 @@ SYSTEMS = {
     "cps1": ("cps1_headless", (".zip",), 1200, True),
     "cps2": ("cps2_headless", (".zip",), 1950, False),
     "neogeo": ("neogeo_headless", (".zip",), 1184, False),
+    "pce": ("pce_headless", (".pce",), 1200, False),
 }
 STOPPED = re.compile(r"\bhalted\b|jammed=1|result: (halted|locked)")
 RANK = {"ok": 0, "partial": 1, "no": 2}
@@ -125,6 +126,13 @@ def pick_rom(folder, exts):
     return max(found, key=os.path.getsize) if found else None
 
 
+def command(system, rom, frames, ppm):
+    exe = os.path.join(BUILD, SYSTEMS[system][0] + EXE)
+    if system == "pce":
+        return [exe, rom, str(frames), ppm]
+    return [exe, rom, "--frames", str(frames), "--ppm", ppm]
+
+
 def run_one(system, path, frames, tmp):
     prog, _, _, play = SYSTEMS[system]
     work = tempfile.mkdtemp(dir=tmp)
@@ -138,7 +146,7 @@ def run_one(system, path, frames, tmp):
     for n, inputs in [(n, i) for i in (input_variants(system) if play else [[]]) for n in attempts(frames)]:
         if os.path.exists(ppm):
             os.remove(ppm)
-        cmd = [os.path.join(BUILD, prog + EXE), rom, "--frames", str(n), "--ppm", ppm] + inputs
+        cmd = command(system, rom, n, ppm) + inputs
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, errors="replace")
             code, out = r.returncode, r.stdout

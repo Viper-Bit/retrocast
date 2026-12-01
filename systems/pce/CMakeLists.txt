@@ -1,5 +1,4 @@
-# PC Engine / TurboGrafx-16 (#69): opt-in (SYSTEMS=pce) until its release
-# phase. The machine (runtime/) on the HuC6280 (cpu/huc6280).
+# PC Engine / TurboGrafx-16 (#69). The machine (runtime/) on the HuC6280 (cpu/huc6280).
 add_library(pcecore STATIC runtime/pce.c runtime/video.c runtime/psg.c runtime/detect.c runtime/state.c)
 target_include_directories(pcecore PUBLIC runtime)
 target_link_libraries(pcecore PUBLIC huc6280 core)
