@@ -20,16 +20,16 @@ static InputFrame scripted_input(int frame) {
 
 int main(int argc, char **argv) {
     const char *path = argc > 1 && argv[1][0] != '-' ? argv[1] : NULL;
-    int embedded = !path && a26_recomp_program && a26_recomp_program->rom;
+    int embedded = !path && a26_recomp_program.code && a26_recomp_program.code->image;
     if (!path && !embedded) {
         fprintf(stderr, "usage: atari2600_headless ROM [--frames N] [--record FILE] [--replay FILE] [--diff] [--coverage]\n");
         return 2;
     }
-    const char *name = path ? path : a26_recomp_program->rom_name;
+    const char *name = path ? path : a26_recomp_program.code->name;
     int frames = 60, play = 0, diff = 0, coverage = 0;
-    int pal = a26_recomp_program ? a26_recomp_program->pal : (strstr(name, "(Europe)") != NULL || strstr(name, "(PAL)") != NULL);
+    int pal = a26_recomp_program.code ? a26_recomp_program.pal : (strstr(name, "(Europe)") != NULL || strstr(name, "(PAL)") != NULL);
     A26CartType mapper = A26_CART_AUTO;
-    if (a26_recomp_program) mapper = (A26CartType)a26_recomp_program->mapper;
+    if (a26_recomp_program.code) mapper = (A26CartType)a26_recomp_program.mapper;
     const char *ppm = NULL, *trace_path = NULL, *load_path = NULL, *save_path = NULL;
     const char *record_path = NULL, *replay_path = NULL;
     int frame_limit = 0;
@@ -59,7 +59,7 @@ int main(int argc, char **argv) {
             const char *value = argv[++i];
             if (!strcmp(value, "ntsc")) pal = 0;
             else if (!strcmp(value, "pal")) pal = 1;
-            else if (!strcmp(value, "auto")) pal = a26_recomp_program ? a26_recomp_program->pal :
+            else if (!strcmp(value, "auto")) pal = a26_recomp_program.code ? a26_recomp_program.pal :
                 (strstr(name, "(Europe)") != NULL || strstr(name, "(PAL)") != NULL);
             else { fprintf(stderr, "invalid region: %s\n", value); return 2; }
         } else if (!strcmp(argv[i], "--mapper") && i + 1 < argc) {
@@ -77,14 +77,14 @@ int main(int argc, char **argv) {
     size_t size;
     char err[256];
     if (embedded) {
-        size = a26_recomp_program->rom_size;
+        size = a26_recomp_program.code->size;
         rom = malloc(size);
         if (!rom) return 1;
-        memcpy(rom, a26_recomp_program->rom, size);
+        memcpy(rom, a26_recomp_program.code->image, size);
     } else if (a26_load_rom(path, &rom, &size, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 1; }
     Atari2600 machine;
     if (a26_init(&machine, rom, size, mapper, pal)) { fprintf(stderr, "unsupported cartridge\n"); free(rom); return 1; }
-    if (a26_recomp_program && !machine.program) { fprintf(stderr, "ROM or hardware configuration does not match compiled code\n"); free(rom); return 1; }
+    if (a26_recomp_program.code && !machine.program) { fprintf(stderr, "ROM or hardware configuration does not match compiled code\n"); free(rom); return 1; }
     Atari2600 reference;
     if (diff) {
         if (!machine.program) { fprintf(stderr, "--diff needs recompiled code\n"); free(rom); return 2; }
@@ -92,8 +92,8 @@ int main(int argc, char **argv) {
         reference.program = NULL;
         machine.reference = &reference;
     }
-    uint8_t trace[8 * 4096] = {0};
-    if (trace_path) machine.trace = trace;
+    static Cpu6502Trace trace;
+    if (trace_path) machine.trace = &trace;
     if (load_path && (a26_load(&machine, load_path) || (diff && a26_load(&reference, load_path)))) {
         fprintf(stderr, "cannot load state\n"); free(rom); return 1;
     }
@@ -119,7 +119,7 @@ int main(int argc, char **argv) {
             uint64_t compiled = machine.compiled_cycles, total = machine.total_cycles;
             if (a26_init(&machine, rom, size, mapper, pal) ||
                 (diff && a26_init(&reference, rom, size, mapper, pal))) goto done;
-            machine.trace = trace_path ? trace : NULL;
+            machine.trace = trace_path ? &trace : NULL;
             machine.compiled_cycles = compiled;
             machine.total_cycles = total;
             if (diff) {
@@ -143,12 +143,9 @@ int main(int argc, char **argv) {
         machine.total_cycles ? 100.0 * (double)machine.compiled_cycles / (double)machine.total_cycles : 0.0,
         (unsigned long long)machine.compiled_cycles, (unsigned long long)machine.total_cycles);
     if (trace_path) {
-        FILE *f = fopen(trace_path, "wb");
-        if (!f || fwrite(trace, 1, sizeof trace, f) != sizeof trace) {
-            if (f) fclose(f);
+        if (cpu6502_trace_write(trace_path, &trace, machine.rom_hash)) {
             fprintf(stderr, "cannot write trace\n"); goto done;
         }
-        if (fclose(f)) goto done;
     }
     if (ppm) {
         static uint32_t rgb[A26_WIDTH * A26_HEIGHT];

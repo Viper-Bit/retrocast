@@ -22,9 +22,10 @@ int a26_init(Atari2600 *a, const uint8_t *rom, size_t size, A26CartType type, in
     a->pal = pal;
     a->rom_hash = 2166136261u;
     for (size_t i = 0; i < size; i++) a->rom_hash = (a->rom_hash ^ rom[i]) * 16777619u;
-    if (a26_recomp_program && a26_recomp_program->rom_hash == a->rom_hash &&
-        a26_recomp_program->mapper == (int)a->bus.cart.type && a26_recomp_program->pal == pal)
-        a->program = a26_recomp_program;
+    const Cpu6502Program *code = a26_recomp_program.code;
+    if (code && code->hash == a->rom_hash && code->size == size &&
+        a26_recomp_program.mapper == (int)a->bus.cart.type && a26_recomp_program.pal == pal)
+        a->program = code;
     a->audio_lfsr[0] = a->audio_lfsr[1] = 1;
     cpu_reset(&a->bus.cpu);
     return 0;
@@ -75,18 +76,19 @@ static void step(Atari2600 *a) {
     Cpu *cpu = &a->bus.cpu;
     unsigned address = cpu->pc & 0x1FFF;
     unsigned bank = a->bus.cart.bank;
-    unsigned offset = address & 0xFFF;
-    if (a->trace && (address & 0x1000)) a->trace[bank * 4096 + offset] = 1;
-    A26RecompFn fn = (a->program && (address & 0x1000) && !cpu->poll_prev)
-        ? a->program->lookup(bank, offset) : NULL;
+    Cpu6502Block fn = NULL;
+    if ((address & 0x1000) && !cpu->poll_prev) {
+        if (a->trace) cpu6502_trace_mark(a->trace, bank, cpu->pc);
+        if (a->program) fn = a->program->lookup(bank, cpu->pc);
+    }
     uint64_t before = cpu->cycles;
     uint16_t pc = cpu->pc;
-    unsigned previous_frame = a->tia.frames;
-    if (fn) fn(cpu); else cpu_step(cpu);
+    unsigned previous_frame = a->tia.frames, count = 1;
+    if (fn) count = fn(cpu); else cpu_step(cpu);
     a->total_cycles += cpu->cycles - before;
     if (fn) a->compiled_cycles += cpu->cycles - before;
     if (a->reference) {
-        cpu_step(&a->reference->bus.cpu);
+        while (count--) cpu_step(&a->reference->bus.cpu);
         const char *difference = compare_state(a, a->reference, a->tia.frames != previous_frame);
         if (difference) {
             fprintf(stderr, "Atari diff: %s diverged at PC $%04X bank %u cycle %llu\n",
@@ -107,8 +109,8 @@ void a26_frame(Atari2600 *a, const InputFrame *input) {
     set_input(a, input);
     if (a->reference) set_input(a->reference, input);
     unsigned frame = a->tia.frames;
-    uint64_t end = a->bus.cpu.cycles + 76 * 400;
-    while (a->tia.frames == frame && a->bus.cpu.cycles < end && !a->bus.cpu.jammed && !a->diff_failed)
+    a->frame_end = a->bus.cpu.cycles + 76 * 400;
+    while (a->tia.frames == frame && a->bus.cpu.cycles < a->frame_end && !a->bus.cpu.jammed && !a->diff_failed)
         step(a);
     if (a->reference && !a->diff_failed) {
         const char *difference = compare_state(a, a->reference, 1);

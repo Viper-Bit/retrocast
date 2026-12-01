@@ -2,20 +2,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "c6502.h"
+#include "cpu6502_recomp.h"
 #include "cart.h"
 #include "loader.h"
-
-static void string_literal(Buf *out, const char *value) {
-    bprintf(out, "\"");
-    for (; *value; value++) {
-        unsigned char c = (unsigned char)*value;
-        if (c == '"' || c == '\\') bprintf(out, "\\%c", c);
-        else if (c < 32 || c >= 127) bprintf(out, "\\%03o", c);
-        else bprintf(out, "%c", c);
-    }
-    bprintf(out, "\"");
-}
 
 static int mapper_value(const char *value) {
     static const char *const names[] = {"auto", "2k", "4k", "f8", "f6", "f4"};
@@ -49,14 +38,23 @@ static int read_hints(const char *path, int *mapper, int *pal, int auto_pal) {
     return failed ? -1 : 0;
 }
 
-static int safe_instruction(unsigned offset, const Op *op, unsigned banks) {
-    if (offset + op->size > 4096) return 0;
-    if (banks > 1) {
-        unsigned first = banks == 2 ? 0xFF8 : banks == 4 ? 0xFF6 : 0xFF4;
-        for (unsigned i = 0; i < op->size; i++)
-            if (offset + i >= first && offset + i < first + banks) return 0;
+/* The byte at pc, in the cartridge's half of the 13-bit bus; not a hotspot. */
+static int code(void *context, unsigned bank, uint16_t pc) {
+    const A26Cart *cart = context;
+    unsigned offset = pc & 0xFFF;
+    if (!(pc & 0x1000)) return -1;
+    if (cart->banks > 1) {
+        unsigned first = cart->banks == 2 ? 0xFF8 : cart->banks == 4 ? 0xFF6 : 0xFF4;
+        if (offset >= first && offset < first + cart->banks) return -1;
     }
-    return 1;
+    return cart->rom[bank * 4096 + (offset & (cart->type == A26_CART_2K ? 0x7FF : 0xFFF))];
+}
+
+static void stop(void *context, unsigned bank, uint16_t pc, char *out, size_t size) {
+    const A26Cart *cart = context;
+    (void)pc;
+    int n = snprintf(out, size, "a->tia.frames != frame || c->cycles >= a->frame_end");
+    if (cart->banks > 1) snprintf(out + n, size - (size_t)n, " || a->bus.cart.bank != %u", bank);
 }
 
 int main(int argc, char **argv) {
@@ -87,7 +85,8 @@ int main(int argc, char **argv) {
         } else { fprintf(stderr, "unknown option %s\n", argv[i]); return 2; }
     }
     if (!output) { fprintf(stderr, "missing -o\n"); return 2; }
-    uint8_t *rom, trace[8 * 4096] = {0};
+    static Cpu6502Trace trace;
+    uint8_t *rom;
     size_t size;
     char err[256];
     if (a26_load_rom(path, &rom, &size, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 1; }
@@ -100,61 +99,26 @@ int main(int argc, char **argv) {
         free(rom); return 1;
     }
     if (trace_path) {
-        FILE *f = fopen(trace_path, "rb");
-        if (!f || fread(trace, 1, sizeof trace, f) != sizeof trace) {
+        if (cpu6502_trace_read(trace_path, &trace, cpu6502_rom_hash(rom, size))) {
             fprintf(stderr, "invalid trace %s\n", trace_path);
-            if (f) fclose(f);
             free(rom); return 1;
         }
-        fclose(f);
     }
     unsigned mask = cart.type == A26_CART_2K ? 0x7FF : 0xFFF;
     size_t base = (cart.banks - 1) * 4096;
     unsigned reset = rom[base + (0xFFC & mask)] | (unsigned)rom[base + (0xFFD & mask)] << 8;
-    if (reset & 0x1000) trace[(cart.banks - 1) * 4096 + (reset & 0xFFF)] = 1;
-    ops_init();
-    Buf out = {0};
-    bprintf(&out, "/* Generated Atari 2600 code. */\n#include \"cpu6502_ops.h\"\n#include \"recomp.h\"\n\n");
-    unsigned generated = 0;
-    for (unsigned bank = 0; bank < cart.banks; bank++) {
-        for (unsigned offset = 0; offset < 4096; offset++) {
-            if (!trace[bank * 4096 + offset]) continue;
-            const Op *op = &OPS[rom[bank * 4096 + (offset & mask)]];
-            if (!safe_instruction(offset, op, cart.banks)) continue;
-            bprintf(&out, "static void b%u_%03x(Cpu *c) {\n    (void)rd(c, c->pc++);\n", bank, offset);
-            Lines lines;
-            body(op, &lines);
-            for (int i = 0; i < lines.n; i++) if (*lines.s[i]) template_plain(&out, "    ", lines.s[i]);
-            bprintf(&out, "}\n");
-            generated++;
-        }
+    if (reset & 0x1000) cpu6502_trace_mark(&trace, cart.banks - 1, (uint16_t)reset);
+    const Cpu6502Recomp recomp = {
+        &cart, code, cart.banks, 12, NULL, 0, &trace,
+        "atari.h", "Atari2600 *const a = c->bus; const unsigned frame = a->tia.frames;", path, stop
+    };
+    cpu6502_recomp_emit(&recomp, output, rom, size, embed);
+    FILE *f = fopen(output, "a");
+    if (!f || fprintf(f, "const A26RecompProgram a26_recomp_program = {&cpu6502_program, %d, %d};\n", cart.type, pal) < 0) {
+        fprintf(stderr, "cannot write %s\n", output);
+        free(rom); return 1;
     }
-    bprintf(&out, "static A26RecompFn lookup(unsigned bank, unsigned offset) {\n    switch (bank * 4096 + offset) {\n");
-    for (unsigned bank = 0; bank < cart.banks; bank++) {
-        for (unsigned offset = 0; offset < 4096; offset++) {
-            if (!trace[bank * 4096 + offset]) continue;
-            const Op *op = &OPS[rom[bank * 4096 + (offset & mask)]];
-            if (safe_instruction(offset, op, cart.banks))
-                bprintf(&out, "    case %u: return b%u_%03x;\n", bank * 4096 + offset, bank, offset);
-        }
-    }
-    bprintf(&out, "    default: return NULL;\n    }\n}\n");
-    if (embed) {
-        bprintf(&out, "static const uint8_t rom_data[] = {\n");
-        for (size_t i = 0; i < size; i++) bprintf(&out, "%s0x%02x,", i % 16 ? "" : "\n", rom[i]);
-        bprintf(&out, "\n};\n");
-    }
-    uint32_t hash = 2166136261u;
-    for (size_t i = 0; i < size; i++) hash = (hash ^ rom[i]) * 16777619u;
-    bprintf(&out, "static const A26RecompProgram program = {0x%08x, %s, %zu, ", hash,
-            embed ? "rom_data" : "NULL", size);
-    const char *name = path;
-    for (const char *p = path; *p; p++) if (*p == '/' || *p == '\\') name = p + 1;
-    string_literal(&out, name);
-    bprintf(&out, ", %d, %d, lookup};\nconst A26RecompProgram *const a26_recomp_program = &program;\n", cart.type, pal);
-    buf_write_file(output, &out);
-    free(out.s);
+    fclose(f);
     free(rom);
-    printf("recompiled %u Atari 2600 instruction entries\n", generated);
     return 0;
 }
