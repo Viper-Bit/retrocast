@@ -20,6 +20,7 @@ typedef struct {
     int cols, lines;          /* the visible part, centred in it */
     double fps;               /* frames per second the game runs at */
     double aspect;            /* shown pixel width / height (1 = square) */
+    int dot;                  /* columns that make up one pixel of the game, for square pixels (0 is taken as 1) */
     int sample_rate;          /* float samples a second, per channel */
     int channels;             /* 1 = mono, 2 = stereo (samples interleaved, left first) */
     int players;              /* pads the game reads: 2 (0 is taken as 2) or 4 */

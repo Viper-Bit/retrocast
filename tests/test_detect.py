@@ -16,7 +16,7 @@ from tests.games import ROOT, built
 BUILD = os.environ.get("NES_BUILD", os.path.join(ROOT, "build"))
 EXE = ".exe" if os.name == "nt" else ""
 RUNNER = os.path.join(BUILD, "system_detect" + EXE)
-CMAKE_ID = {"nes": "nes", "gb": "gb", "genesis": "md", "atari2600": "a26", "mastersystem": "sms", "gamegear": "gg", "cps1": "cps1"}
+CMAKE_ID = {"nes": "nes", "gb": "gb", "genesis": "md", "atari2600": "a26", "mastersystem": "sms", "gamegear": "gg", "cps1": "cps1", "pce": "pce"}
 LOGO = bytes.fromhex("ceed6666cc0d000b03730083000c000d0008111f8889000edccc6ee6ddddd999"
                      "bbbb67636e0eecccdddc999fbbb9333e")
 
@@ -59,6 +59,12 @@ def gg(region=0x6):
     return bytes(rom)
 
 
+def pce(vector=0xE0, header=0, banks=32):
+    rom = bytearray(header + banks * 0x2000)
+    rom[header + 0x1FFF] = vector
+    return bytes(rom)
+
+
 def nes():
     return b"NES\x1a\x01\x01" + bytes(10) + bytes(0x4000 + 0x2000)
 
@@ -97,6 +103,16 @@ CASES = [  # file name, bytes, expected id (None: refused)
     ("game.a26", atari(), "a26"),
     ("bank.a26", atari(8192, vector_ok=False), "a26"),  # weak, the extension decides
     ("game.bin", atari(2048), None),  # weak: without .a26 (or --system) no system is picked
+    ("game.pce", pce(), "pce"),
+    ("GAME.PCE", pce(), "pce"),
+    ("reversed.pce", pce(vector=0x07), "pce"),  # $E0 with its bits reversed
+    ("copier.pce", pce(header=512), "pce"),
+    ("sf2.pce", pce(banks=320), "pce"),  # 2.5 MB
+    ("vector.pce", pce(vector=0x80), None),
+    ("huge.pce", pce(banks=513), None),
+    ("odd.pce", pce()[:-1], None),
+    ("game.bin", pce(), None),  # weak: .pce or --system
+    ("game.sms", pce(banks=4), "sms"),
     ("both.nes", both_headers(), "nes"),  # two sure answers, the extension decides
     ("both.rom", both_headers(), None),  # two sure answers, nothing decides: --system
     ("random.bin", bytes(range(256)) * 5, None),
@@ -125,9 +141,11 @@ class TestDetect(unittest.TestCase):
 
     def test_c_detectors(self):
         built_ids = subprocess.run([RUNNER, "--systems"], capture_output=True, text=True).stdout.split()
-        if not set(CMAKE_ID.values()).issubset(built_ids):
+        if not (set(CMAKE_ID.values()) - {"pce"}).issubset(built_ids):  # opt-in
             self.skipTest("needs every system built (SYSTEMS), not " + " ".join(built_ids))
         for i, (name, data, want) in enumerate(CASES):
+            if want == "pce" and want not in built_ids:
+                continue
             with self.subTest(file=name, want=want):
                 r = subprocess.run([RUNNER, self.write(i, name, data)], capture_output=True, text=True)
                 if want is None:

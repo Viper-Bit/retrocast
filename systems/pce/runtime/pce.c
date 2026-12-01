@@ -19,7 +19,7 @@ static void update_irq(Pce *m) {
 static void tick(Pce *m, unsigned clocks) {
     m->clock += clocks;
     m->psg_rest += clocks;
-    m->audio_count += psg_run(&m->psg, m->psg_rest / 6, m->audio + m->audio_count * 2, PCE_AUDIO_MAX - m->audio_count);
+    m->audio_count += pce_psg_run(&m->psg, m->psg_rest / 6, m->audio + m->audio_count * 2, PCE_AUDIO_MAX - m->audio_count);
     m->psg_rest %= 6;
     if (m->timer_on) {
         m->timer_clock += clocks;
@@ -36,13 +36,13 @@ static void tick(Pce *m, unsigned clocks) {
     for (;;) {
         uint64_t start = m->line_end - PCE_LINE_CLOCKS;
         if (m->point == 0 && m->clock >= start + DISPLAY_AT) {
-            video_display_point(&m->video, m->line);
+            pce_video_display_point(&m->video, m->line);
             m->point = 1;
         } else if (m->point == 1 && m->clock >= start + RASTER_AT) {
-            video_raster_point(&m->video);
+            pce_video_raster_point(&m->video);
             m->point = 2;
         } else if (m->point == 2 && m->clock >= m->line_end) {
-            video_line(&m->video, m->line);
+            pce_video_line(&m->video, m->line);
             m->line_end += PCE_LINE_CLOCKS;
             m->point = 0;
             if (++m->line == PCE_LINES) m->line = 0, m->frame_done = 1;
@@ -134,11 +134,13 @@ void pce_free(Pce *m) {
 }
 
 void pce_reset(Pce *m) {
-    video_reset(&m->video);
-    psg_reset(&m->psg);
+    pce_video_reset(&m->video);
+    pce_psg_reset(&m->psg);
     m->timer_on = m->timer_irq = 0;
     m->irq_mask = 0;
     m->bram_locked = 1;
+    m->tap = 6;
+    m->six_scan = 0;
     m->line = 0;
     m->point = 0;
     m->line_end = m->clock + PCE_LINE_CLOCKS;
@@ -159,8 +161,8 @@ uint8_t huc6280_read(Huc6280 *c, uint32_t a) {
         if (off < 0x800 && !m->bram_locked) v = m->bram[off];
     } else if (io_page(a)) {
         if (off < 0x800 && c->fast) tick(m, 3);  /* VDC and VCE: one wait cycle at high speed */
-        if (off < 0x400) v = vdc_read(&m->video, off);
-        else if (off < 0x800) v = vce_read(&m->video, off);
+        if (off < 0x400) v = pce_vdc_read(&m->video, off);
+        else if (off < 0x800) v = pce_vce_read(&m->video, off);
         else if (off < 0xC00) v = m->io_buffer;  /* the PSG (P3) */
         else if (off < 0x1000) {
             /* In the last 5 cycles before 0 expires the counter has rolled
@@ -171,7 +173,11 @@ uint8_t huc6280_read(Huc6280 *c, uint32_t a) {
         }
         else if (off < 0x1400) {
             unsigned nibble = 0;
-            if (!m->pad_clr) nibble = m->pad_sel ? (m->pad >> 4) : (m->pad & 15);
+            if (!m->pad_clr && m->tap != 5) {
+                unsigned pad = m->pads[m->tap == 6 ? 0 : m->tap];
+                if (m->six && m->six_scan) nibble = m->pad_sel ? 15 : pad >> 8;
+                else nibble = m->pad_sel ? pad >> 4 : pad;
+            }
             /* bit 7 reads 0, as in MAME (its CD-ROM signal); Kore ga Pro Yakyuu stops on 1 */
             v = m->io_buffer = (uint8_t)((m->japan ? 0x40 : 0) | 0x30 | (~nibble & 15));
         } else if (off < 0x1800) {
@@ -207,10 +213,10 @@ void huc6280_write(Huc6280 *c, uint32_t a, uint8_t v) {
             if (v & 0x80) m->bram_locked = 0;
             m->bram_status = v;
         }
-        if (off < 0x400) vdc_write(&m->video, off, v);
-        else if (off < 0x800) vce_write(&m->video, off, v);
+        if (off < 0x400) pce_vdc_write(&m->video, off, v);
+        else if (off < 0x800) pce_vce_write(&m->video, off, v);
         else {
-            if (off < 0xC00) psg_write(&m->psg, off, v);
+            if (off < 0xC00) pce_psg_write(&m->psg, off, v);
             m->io_buffer = v;
             if (off >= 0xC00 && off < 0x1000) {
                 if (!(off & 1)) {
@@ -220,7 +226,10 @@ void huc6280_write(Huc6280 *c, uint32_t a, uint8_t v) {
                     if (m->timer_on) m->timer_count = m->timer_reload, m->timer_clock = 0;
                 }
             } else if (off >= 0x1000 && off < 0x1400) {
-                m->pad_sel = v & 1, m->pad_clr = v >> 1 & 1;
+                unsigned sel = v & 1, clr = v >> 1 & 1;
+                if (sel && clr && !m->pad_clr) m->tap = 0, m->six_scan ^= 1;
+                else if (sel && !clr && !m->pad_sel && m->tap < 5) m->tap++;
+                m->pad_sel = (uint8_t)sel, m->pad_clr = (uint8_t)clr;
             } else if (off >= 0x1400 && off < 0x1800) {
                 if ((off & 3) == 2) {
                     /* The CPU samples IRQs before the mask write takes effect. */
@@ -254,8 +263,8 @@ static void step(Pce *m) {
     }
 }
 
-void pce_frame(Pce *m, uint8_t pad) {
-    m->pad = pad;
+void pce_frame(Pce *m, uint16_t pad) {
+    m->pads[0] = pad;
     m->frame_done = 0;
     while (!m->frame_done) step(m);
     if (m->budget != m->cpu.wait) huc6280_clock(&m->cpu);  /* up to date between frames */

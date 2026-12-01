@@ -1,0 +1,123 @@
+/* The PC Engine / TurboGrafx-16 behind core/frontend/system.h: a HuCard
+ * image, the backup RAM in ROM.sav next to it, up to four pads (A = I,
+ * B = II, Start = Run; Street Fighter II' gets six-button pads: Y, L, X, R =
+ * III-VI) and the picture as the TV shows it, whatever the game's dot clock. */
+#include <SDL3/SDL.h>
+#include <string.h>
+
+#include "pce.h"
+#include "recomp_rt.h"
+#include "system.h"
+
+#ifndef APP_NAME
+#define APP_NAME "pce"
+#endif
+
+static const SettingOption SETTINGS[] = {
+    {"region", "Region", "us=TurboGrafx-16|japan=PC Engine", "us",
+     "us = a TurboGrafx-16, which US games require and Japanese ones run on\n"
+     "too; japan = a PC Engine.", 0},
+    {NULL, NULL, NULL, NULL, NULL, 0},
+};
+
+/* The columns are quarters of a 5.37 MHz dot: 4, 3 or 2 to a dot, by the dot
+ * clock. The width holds MAME's widest picture, 352 dots at 7.16 MHz. */
+enum { COLS = 264 * 4 };
+
+static Pce m;
+static int japan;
+static uint8_t bram[sizeof m.bram];  /* as ROM.sav has it */
+static char sav_path[1024];
+
+static int sys_setting(const char *key, const char *value) {
+    if (strcmp(key, "region")) return 0;
+    if (strcmp(value, "us") && strcmp(value, "japan")) return 0;
+    japan = value[0] == 'j';
+    return 1;
+}
+
+static int sys_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
+    (void)settings;
+    if (!path) return SDL_snprintf(err, errlen, "usage: %s game.pce [--frames N] [--record FILE] [--replay FILE]", APP_NAME), 2;
+    size_t size;
+    uint8_t *rom = SDL_LoadFile(path, &size);
+    if (!rom) return SDL_snprintf(err, errlen, "%s: %s", path, SDL_GetError()), 1;
+    int bad = pce_load(&m, rom, size);
+    SDL_free(rom);
+    if (bad) return SDL_snprintf(err, errlen, "%s: not a HuCard image", path), 1;
+    m.japan = japan;
+    m.six = m.sf2 != 0;
+    SDL_snprintf(sav_path, sizeof sav_path, "%s.sav", path);
+    uint8_t *sav = SDL_LoadFile(sav_path, &size);
+    if (sav && size == sizeof m.bram) memcpy(m.bram, sav, size);
+    SDL_free(sav);
+    memcpy(bram, m.bram, sizeof bram);
+    const char *name = path;
+    for (const char *p = path; *p; p++)
+        if (*p == '/' || *p == '\\') name = p + 1;
+    SDL_strlcpy(info->name, name, sizeof info->name);
+    SDL_strlcpy(info->tag, japan ? "PC Engine" : "TurboGrafx-16", sizeof info->tag);
+    SDL_snprintf(info->state_path, sizeof info->state_path, "%s.state", path);
+    info->width = info->cols = COLS;
+    info->height = PCE_HEIGHT;
+    info->lines = 240;
+    info->fps = 21477272.0 / (PCE_LINE_CLOCKS * PCE_LINES);  /* 59.83 */
+    info->aspect = 2.0 / 7;  /* a 5.37 MHz dot is 8:7, as the NES's */
+    info->dot = 4;
+    info->sample_rate = PSG_RATE;
+    info->channels = 2;
+    info->players = 4;
+    return 0;
+}
+
+static void sys_reset(void) { pce_reset(&m); }
+
+static uint16_t pad_bits(uint16_t in) {
+    static const struct { uint16_t from, to; } map[] = {
+        {PAD_A, PCE_PAD_I}, {PAD_B, PCE_PAD_II}, {PAD_SELECT, PCE_PAD_SELECT}, {PAD_START, PCE_PAD_RUN},
+        {PAD_UP, PCE_PAD_UP}, {PAD_RIGHT, PCE_PAD_RIGHT}, {PAD_DOWN, PCE_PAD_DOWN}, {PAD_LEFT, PCE_PAD_LEFT},
+        {PAD_Y, PCE_PAD_III}, {PAD_L, PCE_PAD_IV}, {PAD_X, PCE_PAD_V}, {PAD_R, PCE_PAD_VI},
+    };
+    uint16_t pad = 0;
+    for (size_t i = 0; i < sizeof map / sizeof *map; i++)
+        if (in & map[i].from) pad |= map[i].to;
+    return pad;
+}
+
+static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int max) {
+    for (int i = 1; i < 4; i++) m.pads[i] = pad_bits(in->pad[i]);
+    pce_frame(&m, pad_bits(in->pad[0]));
+    const PceVideo *v = &m.video;
+    int dot = v->vce_ctrl & 2 ? 2 : v->vce_ctrl & 1 ? 3 : 4;
+    /* centred, the border beside it; shortcut: one width and dot clock a frame, as video.c, until a game needs more */
+    int left = (COLS - v->width * dot) / 2;
+    for (int y = 0; y < PCE_HEIGHT; y++) {
+        const uint32_t *src = v->frame + y * PCE_MAX_WIDTH;
+        for (int x = 0; x < COLS; x++)
+            *rgb++ = x >= left && (x - left) / dot < v->width ? src[(x - left) / dot] : v->rgb[256];
+    }
+    static int16_t sound[2 * PCE_AUDIO_MAX];
+    int n = (int)pce_take_audio(&m, sound, (unsigned)(max < PCE_AUDIO_MAX ? max : PCE_AUDIO_MAX));
+    for (int i = 0; i < n * 2; i++) samples[i] = (float)sound[i] / 32768.0f;
+    return n;
+}
+
+static const char *sys_halted(char *buf, size_t len) { (void)buf, (void)len; return NULL; }  /* a HuC6280 cannot jam */
+static int sys_state_save(const char *path) { (void)path; return -1; }  /* #69, P6 */
+static int sys_state_load(const char *path, char *err, size_t len) {
+    (void)path;
+    SDL_strlcpy(err, "not supported on the PC Engine yet", len);
+    return -1;
+}
+static const char *sys_key(int key, char *buf, size_t len) { (void)key, (void)buf, (void)len; return NULL; }
+
+static void sys_close(void) {
+    /* most games never write it: no file for those */
+    if (memcmp(bram, m.bram, sizeof bram) && !SDL_SaveFile(sav_path, m.bram, sizeof m.bram))
+        SDL_Log("%s: %s", sav_path, SDL_GetError());
+    pce_free(&m);
+}
+
+extern const SystemDetector pce_detector;
+const System pce_system = {&pce_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
+                           sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL};

@@ -15,7 +15,11 @@
 enum { PCE_AUDIO_MAX = 4096 };  /* stereo frames held between pce_take_audio calls */
 
 /* Pad bits as pce_frame takes them (1 = pressed). */
-enum { PAD_I = 1, PAD_II = 2, PAD_SELECT = 4, PAD_RUN = 8, PAD_UP = 16, PAD_RIGHT = 32, PAD_DOWN = 64, PAD_LEFT = 128 };
+enum {
+    PCE_PAD_I = 0x01, PCE_PAD_II = 0x02, PCE_PAD_SELECT = 0x04, PCE_PAD_RUN = 0x08,
+    PCE_PAD_UP = 0x10, PCE_PAD_RIGHT = 0x20, PCE_PAD_DOWN = 0x40, PCE_PAD_LEFT = 0x80,
+    PCE_PAD_III = 0x100, PCE_PAD_IV = 0x200, PCE_PAD_V = 0x400, PCE_PAD_VI = 0x800,  /* with `six` */
+};
 
 typedef struct Pce {
     Huc6280 cpu;
@@ -29,7 +33,7 @@ typedef struct Pce {
      * port's bit 7 reads 0): 64 KB of RAM at banks $80-$87 and the 2 KB
      * backup RAM at $F7, locked by reading $1803, unlocked by writing $1807
      * with bit 7 set; locked, it reads $FF. It starts formatted (an empty
-     * directory, as MAME's); not saved to a file yet (P5). */
+     * directory, as MAME's). */
     uint8_t cd_ram[0x10000];
     uint8_t bram[0x800];
     uint8_t bram_locked, bram_status;
@@ -48,7 +52,14 @@ typedef struct Pce {
     uint8_t irq_mask;         /* $1402: HUC_* disabled */
     uint8_t io_buffer;        /* the last value on the internal bus ($0800-$17FF) */
     uint8_t pad_sel, pad_clr;
-    uint8_t pad;              /* PAD_* held */
+    /* The port has a multitap, as most games with two players or more need:
+     * a scan starts at pad 1 (CLR raised with SEL high), and SEL rising goes
+     * on to the next. Until a game raises CLR it reads pad 1 only, as without
+     * a multitap (Youkai Douchuuki never does). pads[0] is pce_frame's. */
+    uint16_t pads[5];         /* PCE_PAD_* held */
+    uint8_t tap;              /* the pad read now; 5: past the last; 6: pad 1, CLR not raised yet */
+    uint8_t six;              /* Avenue Pad 6: every other scan reads no direction (0) and III-VI */
+    uint8_t six_scan;
 
     uint64_t clock;           /* master clocks run since power-on */
     int32_t budget;           /* what cpu.wait counts down from (pce.c) */
@@ -68,7 +79,7 @@ typedef struct Pce {
  * -1 when it is not one. */
 int pce_load(Pce *m, const uint8_t *data, size_t size);
 void pce_reset(Pce *m);
-void pce_frame(Pce *m, uint8_t pad);  /* runs until the frame's last line is drawn */
+void pce_frame(Pce *m, uint16_t pad);  /* runs until the frame's last line is drawn */
 void pce_free(Pce *m);
 /* ROM code is known by its 8 KB page in the file and its address. */
 static inline size_t pce_code_index(unsigned page, uint16_t pc) { return (size_t)page << 16 | pc; }

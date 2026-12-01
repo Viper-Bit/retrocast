@@ -29,10 +29,10 @@ typedef struct {
     unsigned clocks;          /* PSG clocks into it */
 } Psg;
 
-void psg_reset(Psg *p);
-void psg_write(Psg *p, unsigned reg, uint8_t value);  /* reg 0-15 */
+void pce_psg_reset(Psg *p);
+void pce_psg_write(Psg *p, unsigned reg, uint8_t value);  /* reg 0-15 */
 /* Runs n PSG clocks; each finished sample goes to out (left, right), up
  * to max stereo frames. Returns the frames written. */
-unsigned psg_run(Psg *p, unsigned n, int16_t *out, unsigned max);
+unsigned pce_psg_run(Psg *p, unsigned n, int16_t *out, unsigned max);
 
 #endif

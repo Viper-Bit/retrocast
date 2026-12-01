@@ -37,11 +37,11 @@ typedef struct {
     int width;                /* of the picture this frame */
 } PceVideo;
 
-void video_reset(PceVideo *v);
-uint8_t vdc_read(PceVideo *v, unsigned port);              /* port 0-3 */
-void vdc_write(PceVideo *v, unsigned port, uint8_t value);
-uint8_t vce_read(PceVideo *v, unsigned port);              /* port 0-7 */
-void vce_write(PceVideo *v, unsigned port, uint8_t value);
+void pce_video_reset(PceVideo *v);
+uint8_t pce_vdc_read(PceVideo *v, unsigned port);              /* port 0-3 */
+void pce_vdc_write(PceVideo *v, unsigned port, uint8_t value);
+uint8_t pce_vce_read(PceVideo *v, unsigned port);              /* port 0-7 */
+void pce_vce_write(PceVideo *v, unsigned port, uint8_t value);
 /* Three points in each line (0 = the first line of vsync), as MAME's
  * huc6270 places them: the vblank interrupt and SAT DMA early in the first
  * line after the display (DISPLAY_AT), the raster compare at hsync
@@ -49,9 +49,9 @@ void vce_write(PceVideo *v, unsigned port, uint8_t value);
  * Apart, so a handler that reads the status for one does not clear the
  * other. */
 enum { DISPLAY_AT = 200, RASTER_AT = 1128 };
-void video_display_point(PceVideo *v, int line);
-void video_raster_point(PceVideo *v);
-void video_line(PceVideo *v, int line);
+void pce_video_display_point(PceVideo *v, int line);
+void pce_video_raster_point(PceVideo *v);
+void pce_video_line(PceVideo *v, int line);
 /* The VDC's interrupt line (IRQ1). */
 static inline int vdc_irq(const PceVideo *v) { return (v->status & 0x3F) != 0; }
 

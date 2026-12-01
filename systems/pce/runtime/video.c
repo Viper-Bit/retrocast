@@ -14,7 +14,7 @@ static void set_rgb(PceVideo *v, unsigned i) {
     v->rgb[i] = (r * 255 / 7) << 16 | (g * 255 / 7) << 8 | (b * 255 / 7);
 }
 
-void video_reset(PceVideo *v) {
+void pce_video_reset(PceVideo *v) {
     memset(v, 0, sizeof *v);
     for (unsigned i = 0; i < 512; i++) set_rgb(v, i);
     v->width = 256;
@@ -37,7 +37,7 @@ static void vram_dma(PceVideo *v) {
     if (v->reg[DCR] & 2) v->status |= ST_DV;
 }
 
-uint8_t vdc_read(PceVideo *v, unsigned port) {
+uint8_t pce_vdc_read(PceVideo *v, unsigned port) {
     switch (port & 3) {
     case 0: {
         uint8_t s = v->status;
@@ -57,7 +57,7 @@ uint8_t vdc_read(PceVideo *v, unsigned port) {
     return 0;
 }
 
-void vdc_write(PceVideo *v, unsigned port, uint8_t value) {
+void pce_vdc_write(PceVideo *v, unsigned port, uint8_t value) {
     port &= 3;
     if (port == 0) { v->ar = value & 0x1F; return; }
     if (port == 1) return;
@@ -76,7 +76,7 @@ void vdc_write(PceVideo *v, unsigned port, uint8_t value) {
     }
 }
 
-uint8_t vce_read(PceVideo *v, unsigned port) {
+uint8_t pce_vce_read(PceVideo *v, unsigned port) {
     switch (port & 7) {
     case 4: return (uint8_t)v->pal[v->vce_addr];
     case 5: {
@@ -88,7 +88,7 @@ uint8_t vce_read(PceVideo *v, unsigned port) {
     return 0xFF;
 }
 
-void vce_write(PceVideo *v, unsigned port, uint8_t value) {
+void pce_vce_write(PceVideo *v, unsigned port, uint8_t value) {
     switch (port & 7) {
     case 0: v->vce_ctrl = value; break;
     case 2: v->vce_addr = (uint16_t)((v->vce_addr & 0x100) | value); break;
@@ -161,7 +161,7 @@ static void draw(PceVideo *v, int d, uint16_t *out, int w) {
     for (int x = 0; x < w; x++) out[x] = spr[x] && (front[x] || !bg[x]) ? spr[x] : bg[x];
 }
 
-void video_line(PceVideo *v, int line) {
+void pce_video_line(PceVideo *v, int line) {
     if (line == 0) {  /* the frame's vertical layout */
         int vsw = v->reg[VPR] & 0x1F, vds = v->reg[VPR] >> 8, vdw = (v->reg[VDW] & 0x1FF) + 1;
         v->start = vsw + 1 + vds + 2;
@@ -177,7 +177,7 @@ void video_line(PceVideo *v, int line) {
     if (line + 1 == v->start) v->bg_y = v->reg[BYR];
 }
 
-void video_display_point(PceVideo *v, int line) {
+void pce_video_display_point(PceVideo *v, int line) {
     int row = (line - PCE_FIRST_LINE + PCE_LINES) % PCE_LINES;
     if (row >= 0 && row < PCE_HEIGHT) {
         uint32_t *out = &v->frame[row * PCE_MAX_WIDTH];
@@ -198,6 +198,6 @@ void video_display_point(PceVideo *v, int line) {
     }
 }
 
-void video_raster_point(PceVideo *v) {
+void pce_video_raster_point(PceVideo *v) {
     if ((v->raster & 0x3FF) == (v->reg[RCR] & 0x3FF) && (v->reg[CR] & 4)) v->status |= ST_RR;
 }

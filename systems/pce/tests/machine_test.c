@@ -37,6 +37,23 @@ static const uint8_t TIMER[] = {
 static uint8_t rom[0x2000];
 static Pce m;
 
+/* The I/O port as games read it: raise CLR, then for each pad SEL high
+ * (directions) and SEL low (buttons). */
+static void port(unsigned v) { huc6280_write(&m.cpu, 0x1FF000, (uint8_t)v); }
+static unsigned nibble(unsigned sel) {
+    port(sel);
+    return ~huc6280_read(&m.cpu, 0x1FF000) & 15;
+}
+static void scan(uint16_t *pads, int n) {
+    port(1);
+    port(3);
+    port(3);  /* held: one edge only */
+    for (int i = 0; i < n; i++) {
+        unsigned directions = nibble(1);
+        pads[i] = (uint16_t)(directions << 4 | nibble(0));
+    }
+}
+
 int main(void) {
     int failures = 0;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); failures++; } } while (0)
@@ -62,13 +79,27 @@ int main(void) {
     CHECK(row[8] == 0xFF0000);                       /* BAT[1]: tile 0 is blank here: the backdrop */
     CHECK(m.video.frame[5 * PCE_MAX_WIDTH] == 0x0000FF && m.video.frame[6 * PCE_MAX_WIDTH] == 0xFF0000);
     CHECK(m.video.frame[241 * PCE_MAX_WIDTH] == 0);  /* line 0, in vsync: the border, black */
-    video_line(&m.video, m.video.start - 2);
+    pce_video_line(&m.video, m.video.start - 2);
     CHECK(m.video.raster == 64);
-    vdc_write(&m.video, 0, 8);  /* BYR */
-    vdc_write(&m.video, 2, 5);
+    pce_vdc_write(&m.video, 0, 8);  /* BYR */
+    pce_vdc_write(&m.video, 2, 5);
     CHECK(m.video.bg_y == 5);
-    video_line(&m.video, m.video.start - 1);
+    pce_video_line(&m.video, m.video.start - 1);
     CHECK(m.video.raster == 65 && m.video.bg_y == 5);
+    uint16_t got[6];
+    for (int i = 0; i < 5; i++) m.pads[i] = (uint16_t)(0x21 + i * 0x11);
+    for (int i = 0; i < 3; i++) CHECK(nibble(1) == 2 && nibble(0) == 1);  /* no CLR yet: pad 1 only */
+    for (int twice = 0; twice < 2; twice++) {
+        scan(got, 6);
+        for (int i = 0; i < 5; i++) CHECK(got[i] == 0x21 + i * 0x11);
+        CHECK(got[5] == 0);  /* past the last pad */
+    }
+    m.six = 1, m.six_scan = 0;
+    m.pads[0] = PCE_PAD_III | PCE_PAD_VI | PCE_PAD_I;
+    scan(got, 1);
+    CHECK(got[0] == 0xF9);  /* the extra buttons: all directions, VI and III */
+    scan(got, 1);
+    CHECK(got[0] == PCE_PAD_I);
     if (!failures) puts("pce machine: all checks passed");
     pce_free(&m);
     return failures != 0;
