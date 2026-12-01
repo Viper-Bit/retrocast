@@ -40,5 +40,8 @@ static inline int a52_bank_fetch_ready(const A52Machine *m) {
 void a52_input(A52Machine *m, const A52Pad pads[4]);
 int a52_block_ready(A52Machine *m, uint16_t pc);
 void a52_frame(A52Machine *m);
+/* Between frames: 0, or -1 (load: with why in err, the machine as it was). */
+int a52_state_save(const A52Machine *m, const char *path);
+int a52_state_load(A52Machine *m, const char *path, char *err, size_t errlen);
 int a52_diff_frame(A52Machine *m, A52Machine *reference);
 #endif

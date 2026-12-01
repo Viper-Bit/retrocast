@@ -15,10 +15,80 @@ static size_t load(const char *path, uint8_t *bytes, size_t capacity) {
     return n;
 }
 
+static int playing;
+
+/* Scripted play: Reset now and then, the joystick around, both buttons. */
+static void play(A78Machine *m, unsigned long frame) {
+    if (!playing) return;
+    static const uint8_t way[] = {A78_RIGHT, A78_DOWN, A78_LEFT, A78_UP, 0};
+    unsigned long at = frame % 600;
+    uint8_t pad = way[frame / 40 % 5];
+    if (frame % 16 < 6) pad |= A78_BUTTON1;
+    if (frame % 48 > 38) pad |= A78_BUTTON2;
+    a78_input(m, pad, pad, (uint8_t)(at >= 200 && at < 206 ? A78_RESET : at >= 100 && at < 106 ? A78_SELECT : 0));
+}
+
+enum { RUN_ON = 120 };
+
+/* Whether two files hold the same bytes. */
+static int same_files(const char *a, const char *b) {
+    FILE *f = fopen(a, "rb"), *g = fopen(b, "rb");
+    int same = f && g, c = 0;
+    while (same && c != EOF) {
+        c = fgetc(f);
+        same = c == fgetc(g);
+    }
+    if (f) fclose(f);
+    if (g) fclose(g);
+    return same;
+}
+
+static void run_on(A78Machine *m, unsigned long at) {
+    for (unsigned long i = 0; i < RUN_ON; ++i) {
+        play(m, at + i);
+        a78_frame(m);
+    }
+}
+
+/* Saves, runs on, and loads into a machine just made (the interpreter) and
+ * into the one that saved: each must run on to the same machine. */
+static int state_check(A78Machine *m, A78Machine *fresh, const char *path, unsigned long at) {
+    static char after[4096], other[4096], err[128];
+    snprintf(after, sizeof after, "%s.after", path);
+    snprintf(other, sizeof other, "%s.other", path);
+    int bad = a78_state_save(m, path);
+    run_on(m, at);
+    bad |= a78_state_save(m, after);
+    memset(fresh->ram, 0xa5, sizeof fresh->ram);
+    if (a78_state_load(fresh, path, err, sizeof err)) bad = 1, printf("state: %s\n", err);
+    run_on(fresh, at);
+    bad |= a78_state_save(fresh, other) || !same_files(after, other);
+    bad |= a78_state_load(m, path, err, sizeof err);
+    run_on(m, at);
+    bad |= a78_state_save(m, other) || !same_files(after, other);
+    /* a damaged file, or another game's, must be refused and change nothing */
+    FILE *f = fopen(path, "r+b");
+    if (f) {
+        fseek(f, 200, SEEK_SET);
+        int c = fgetc(f);
+        fseek(f, 200, SEEK_SET);
+        fputc(c ^ 1, f);
+        fclose(f);
+    }
+    bad |= !a78_state_load(m, path, err, sizeof err);
+    bad |= a78_state_save(m, other) || !same_files(after, other);
+    remove(after);
+    remove(other);
+    remove(path);
+    printf("state: %s\n", bad ? "DIFFERENT" : "the same after 120 frames, 2 loads, damage refused");
+    return bad;
+}
+
 int main(int argc, char **argv) {
     static uint8_t buffer[A78_IMAGE_CAPACITY], bios[16384];
     static A78Machine machine, reference;
     const char *trace = NULL;
+    const char *state = NULL;
     int diff = 0;
     const char *ppm = NULL, *bios_path = NULL, *indices = NULL, *audio = NULL;
     unsigned long frames = 60;
@@ -34,9 +104,14 @@ int main(int argc, char **argv) {
             diff = 1;
             continue;
         }
+        if (!strcmp(option, "--play")) {
+            playing = 1;
+            continue;
+        }
         if (i + 1 == argc) goto usage;
         const char *arg = argv[++i];
         if (!strcmp(option, "--trace")) trace = arg;
+        else if (!strcmp(option, "--state")) state = arg;
         else if (!strcmp(option, "--ppm")) ppm = arg;
         else if (!strcmp(option, "--indices")) indices = arg;
         else if (!strcmp(option, "--audio")) audio = arg;
@@ -114,6 +189,8 @@ int main(int argc, char **argv) {
     }
     int failed = 0;
     for (unsigned long i = 0; i < frames; ++i) {
+        play(&machine, i);
+        if (diff) play(&reference, i);
         if (a78_diff_frame(&machine, diff ? &reference : NULL)) {
             failed = 1;
             break;
@@ -163,6 +240,11 @@ int main(int argc, char **argv) {
             failed = 1;
         }
     }
+    if (state && !failed) {
+        failed = a78_init_with_pokey(&reference, game.rom, game.size, game.type, bios, bios_size, game.pal,
+                                     game.pokey, game.ram_mask) ||
+                 state_check(&machine, &reference, state, frames);
+    }
     if (failed) return 1;
     if (ppm) {
         FILE *f = fopen(ppm, "wb");
@@ -181,7 +263,7 @@ int main(int argc, char **argv) {
     return machine.cpu.jammed ? 1 : 0;
 
 usage:
-    fprintf(stderr, "usage: atari7800_headless ROM|--embedded [--2600 | --bios FILE] [--frames N] [--ppm FILE] [--indices FILE] [--audio FILE] [--trace FILE] [--diff]\n"
+    fprintf(stderr, "usage: atari7800_headless ROM|--embedded [--2600 | --bios FILE] [--frames N] [--ppm FILE] [--indices FILE] [--audio FILE] [--trace FILE] [--diff] [--play] [--state FILE]\n"
                     "  --audio writes 44100 Hz mono signed 16-bit little-endian PCM.\n"
                     "  --indices writes one byte per pixel for each 320x292 Atari 7800 frame (NTSC uses the first 242 lines).\n");
     return 2;

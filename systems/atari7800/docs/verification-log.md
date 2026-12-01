@@ -80,3 +80,17 @@ Rampage, which ran no recompiled code as SuperGames, do. `atari7800_cart` checks
 each board and both headers, `atari7800_machine` the code under the BIOS and
 RAM. Not checked: hardware, the pictures against MAME, banked RAM and the other
 boards of the v4 header (refused).
+
+## P6 save states (#71)
+
+`atari7800_headless --state` saves, runs 120 frames on, loads the state into a
+machine just made, whose RAM holds other bytes, and runs that on; then into the
+machine that saved it. The whole machines, written as states, must be the same
+bytes. Then a state with one bit changed must be refused and change nothing.
+All 124 cartridges of the No-Intro folder pass at frame 97 and at frame 900 of
+scripted play (the interpreter). In CI the recompiled fixture does the same at
+frame 20, its state loaded by the interpreter too (`atari7800_state`). Broken on
+purpose, a state that loses one bit of the machine and a file whose CRC is not
+checked both fail it. A state holds the raw struct, so it belongs to one
+version of the program. The pointers, and the recompiled code's counts, are
+not in it. Not checked: a state moved between compilers or systems.

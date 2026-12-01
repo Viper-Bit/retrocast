@@ -168,3 +168,17 @@ cycles recompiled (the BIOS is not), lowest Gorf (16.5%).
 The three tests that were missing are in `atari5200_machine` (GTIA modes off
 modes that are not high-resolution, blank rows 8-9, a JMP ending a scrolled
 region); each was seen to fail with its rule broken.
+
+## P6 save states (#71)
+
+`atari5200_headless --state` saves, runs 120 frames on, loads the state into a
+machine just made, whose RAM holds other bytes, and runs that on; then into the
+machine that saved it. The whole machines, written as states, must be the same
+bytes. Then a state with one bit changed must be refused and change nothing.
+All 181 cartridges of the No-Intro folder pass at frame 97 and at frame 900 of
+scripted play (the interpreter). In CI the recompiled fixture does the same at
+frame 20, its state loaded by the interpreter too (`atari5200_state`). Broken on
+purpose, a state that loses one bit of the machine and a file whose CRC is not
+checked both fail it. A state holds the raw struct, so it belongs to one
+version of the program. The pointers, and the recompiled code's counts, are
+not in it. Not checked: a state moved between compilers or systems.
