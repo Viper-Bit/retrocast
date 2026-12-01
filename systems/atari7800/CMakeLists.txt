@@ -1,6 +1,6 @@
 cpu6502_library(atari7800_cpu a78_)
 
-add_library(atari7800_core STATIC runtime/cart.c runtime/image.c runtime/machine.c runtime/maria.c runtime/detect.c runtime/a78_palette.c
+add_library(atari7800_core STATIC runtime/cart.c runtime/image.c runtime/machine.c runtime/maria.c runtime/detect.c runtime/state.c runtime/a78_palette.c
     ../atari2600/runtime/tia.c ../atari2600/runtime/riot.c)
 target_include_directories(atari7800_core PUBLIC runtime ../atari2600/runtime)
 target_link_libraries(atari7800_core PUBLIC atari7800_cpu cpu6502_profile core)
@@ -69,6 +69,7 @@ if(TESTS)
         atari7800_recompile(atari7800_fixture "${fixture}")
     endfunction()
     atari7800_test_recompile()
+    add_test(NAME atari7800_state COMMAND atari7800_fixture_headless --embedded --frames 20 --play --state "${GEN_DIR}/atari7800_test.state")
     add_test(NAME atari7800_recompiler COMMAND ${CMAKE_COMMAND}
         "-DPROGRAM=$<TARGET_FILE:atari7800_fixture_headless>"
         "-DARGS=--embedded;--frames;20;--diff"

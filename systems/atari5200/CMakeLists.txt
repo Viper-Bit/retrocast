@@ -1,5 +1,5 @@
 cpu6502_library(atari5200_cpu a52_)
-add_library(atari5200_core STATIC runtime/antic.c runtime/cart.c runtime/gtia.c runtime/detect.c runtime/machine.c runtime/a52_palette.c)
+add_library(atari5200_core STATIC runtime/antic.c runtime/cart.c runtime/gtia.c runtime/detect.c runtime/state.c runtime/machine.c runtime/a52_palette.c)
 target_include_directories(atari5200_core PUBLIC runtime)
 target_link_libraries(atari5200_core PUBLIC atari5200_cpu cpu6502_profile core)
 add_executable(atari5200_headless tests/headless.c)
@@ -66,6 +66,7 @@ if(TESTS)
         atari5200_recompile(atari5200_fixture "${fixture}" "${fixture_bios}")
     endfunction()
     atari5200_test_recompile()
+    add_test(NAME atari5200_state COMMAND atari5200_fixture_headless --embedded ${fixture_bios} 20 --play --state "${GEN_DIR}/atari5200_test.state")
     add_test(NAME atari5200_recompiler COMMAND ${CMAKE_COMMAND}
         "-DPROGRAM=$<TARGET_FILE:atari5200_fixture_headless>"
         "-DARGS=--embedded;${fixture_bios};20;--diff"

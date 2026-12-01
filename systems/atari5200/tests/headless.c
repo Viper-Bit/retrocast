@@ -16,15 +16,90 @@ static size_t read_file(const char *path, uint8_t *buffer, size_t capacity) {
     return failed || size == capacity ? 0 : size;
 }
 
+static int playing;
+
+/* Scripted play: Start now and then, a digit, the stick around, both fire buttons. */
+static void play(A52Machine *m, unsigned long frame) {
+    if (!playing) return;
+    static const uint8_t way[][2] = {{A52_POT_MAX, A52_POT_CENTER}, {A52_POT_CENTER, A52_POT_MAX},
+                                     {A52_POT_MIN, A52_POT_CENTER}, {A52_POT_CENTER, A52_POT_MIN},
+                                     {A52_POT_CENTER, A52_POT_CENTER}};
+    unsigned long at = frame % 600;
+    const uint8_t *to = way[frame / 40 % 5];
+    A52Pad pad = {to[0], to[1], frame % 16 < 6, frame % 48 > 38, 0};
+    if (at >= 200 && at < 206) pad.key = 0x39; /* Start */
+    else if (at >= 100 && at < 106) pad.key = 0x3f; /* 1 */
+    const A52Pad pads[4] = {pad, pad, pad, pad};
+    a52_input(m, pads);
+}
+
+enum { RUN_ON = 120 };
+
+/* Whether two files hold the same bytes. */
+static int same_files(const char *a, const char *b) {
+    FILE *f = fopen(a, "rb"), *g = fopen(b, "rb");
+    int same = f && g, c = 0;
+    while (same && c != EOF) {
+        c = fgetc(f);
+        same = c == fgetc(g);
+    }
+    if (f) fclose(f);
+    if (g) fclose(g);
+    return same;
+}
+
+static void run_on(A52Machine *m, unsigned long at) {
+    for (unsigned long i = 0; i < RUN_ON; ++i) {
+        play(m, at + i);
+        a52_frame(m);
+    }
+}
+
+/* Saves, runs on, and loads into a machine just made (the interpreter) and
+ * into the one that saved: each must run on to the same machine. */
+static int state_check(A52Machine *m, A52Machine *fresh, const char *path, unsigned long at) {
+    static char after[4096], other[4096], err[128];
+    snprintf(after, sizeof after, "%s.after", path);
+    snprintf(other, sizeof other, "%s.other", path);
+    int bad = a52_state_save(m, path);
+    run_on(m, at);
+    bad |= a52_state_save(m, after);
+    memset(fresh->ram, 0xa5, sizeof fresh->ram);
+    if (a52_state_load(fresh, path, err, sizeof err)) bad = 1, printf("state: %s\n", err);
+    run_on(fresh, at);
+    bad |= a52_state_save(fresh, other) || !same_files(after, other);
+    bad |= a52_state_load(m, path, err, sizeof err);
+    run_on(m, at);
+    bad |= a52_state_save(m, other) || !same_files(after, other);
+    /* a damaged file, or another game's, must be refused and change nothing */
+    FILE *f = fopen(path, "r+b");
+    if (f) {
+        fseek(f, 200, SEEK_SET);
+        int c = fgetc(f);
+        fseek(f, 200, SEEK_SET);
+        fputc(c ^ 1, f);
+        fclose(f);
+    }
+    bad |= !a52_state_load(m, path, err, sizeof err);
+    bad |= a52_state_save(m, other) || !same_files(after, other);
+    remove(after);
+    remove(other);
+    remove(path);
+    printf("state: %s\n", bad ? "DIFFERENT" : "the same after 120 frames, 2 loads, damage refused");
+    return bad;
+}
+
 int main(int argc, char **argv) {
     char *end = NULL;
     errno = 0;
     unsigned long frames = argc >= 4 ? strtoul(argv[3], &end, 10) : 0;
-    const char *capture = NULL, *trace = NULL;
+    const char *capture = NULL, *trace = NULL, *state = NULL;
     int diff = 0;
     if (argc < 4 || errno || !end || *end || !frames || frames > 1000000) goto usage;
     for (int i = 4; i < argc; ++i) {
         if (!strcmp(argv[i], "--diff")) diff = 1;
+        else if (!strcmp(argv[i], "--play")) playing = 1;
+        else if (!strcmp(argv[i], "--state") && i + 1 < argc) state = argv[++i];
         else if (!strcmp(argv[i], "--trace") && i + 1 < argc) trace = argv[++i];
         else if (argv[i][0] != '-' && !capture) capture = argv[i];
         else goto usage;
@@ -88,6 +163,8 @@ int main(int argc, char **argv) {
     }
     int failed = 0;
     for (unsigned long i = 0; i < frames; ++i) {
+        play(&machine, i);
+        if (diff) play(&reference, i);
         if (a52_diff_frame(&machine, diff ? &reference : NULL)) {
             failed = 1;
             break;
@@ -121,9 +198,11 @@ int main(int argc, char **argv) {
             failed = 1;
         }
     }
+    if (state && !failed)
+        failed = a52_init(&reference, rom, size, bios, bios_size) || state_check(&machine, &reference, state, frames);
     return failed || (!bootstrap && machine.cpu.jammed);
 
 usage:
-    fprintf(stderr, "usage: atari5200_headless {BIOS ROM|--embedded BIOS|--cart-boot ROM} FRAMES [raw-frames] [--trace FILE] [--diff]\n");
+    fprintf(stderr, "usage: atari5200_headless {BIOS ROM|--embedded BIOS|--cart-boot ROM} FRAMES [raw-frames] [--trace FILE] [--diff] [--play] [--state FILE]\n");
     return 2;
 }

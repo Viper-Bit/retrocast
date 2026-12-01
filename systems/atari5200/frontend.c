@@ -129,12 +129,8 @@ static const char *sys_halted(char *buf, size_t len) {
     return buf;
 }
 
-static int sys_state_save(const char *path) { (void)path; return -1; }
-static int sys_state_load(const char *path, char *err, size_t len) {
-    (void)path;
-    SDL_strlcpy(err, "save states are not supported yet", len);
-    return -1;
-}
+static int sys_state_save(const char *path) { return a52_state_save(&m, path); }
+static int sys_state_load(const char *path, char *err, size_t len) { return a52_state_load(&m, path, err, len); }
 
 static const char *sys_key(int key, char *buf, size_t len) {
     (void)buf, (void)len;
