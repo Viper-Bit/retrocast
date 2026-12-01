@@ -137,3 +137,18 @@ Missing tests, found by breaking the code on purpose: GTIA modes staying off
 the modes that are not high-resolution, a JMP that ends a vertical scroll
 region (its address is fetched on every line), and blank rows 8-9 in modes 2
 and 3.
+
+## P5 the window (#71)
+
+The 181 cartridges of the No-Intro folder were run for 1,200 frames as the
+window runs them, on copies beside a renamed BIOS, pressing Start, both fire
+buttons and a direction: 163 show a picture, 13 stop on a jam opcode (the list
+in #71) and 5 are blank (Black Belt (Proto 1), Buck Rogers (Alt), three
+prototypes of Xari Arena). 48 pictures were looked at: the games started and
+took the stick. 44,100 samples a second in all. The BIOS is found by its CRC, under any
+name, also in a zip. `atari5200_machine` checks the sticks, triggers, keypad,
+the lower fire button, their interrupts and the sound's rate. The colors are
+MAME 0.289's `a5200` palette. POKEY's pot scan is always done, and a scan of
+the keyboard takes its result every 64 lines without debouncing. Not checked:
+hardware, the sound by ear, the trackball, and the sticks' analog range (the
+D-pad gives its ends and center).

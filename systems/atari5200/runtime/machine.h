@@ -5,6 +5,13 @@
 #include "cpu6502_recomp.h"
 #include "pokey.h"
 
+enum { A52_RATE = 44100, A52_POT_MIN = 1, A52_POT_CENTER = 114, A52_POT_MAX = 228, A52_AUDIO_MAX = 1024, A52_CLOCK = 1789772 };
+
+/* A controller. x and y: the stick, A52_POT_*. key: the keypad's KBCODE, 0 for none. */
+typedef struct {
+    uint8_t x, y, fire, fire2, key;
+} A52Pad;
+
 typedef struct {
     Cpu cpu;
     A52Cart cart;
@@ -15,6 +22,10 @@ typedef struct {
     uint8_t ram[0x4000];
     unsigned cycle, line, frames, dma;
     uint8_t wsync, triggers;
+    uint8_t scanned_key, scanned_fire2; /* the keyboard scan's last result */
+    A52Pad pads[4];
+    unsigned sample_phase, sample_sum, sample_clocks, sample_count;
+    float samples[A52_AUDIO_MAX];
     Cpu6502RecompRun recomp;
 } A52Machine;
 
@@ -25,6 +36,8 @@ static inline int a52_bank_fetch_ready(const A52Machine *m) {
     return !m->dma && !m->wsync && (m->cycle < 2 || m->cycle >= 8);
 }
 
+/* The controllers, read from the next cycle on. */
+void a52_input(A52Machine *m, const A52Pad pads[4]);
 int a52_block_ready(A52Machine *m, uint16_t pc);
 void a52_frame(A52Machine *m);
 int a52_diff_frame(A52Machine *m, A52Machine *reference);

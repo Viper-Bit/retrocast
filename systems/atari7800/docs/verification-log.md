@@ -46,3 +46,18 @@ each title screen were compared with `atari7800_headless --ppm` in RGB, over
 Each MAME frame was searched for among ours of nearby frames, as the two start
 out of step. Not compared: Food Fight (Europe)'s title, which the two reach at
 different times, and real hardware, whose colors vary with the television.
+
+## P5 the window (#71)
+
+Every cartridge of the No-Intro folder was run for 1,200 frames as the window
+runs it (`System.open`, `frame`, `close`, on copies named `.a78`), pressing
+Start, both buttons and a direction: 55 of 124 show a picture, 66 are refused
+(banked dumps without a header, 64, 128 and 144 KB, which need their mapper),
+one stops on a jam opcode (the development card) and two are blank (Donkey
+Kong (USA), whose picture had changed 150 times, and the beta of Pole Position
+II, whose never changes). 48 pictures were looked at: the games started
+and took the joystick. 44,100 samples a second in all. The PAL picture is now
+whole (292 lines kept, 240 before). `atari7800_machine` checks the joystick,
+both button modes and the console switches. The window needs no BIOS. Not
+checked: hardware, the sound by ear, light guns, paddles and keypads (none is
+supported).

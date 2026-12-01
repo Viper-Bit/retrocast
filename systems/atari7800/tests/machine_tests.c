@@ -34,8 +34,33 @@ static int palette(void) {
     return 0;
 }
 
+static int input(void) {
+    static A78Machine m;
+    static uint8_t rom[32768];
+    CHECK(a78_init(&m, rom, sizeof rom, A78_LINEAR, NULL, 0, 0) == 0);
+    cpu_write(&m.cpu, 0x00, 2); /* MARIA's registers stay */
+    CHECK(cpu_read(&m.cpu, 0x280) == 0xff);
+    CHECK((cpu_read(&m.cpu, 0x282) & 0xcb) == 0x0b); /* difficulty B, nothing pressed */
+    CHECK(cpu_read(&m.cpu, 0x0c) & 0x80);
+    a78_input(&m, A78_RIGHT | A78_UP | A78_BUTTON1, A78_LEFT, A78_PAUSE | A78_RIGHT_A);
+    CHECK(cpu_read(&m.cpu, 0x280) == (0xff & ~0x80 & ~0x10 & ~0x04));
+    CHECK((cpu_read(&m.cpu, 0x282) & 0xcb) == 0x83);
+    CHECK(!(cpu_read(&m.cpu, 0x08) & 0x80) && (cpu_read(&m.cpu, 0x09) & 0x80)); /* button 1 */
+    CHECK(!(cpu_read(&m.cpu, 0x0c) & 0x80) && (cpu_read(&m.cpu, 0x0d) & 0x80));
+    cpu_write(&m.cpu, 0x283, 0x14); /* two-button mode for both */
+    cpu_write(&m.cpu, 0x282, 0);
+    CHECK(cpu_read(&m.cpu, 0x0c) & 0x80);
+    a78_input(&m, A78_BUTTON2, A78_BUTTON2, 0);
+    CHECK((cpu_read(&m.cpu, 0x08) & 0x80) && !(cpu_read(&m.cpu, 0x09) & 0x80));
+    CHECK((cpu_read(&m.cpu, 0x0a) & 0x80) && !(cpu_read(&m.cpu, 0x0b) & 0x80));
+    cpu_write(&m.cpu, 0x282, 0x14);
+    CHECK(!(cpu_read(&m.cpu, 0x0d) & 0x80));
+    return 0;
+}
+
 int main(void) {
     CHECK(palette() == 0);
+    CHECK(input() == 0);
     CHECK(recompiler_pokey_overlay() == 0);
     static uint8_t rom[32768];
     static A78Machine m;
@@ -48,7 +73,7 @@ int main(void) {
     a78_frame(&m);
     CHECK(m.frames == 1);
     CHECK(m.maria.pixels[0] == 0x3a);
-    CHECK(m.maria.pixels[A78_WIDTH * A78_HEIGHT - 1] == 0x3a);
+    CHECK(m.maria.pixels[A78_WIDTH * A78_NTSC_LINES - 1] == 0x3a);
 
     /* A one-byte direct object in a one-line zone. MARIA displays it
        on the scanline after the fetch, with transparent pixels left clear. */

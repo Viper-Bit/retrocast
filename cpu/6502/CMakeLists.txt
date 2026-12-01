@@ -31,7 +31,8 @@ function(cpu6502_library name prefix)
     add_library(${name} STATIC ${CPU6502_DIR}/cpu6502.c ${GEN_DIR}/cpu6502_switch.inc)
     target_include_directories(${name} PUBLIC ${CPU6502_DIR} PRIVATE ${GEN_DIR})
     if(prefix)
-        target_compile_definitions(${name} PUBLIC CPU6502_PREFIX=${prefix})
+        # not for a program of several systems (retrocast), which would get several
+        target_compile_definitions(${name} PUBLIC $<$<NOT:$<BOOL:$<TARGET_PROPERTY:SEVERAL_SYSTEMS>>>:CPU6502_PREFIX=${prefix}>)
         add_dependencies(${name} cpu6502)  # the switch's rule belongs to this folder's target
     endif()
 endfunction()

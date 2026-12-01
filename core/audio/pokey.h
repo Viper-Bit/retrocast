@@ -9,11 +9,16 @@ typedef struct {
     uint8_t audctl, skctl, irq_enable, irq_pending;
     unsigned clock28, clock114;
     unsigned poly4, poly5, poly9, poly17;
+    /* Inverted, so that nothing connected (zero) reads as 255: POT0-7, KBCODE
+     * and SKSTAT. allpot: the POTs are connected and their scan always done. */
+    uint8_t pot[8], key, skstat, allpot;
 } Pokey;
 
 void pokey_tick(Pokey *chip);
 uint8_t pokey_read(const Pokey *chip, unsigned reg);
 void pokey_write(Pokey *chip, unsigned reg, uint8_t value);
 unsigned pokey_level(const Pokey *chip);
+enum { POKEY_IRQ_KEY = 0x40, POKEY_IRQ_BREAK = 0x80 };
+void pokey_raise(Pokey *chip, uint8_t irq);
 int pokey_irq(const Pokey *chip);
 #endif

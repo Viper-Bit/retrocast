@@ -167,8 +167,8 @@ int main(int argc, char **argv) {
     if (ppm) {
         FILE *f = fopen(ppm, "wb");
         if (!f) return 1;
-        fprintf(f, "P6\n%d %d\n255\n", A78_WIDTH, A78_HEIGHT);
-        for (size_t i = 0; i < sizeof machine.maria.pixels; ++i) {
+        fprintf(f, "P6\n%d %d\n255\n", A78_WIDTH, game.pal ? A78_HEIGHT : A78_NTSC_LINES);
+        for (size_t i = 0; i < (size_t)A78_WIDTH * (unsigned)(game.pal ? A78_HEIGHT : A78_NTSC_LINES); ++i) {
             uint32_t rgb = a78_palette_color(machine.maria.pixels[i], game.pal);
             uint8_t pixel[] = {(uint8_t)(rgb >> 16), (uint8_t)(rgb >> 8), (uint8_t)rgb};
             fwrite(pixel, 1, sizeof pixel, f);
@@ -183,6 +183,6 @@ int main(int argc, char **argv) {
 usage:
     fprintf(stderr, "usage: atari7800_headless ROM|--embedded [--2600 | --bios FILE] [--frames N] [--ppm FILE] [--indices FILE] [--audio FILE] [--trace FILE] [--diff]\n"
                     "  --audio writes 44100 Hz mono signed 16-bit little-endian PCM.\n"
-                    "  --indices writes one byte per pixel for each 320x240 Atari 7800 frame.\n");
+                    "  --indices writes one byte per pixel for each 320x292 Atari 7800 frame (NTSC uses the first 242 lines).\n");
     return 2;
 }
