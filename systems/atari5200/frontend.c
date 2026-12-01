@@ -22,6 +22,26 @@ enum { KEY_STAR = 0x27, KEY_HASH = 0x23, KEY_START = 0x39, KEY_PAUSE = 0x31, KEY
 enum { DIGIT_FRAMES = 6, LINES = 224, TOP = 8, FIRST_COL = 24, COLS = 336 };
 
 static A52Machine m;
+static char misses_path[1024];
+static Cpu6502Trace *misses;  /* a recompiled game: the code interpreted, for the next build */
+
+#ifdef ATARI_RECOMPILED
+/* The recompiled program, if the file loaded is the one it was made from. */
+static const Cpu6502Program *program_of(const uint8_t *image, size_t size) {
+    return size == cpu6502_program.size && cpu6502_rom_hash(image, size) == cpu6502_program.hash ? &cpu6502_program : NULL;
+}
+#endif
+
+/* Links the recompiled code, after every init: that clears the machine. */
+static void link_program(const uint8_t *image, size_t size) {
+#ifdef ATARI_RECOMPILED
+    m.recomp.program = program_of(image, size);
+#else
+    (void)image, (void)size;
+#endif
+    m.recomp.trace = misses;
+}
+
 static uint8_t *rom, bios[2048];
 static size_t rom_size;
 /* shortcut: a digit is not in recordings, until one needs it (InputFrame has bits 12-15 free) */
@@ -64,8 +84,30 @@ static int find_bios(const char *folder) {
     return found;
 }
 
+/* The file at *path, or the game built in when there is none (then *path is
+ * its name and beside where its saves go). NULL if it cannot be read. */
+static uint8_t *load_rom(const char **path, size_t *size, char *beside, size_t length, const Settings *settings) {
+    *beside = 0;
+#ifdef ATARI_RECOMPILED
+    if (settings->record_misses) misses = SDL_calloc(1, sizeof *misses);
+    SDL_snprintf(misses_path, sizeof misses_path, "%s%s.misses", SDL_GetBasePath(), APP_NAME);
+    if (!*path && cpu6502_program.image) {
+        *path = cpu6502_program.name;
+        SDL_snprintf(beside, length, "%s%s", SDL_GetBasePath(), *path);
+        *size = cpu6502_program.size;
+        uint8_t *copy = SDL_malloc(*size);
+        return copy ? SDL_memcpy(copy, cpu6502_program.image, *size) : NULL;
+    }
+#else
+    (void)length, (void)settings;
+#endif
+    return *path ? SDL_LoadFile(*path, size) : NULL;
+}
+
 static int sys_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
-    (void)settings;
+    char beside[1024];
+    rom = load_rom(&path, &rom_size, beside, sizeof beside, settings);
+    const char *base = *beside ? beside : path;
     if (!path) return SDL_snprintf(err, errlen, "usage: %s game.a52 [--frames N] [--record FILE] [--replay FILE]", APP_NAME), 2;
     const char *name = path;
     for (const char *p = path; *p; p++)
@@ -75,17 +117,17 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     if (!find_bios(folder) && !find_bios(SDL_GetBasePath()))
         return SDL_snprintf(err, errlen, "The Atari 5200 needs its BIOS (2 KB, CRC 4248d3e3) in the game's folder\n"
                                          "or beside the program, under any name."), 1;
-    rom = SDL_LoadFile(path, &rom_size);
     if (!rom) return SDL_snprintf(err, errlen, "%s: %s", path, SDL_GetError()), 1;
     if (a52_init(&m, rom, rom_size, bios, sizeof bios)) {
         SDL_free(rom), rom = NULL;
         return SDL_snprintf(err, errlen, "%s: not an Atari 5200 cartridge this version plays", path), 1;
     }
+    link_program(rom, rom_size);
     digit_left = 0;
     SDL_SetAtomicInt(&digit, 0);
     SDL_strlcpy(info->name, name, sizeof info->name);
     SDL_strlcpy(info->tag, "Atari 5200", sizeof info->tag);
-    SDL_snprintf(info->state_path, sizeof info->state_path, "%s.state", path);
+    SDL_snprintf(info->state_path, sizeof info->state_path, "%s.state", base);
     info->width = info->cols = COLS;
     info->height = info->lines = LINES;
     info->fps = (double)A52_CLOCK / (A52_CYCLES * A52_LINES);
@@ -95,7 +137,10 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     return 0;
 }
 
-static void sys_reset(void) { (void)a52_init(&m, rom, rom_size, bios, sizeof bios); }
+static void sys_reset(void) {
+    (void)a52_init(&m, rom, rom_size, bios, sizeof bios);
+    link_program(rom, rom_size);
+}
 
 static A52Pad pad_of(uint16_t in) {
     A52Pad p = {A52_POT_CENTER, A52_POT_CENTER, (in & PAD_A) != 0, (in & PAD_B) != 0, 0};
@@ -138,7 +183,12 @@ static const char *sys_key(int key, char *buf, size_t len) {
     if (key >= (int)SDLK_0 && key <= (int)SDLK_9) SDL_SetAtomicInt(&digit, codes[key - (int)SDLK_0]);
     return NULL;
 }
-static void sys_close(void) { SDL_free(rom), rom = NULL; }
+static void sys_close(void) {
+    if (misses && m.recomp.program && cpu6502_trace_merge(misses_path, misses, m.recomp.program->hash))
+        SDL_Log("%s: cannot write", misses_path);
+    SDL_free(misses), misses = NULL;
+    SDL_free(rom), rom = NULL;
+}
 
 extern const SystemDetector a52_detector;
 const System atari5200_system = {&a52_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,

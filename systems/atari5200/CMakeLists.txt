@@ -13,42 +13,69 @@ if(FRONTEND)
     frontend_system(atari5200 atari5200_core)  # in retrocast
 endif()
 
+# atari5200_recompile(NAME ROM): generates ${GEN_DIR}/NAME.c with atari5200recomp and
+# builds NAME_headless and, with FRONTEND, NAME. AUTO_HINTS traces the ROM in the
+# interpreter first; a NAME.misses file next to the program is always read.
 function(atari5200_recompile name rom)
     get_filename_component(rom "${rom}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")
-    set(out "${GEN_DIR}/${name}.c")
-    set(args "")
-    set(trace "")
-    if(EXISTS "${CMAKE_BINARY_DIR}/${name}.trace")
-        set(trace "${CMAKE_BINARY_DIR}/${name}.trace")
-    elseif(AUTO_HINTS)
+    set(played "${CMAKE_BINARY_DIR}/${name}.misses")
+    if(NOT EXISTS "${played}")
+        file(TOUCH "${played}")
+    endif()
+    set(args --trace "${played}")
+    set(deps "${rom}" atari5200recomp "${played}")
+    if(AUTO_HINTS)
         set(trace "${GEN_DIR}/${name}.trace")
+        # the BIOS (the third argument, or found beside the ROM by its SHA-1); without
+        # it the cartridge is started alone, which finds less of its code
+        set(firmware "")
         if(ARGC GREATER 2)
-            set(boot "${ARGV2}")
             set(firmware "${ARGV2}")
         else()
+            get_filename_component(folder "${rom}" DIRECTORY)
+            file(GLOB beside LIST_DIRECTORIES false "${folder}/*")
+            foreach(f IN LISTS beside)
+                file(SIZE "${f}" size)
+                if(size EQUAL 2048)
+                    file(SHA1 "${f}" sha)
+                    if(sha STREQUAL "6ad7a1e8c9fad486fbec9498cb48bf5bc3adc530")
+                        set(firmware "${f}")
+                    endif()
+                endif()
+            endforeach()
+        endif()
+        set(boot "${firmware}")
+        if(NOT firmware)
             set(boot --cart-boot)
         endif()
-        set(trace_args ${boot} "${rom}" ${AUTO_HINTS_FRAMES})
         add_custom_command(OUTPUT "${trace}"
             COMMAND ${CMAKE_COMMAND} -E make_directory "${GEN_DIR}"
-            COMMAND atari5200_headless ${trace_args} --trace "${trace}"
-            DEPENDS "atari5200_headless" "${rom}" ${firmware}
-            WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" VERBATIM)
-    endif()
-    if(trace)
+            COMMAND atari5200_headless ${boot} "${rom}" ${AUTO_HINTS_FRAMES} --play --trace "${trace}"
+            DEPENDS atari5200_headless "${rom}" ${firmware}
+            WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" VERBATIM
+            COMMENT "Tracing ${name} in the interpreter")
         list(APPEND args --trace "${trace}")
+        list(APPEND deps "${trace}")
     endif()
     if(NOT EMBED_ROM)
         list(APPEND args --no-rom)
     endif()
+    set(out "${GEN_DIR}/${name}.c")
     add_custom_command(OUTPUT "${out}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${GEN_DIR}"
         COMMAND atari5200recomp "${rom}" "${out}" ${args}
-        DEPENDS atari5200recomp "${rom}" ${trace}
-        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" VERBATIM)
-    add_executable(${name}_headless "${CMAKE_SOURCE_DIR}/systems/atari5200/tests/headless.c" "${out}")
-    target_link_libraries(${name}_headless PRIVATE atari5200_core)
-    target_compile_definitions(${name}_headless PRIVATE ATARI_RECOMPILED=1)
+        DEPENDS ${deps}
+        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" VERBATIM
+        COMMENT "Recompiling ${name}")
+    add_library(${name}_code STATIC "${out}")
+    target_link_libraries(${name}_code PUBLIC atari5200_core)
+    target_compile_definitions(${name}_code PUBLIC ATARI_RECOMPILED=1)
+    add_executable(${name}_headless "${CMAKE_SOURCE_DIR}/systems/atari5200/tests/headless.c")
+    target_link_libraries(${name}_headless PRIVATE ${name}_code)
+    if(FRONTEND)
+        frontend(${name} atari5200)
+        target_link_libraries(${name} PRIVATE ${name}_code)
+    endif()
 endfunction()
 
 if(TESTS)

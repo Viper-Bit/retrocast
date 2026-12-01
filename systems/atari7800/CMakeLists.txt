@@ -22,37 +22,47 @@ if(FRONTEND)
     frontend_system(atari7800 atari7800_core)  # in retrocast
 endif()
 
+# atari7800_recompile(NAME ROM): generates ${GEN_DIR}/NAME.c with atari7800recomp and
+# builds NAME_headless and, with FRONTEND, NAME. AUTO_HINTS traces the ROM in the
+# interpreter first; a NAME.misses file next to the program is always read.
 function(atari7800_recompile name rom)
     get_filename_component(rom "${rom}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")
-    set(out "${GEN_DIR}/${name}.c")
-    set(args "")
-    set(trace "")
-    if(EXISTS "${CMAKE_BINARY_DIR}/${name}.trace")
-        set(trace "${CMAKE_BINARY_DIR}/${name}.trace")
-    elseif(AUTO_HINTS)
+    set(played "${CMAKE_BINARY_DIR}/${name}.misses")
+    if(NOT EXISTS "${played}")
+        file(TOUCH "${played}")
+    endif()
+    set(args --trace "${played}")
+    set(deps "${rom}" atari7800recomp "${played}")
+    if(AUTO_HINTS)
         set(trace "${GEN_DIR}/${name}.trace")
-        set(trace_args "${rom}" --frames ${AUTO_HINTS_FRAMES})
         add_custom_command(OUTPUT "${trace}"
             COMMAND ${CMAKE_COMMAND} -E make_directory "${GEN_DIR}"
-            COMMAND atari7800_headless ${trace_args} --trace "${trace}"
-            DEPENDS "atari7800_headless" "${rom}"
-            WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" VERBATIM)
-    endif()
-    if(trace)
+            COMMAND atari7800_headless "${rom}" --frames ${AUTO_HINTS_FRAMES} --play --trace "${trace}"
+            DEPENDS atari7800_headless "${rom}"
+            WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" VERBATIM
+            COMMENT "Tracing ${name} in the interpreter")
         list(APPEND args --trace "${trace}")
+        list(APPEND deps "${trace}")
     endif()
     if(NOT EMBED_ROM)
         list(APPEND args --no-rom)
     endif()
+    set(out "${GEN_DIR}/${name}.c")
     add_custom_command(OUTPUT "${out}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${GEN_DIR}"
         COMMAND atari7800recomp "${rom}" "${out}" ${args}
-        DEPENDS atari7800recomp "${rom}" ${trace}
-        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" VERBATIM)
-    add_executable(${name}_headless "${CMAKE_SOURCE_DIR}/systems/atari7800/tests/headless.c" "${out}")
-    target_link_libraries(${name}_headless PRIVATE atari7800_core)
-    target_link_libraries(${name}_headless PRIVATE atari7800_compat)
-    target_compile_definitions(${name}_headless PRIVATE ATARI_RECOMPILED=1)
+        DEPENDS ${deps}
+        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" VERBATIM
+        COMMENT "Recompiling ${name}")
+    add_library(${name}_code STATIC "${out}")
+    target_link_libraries(${name}_code PUBLIC atari7800_core)
+    target_compile_definitions(${name}_code PUBLIC ATARI_RECOMPILED=1)
+    add_executable(${name}_headless "${CMAKE_SOURCE_DIR}/systems/atari7800/tests/headless.c")
+    target_link_libraries(${name}_headless PRIVATE ${name}_code atari7800_compat)
+    if(FRONTEND)
+        frontend(${name} atari7800)
+        target_link_libraries(${name} PRIVATE ${name}_code)
+    endif()
 endfunction()
 
 if(TESTS)

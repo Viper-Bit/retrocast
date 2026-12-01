@@ -10,6 +10,7 @@ typedef struct {
     size_t size;
     const uint8_t *image;
     Cpu6502Block (*lookup)(unsigned bank, uint16_t pc);
+    const char *name; /* the ROM's file name */
 } Cpu6502Program;
 
 enum { CPU6502_TRACE_BANKS = 256, CPU6502_TRACE_BANK_BYTES = 65536 / 8 };
@@ -30,6 +31,7 @@ typedef struct {
 
 uint32_t cpu6502_rom_hash(const uint8_t *image, size_t size);
 int cpu6502_trace_write(const char *path, const Cpu6502Trace *trace, uint32_t hash);
+/* Adds the file's entries to trace; an empty file has none. */
 int cpu6502_trace_read(const char *path, Cpu6502Trace *trace, uint32_t hash);
 
 typedef struct {
@@ -41,11 +43,15 @@ typedef struct {
     size_t entry_count;
     const Cpu6502Trace *trace;
     const char *header, *block_decl;
+    const char *rom_path;
     void (*block_stop)(void *context, unsigned bank, uint16_t pc, char *out, size_t size);
 } Cpu6502Recomp;
 
 void cpu6502_recomp_emit(const Cpu6502Recomp *r, const char *path,
                          const uint8_t *image, size_t size, int embed);
+
+/* Adds the entries recorded to the file at path, if it has not got them all. 0, or -1. */
+int cpu6502_trace_merge(const char *path, const Cpu6502Trace *trace, uint32_t hash);
 
 extern const Cpu6502Program cpu6502_program;
 #endif

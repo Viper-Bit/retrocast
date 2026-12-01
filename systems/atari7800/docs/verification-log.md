@@ -94,3 +94,18 @@ purpose, a state that loses one bit of the machine and a file whose CRC is not
 checked both fail it. A state holds the raw struct, so it belongs to one
 version of the program. The pointers, and the recompiled code's counts, are
 not in it. Not checked: a state moved between compilers or systems.
+
+## P7 the build contract (#71)
+
+`ROMS` with Ninja Golf (USA), copied as `Ninja #1 & 'Golf'! (USA).a78` was configured and
+built (gcc 15.2, Ninja) with `AUTO_HINTS` and `EMBED_ROM` on and off, all four
+ways, with `FRONTEND` where hints were on: `NAME`, `NAME_headless` and
+`retrocast` build. Each `NAME_headless --diff` passed 600 frames, 99.8% of the
+cycles recompiled with hints. The recompiled frontend was run as the window
+runs it, without a file: its 900 pictures are the interpreter's, and its
+`NAME.misses` took the next recompile from 5,782 to 6,456 instructions; a second
+run with nothing new left the file alone. `AUTO_HINTS` now traces scripted play
+(`--play`), and
+`NAME.misses` beside the program is always read: it replaces the hand-made
+`NAME.trace` the P4 section describes. Not checked: MSVC and the Makefile
+generators with a game (CI builds the fixture with gcc, clang and MSVC).

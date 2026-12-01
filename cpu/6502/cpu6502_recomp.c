@@ -131,8 +131,14 @@ void cpu6502_recomp_emit(const Cpu6502Recomp *r, const char *path,
             bprintf(&out, "%s0x%02x,", i && i % 16 == 0 ? "\n" : "", image[i]);
         bprintf(&out, "\n};\n");
     }
-    bprintf(&out, "const Cpu6502Program cpu6502_program = {0x%08xu, %zu, %s, lookup};\n",
+    const char *name = r->rom_path;
+    for (const char *p = name; *p; ++p)
+        if (*p == '/' || *p == '\\') name = p + 1;
+    bprintf(&out, "const Cpu6502Program cpu6502_program = {0x%08xu, %zu, %s, lookup, \"",
             cpu6502_rom_hash(image, size), size, embed ? "rom" : "NULL");
+    for (; *name; ++name) /* any byte, as the file system has it; octal, so that no trigraph forms */
+        bprintf(&out, *name == '"' || *name == '\\' || *name == '?' || (unsigned char)*name >= 127 ? "\\%03o" : "%c", (unsigned char)*name);
+    bprintf(&out, "\"};\n");
     buf_write_file(path, &out);
     free(out.s);
     printf("recompiled %u instructions in %u blocks\n", instructions, blocks);
