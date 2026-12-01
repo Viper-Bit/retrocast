@@ -18,12 +18,12 @@ static void stop(void *context, unsigned bank, uint16_t pc, char *out, size_t si
 }
 
 int main(int argc, char **argv) {
-    const char *trace_path = NULL;
+    int traces = 0;
     int embed = 1;
     if (argc < 3) goto usage;
     for (int i = 3; i < argc; ++i) {
         if (!strcmp(argv[i], "--no-rom")) embed = 0;
-        else if (!strcmp(argv[i], "--trace") && i + 1 < argc) trace_path = argv[++i];
+        else if (!strcmp(argv[i], "--trace") && i + 1 < argc) argv[3 + traces++] = argv[i + 1], ++i; /* kept at the front: never past i */
         else goto usage;
     }
     FILE *f = fopen(argv[1], "rb");
@@ -40,14 +40,15 @@ int main(int argc, char **argv) {
     unsigned lo = a52_cart_read(&cart, 0xbffe);
     const uint16_t entries[] = {(uint16_t)(lo | a52_cart_read(&cart, 0xbfff) << 8)};
     static Cpu6502Trace trace;
-    if (trace_path && cpu6502_trace_read(trace_path, &trace, cpu6502_rom_hash(image, size))) {
-        fprintf(stderr, "invalid or mismatched 6502 trace: %s\n", trace_path);
-        return 1;
-    }
+    for (int i = 0; i < traces; ++i)
+        if (cpu6502_trace_read(argv[3 + i], &trace, cpu6502_rom_hash(image, size))) {
+            fprintf(stderr, "invalid or mismatched 6502 trace: %s\n", argv[3 + i]);
+            return 1;
+        }
     const Cpu6502Recomp recomp = {
         &cart, code, a52_code_banks(&cart), 12, entries, sizeof entries / sizeof *entries,
-        trace_path ? &trace : NULL,
-        "machine.h", "A52Machine *const m = c->bus; const unsigned frame = m->frames;", stop
+        traces ? &trace : NULL,
+        "machine.h", "A52Machine *const m = c->bus; const unsigned frame = m->frames;", argv[1], stop
     };
     cpu6502_recomp_emit(&recomp, argv[2], image, size, embed);
     return 0;
@@ -56,6 +57,6 @@ invalid:
     fprintf(stderr, "invalid atari5200 cartridge: %s\n", argv[1]);
     return 1;
 usage:
-    fprintf(stderr, "usage: atari5200recomp ROM OUTPUT.c [--trace FILE] [--no-rom]\n");
+    fprintf(stderr, "usage: atari5200recomp ROM OUTPUT.c [--trace FILE]... [--no-rom]\n");
     return 2;
 }

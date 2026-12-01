@@ -20,8 +20,29 @@ static const SettingOption SETTINGS[] = {
 };
 
 static A78Machine m;
+static char misses_path[1024];
+static Cpu6502Trace *misses;  /* a recompiled game: the code interpreted, for the next build */
+
+#ifdef ATARI_RECOMPILED
+/* The recompiled program, if the file loaded is the one it was made from. */
+static const Cpu6502Program *program_of(const uint8_t *image, size_t size) {
+    return size == cpu6502_program.size && cpu6502_rom_hash(image, size) == cpu6502_program.hash ? &cpu6502_program : NULL;
+}
+#endif
+
+/* Links the recompiled code, after every init: that clears the machine. */
+static void link_program(const uint8_t *image, size_t size) {
+#ifdef ATARI_RECOMPILED
+    m.recomp.program = program_of(image, size);
+#else
+    (void)image, (void)size;
+#endif
+    m.recomp.trace = misses;
+}
+
 static A78Image game;
 static uint8_t *rom;
+static size_t rom_size;
 static int region = -1, pal;
 static uint8_t difficulty;
 
@@ -40,16 +61,38 @@ static int sys_setting(const char *key, const char *value) {
 }
 
 static int start(void) {
-    return a78_init_with_pokey(&m, game.rom, game.size, game.type, NULL, 0, pal, game.pokey, game.ram_mask);
+    int bad = a78_init_with_pokey(&m, game.rom, game.size, game.type, NULL, 0, pal, game.pokey, game.ram_mask);
+    link_program(rom, rom_size);
+    return bad;
+}
+
+/* The file at *path, or the game built in when there is none (then *path is
+ * its name and beside where its saves go). NULL if it cannot be read. */
+static uint8_t *load_rom(const char **path, size_t *size, char *beside, size_t length, const Settings *settings) {
+    *beside = 0;
+#ifdef ATARI_RECOMPILED
+    if (settings->record_misses) misses = SDL_calloc(1, sizeof *misses);
+    SDL_snprintf(misses_path, sizeof misses_path, "%s%s.misses", SDL_GetBasePath(), APP_NAME);
+    if (!*path && cpu6502_program.image) {
+        *path = cpu6502_program.name;
+        SDL_snprintf(beside, length, "%s%s", SDL_GetBasePath(), *path);
+        *size = cpu6502_program.size;
+        uint8_t *copy = SDL_malloc(*size);
+        return copy ? SDL_memcpy(copy, cpu6502_program.image, *size) : NULL;
+    }
+#else
+    (void)length, (void)settings;
+#endif
+    return *path ? SDL_LoadFile(*path, size) : NULL;
 }
 
 static int sys_open(const char *path, const Settings *settings, SysInfo *info, char *err, size_t errlen) {
-    (void)settings;
+    char beside[1024];
+    rom = load_rom(&path, &rom_size, beside, sizeof beside, settings);
+    const char *base = *beside ? beside : path;
     if (!path) return SDL_snprintf(err, errlen, "usage: %s game.a78 [--frames N] [--record FILE] [--replay FILE]", APP_NAME), 2;
-    size_t size;
-    rom = SDL_LoadFile(path, &size);
     if (!rom) return SDL_snprintf(err, errlen, "%s: %s", path, SDL_GetError()), 1;
-    int bad = a78_image_parse(&game, rom, size);
+    int bad = a78_image_parse(&game, rom, rom_size);
     pal = region < 0 ? game.pal || SDL_strstr(path, "(Europe)") != NULL : region;
     if (bad || start()) {
         SDL_free(rom), rom = NULL;
@@ -60,7 +103,7 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
         if (*p == '/' || *p == '\\') name = p + 1;
     SDL_strlcpy(info->name, name, sizeof info->name);
     SDL_strlcpy(info->tag, pal ? "PAL" : "NTSC", sizeof info->tag);
-    SDL_snprintf(info->state_path, sizeof info->state_path, "%s.state", path);
+    SDL_snprintf(info->state_path, sizeof info->state_path, "%s.state", base);
     info->width = info->cols = A78_WIDTH;
     /* the lines MAME shows, centred in a few more */
     info->height = pal ? 276 : 240;
@@ -103,7 +146,12 @@ static const char *sys_halted(char *buf, size_t len) {
 static int sys_state_save(const char *path) { return a78_state_save(&m, path); }
 static int sys_state_load(const char *path, char *err, size_t len) { return a78_state_load(&m, path, err, len); }
 static const char *sys_key(int key, char *buf, size_t len) { (void)key, (void)buf, (void)len; return NULL; }
-static void sys_close(void) { SDL_free(rom), rom = NULL; }
+static void sys_close(void) {
+    if (misses && m.recomp.program && cpu6502_trace_merge(misses_path, misses, m.recomp.program->hash))
+        SDL_Log("%s: cannot write", misses_path);
+    SDL_free(misses), misses = NULL;
+    SDL_free(rom), rom = NULL;
+}
 
 extern const SystemDetector a78_detector;
 const System atari7800_system = {&a78_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,

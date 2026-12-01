@@ -152,8 +152,8 @@ static unsigned step(A52Machine *m) {
     if ((m->recomp.program || m->recomp.trace) && !cpu->poll_prev &&
         a52_block_ready(m, cpu->pc)) {
         unsigned bank = a52_code_bank(&m->cart, cpu->pc);
-        if (m->recomp.trace) cpu6502_trace_mark(m->recomp.trace, bank, cpu->pc);
         Cpu6502Block fn = m->recomp.program ? m->recomp.program->lookup(bank, cpu->pc) : NULL;
+        if (!fn && m->recomp.trace) cpu6502_trace_mark(m->recomp.trace, bank, cpu->pc); /* interpreted */
         if (fn) {
             uint64_t before = cpu->cycles;
             unsigned count = fn(cpu);
