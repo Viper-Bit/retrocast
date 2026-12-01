@@ -22,7 +22,7 @@ static const char MAGIC[8] = {'P', 'C', 'E', 'S', 'T', 'A', 'T', '1'};
 
 /* What a state does not keep: where things are, and the program's own counts. */
 static void clear(Pce *m) {
-    memset(m->cpu.read_map, 0, sizeof m->cpu.read_map);
+    memset((void *)m->cpu.read_map, 0, sizeof m->cpu.read_map);
     memset(m->cpu.write_map, 0, sizeof m->cpu.write_map);
     m->cpu.bus = NULL;
     m->rom = m->misses = NULL;
