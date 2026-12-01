@@ -127,5 +127,7 @@ static void sys_close(void) {
 }
 
 extern const SystemDetector md_detector;
+static const PadButton BUTTONS[] = {PAD_DIRECTIONS, {PAD_Y, "A"}, {PAD_B, "B"}, {PAD_A, "C"}, {PAD_L, "X"},
+    {PAD_X, "Y"}, {PAD_R, "Z"}, {PAD_START, "Start"}, {PAD_SELECT, "Mode"}, {0, NULL}};
 const System genesis_system = {&md_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL};
+    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS};
