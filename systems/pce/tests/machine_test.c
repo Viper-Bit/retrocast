@@ -100,6 +100,27 @@ int main(void) {
     CHECK(got[0] == 0xF9);  /* the extra buttons: all directions, VI and III */
     scan(got, 1);
     CHECK(got[0] == PCE_PAD_I);
+    /* a state keeps Street Fighter II's bank, the backup RAM and the tap, not the settings */
+    static uint8_t big[0x280000];
+    const char *path = "pce_machine_test.state";
+    char err[64];
+    memcpy(big, rom, sizeof rom);
+    pce_free(&m);
+    CHECK(pce_load(&m, big, sizeof big) == 0);
+    huc6280_write(&m.cpu, 0x1FF2, 0);
+    port(1), port(3), port(1);
+    m.bram[5] = 0x77;
+    m.japan = 1;
+    pce_frame(&m, 0);
+    CHECK(pce_state_save(&m, path) == 0);
+    huc6280_write(&m.cpu, 0x1FF0, 0);
+    m.bram[5] = 0, m.tap = 4, m.japan = 0, m.six = 1;
+    m.line = 5;
+    CHECK(pce_state_load(&m, path, err, sizeof err) == 0);
+    CHECK(m.sf2 == 3 && m.cpu.read_map[0x40] == m.rom + 3 * 0x80000);
+    CHECK(m.bram[5] == 0x77 && m.tap == 0 && m.line == 0 && !m.japan && m.six);
+    remove(path);
+    CHECK(pce_state_load(&m, path, err, sizeof err) == -1);
     if (!failures) puts("pce machine: all checks passed");
     pce_free(&m);
     return failures != 0;

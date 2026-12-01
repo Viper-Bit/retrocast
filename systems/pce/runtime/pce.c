@@ -97,6 +97,13 @@ static void map_rom(Pce *m) {
         for (unsigned b = 0; b < 4; b++) m->cpu.read_map[0x40 + b] = m->cpu.write_map[0x40 + b] = m->cart_ram + b * 0x2000;
 }
 
+void pce_map(Pce *m) {
+    m->cpu.bus = m;
+    map_rom(m);
+    for (unsigned b = 0; b < 8; b++) m->cpu.read_map[0x80 + b] = m->cpu.write_map[0x80 + b] = m->cd_ram + b * 0x2000;
+    for (unsigned b = 0xF8; b <= 0xFB; b++) m->cpu.read_map[b] = m->cpu.write_map[b] = m->ram;
+}
+
 static uint8_t reverse(uint8_t b) {
     b = (uint8_t)((b & 0xF0) >> 4 | (b & 0x0F) << 4);
     b = (uint8_t)((b & 0xCC) >> 2 | (b & 0x33) << 2);
@@ -120,9 +127,7 @@ int pce_load(Pce *m, const uint8_t *data, size_t size) {
     m->populous = m->crc == 0x083C956A || m->crc == 0x0A9ADE99;  /* MAME's software list */
     static const uint8_t formatted[8] = {'H', 'U', 'B', 'M', 0x00, 0x88, 0x10, 0x80};  /* as the CD System Card formats it (MAME) */
     memcpy(m->bram, formatted, sizeof formatted);
-    map_rom(m);
-    for (unsigned b = 0; b < 8; b++) m->cpu.read_map[0x80 + b] = m->cpu.write_map[0x80 + b] = m->cd_ram + b * 0x2000;
-    for (unsigned b = 0xF8; b <= 0xFB; b++) m->cpu.read_map[b] = m->cpu.write_map[b] = m->ram;
+    pce_map(m);
     m->cpu.step[0] = 12, m->cpu.step[1] = 3;
     pce_reset(m);
     return 0;
@@ -144,7 +149,6 @@ void pce_reset(Pce *m) {
     m->line = 0;
     m->point = 0;
     m->line_end = m->clock + PCE_LINE_CLOCKS;
-    m->cpu.bus = m;
     m->cpu.irq = m->cpu.pending = 0;
     schedule(m);
     huc6280_reset(&m->cpu);
