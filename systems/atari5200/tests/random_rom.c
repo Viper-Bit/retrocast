@@ -43,6 +43,14 @@ int main(int argc, char **argv) {
          * Several ordinary instructions must remain in this same block. */
         0x58, 0xa2, 0x80, 0xea, 0xea, 0xea, 0xea, 0xea,
         0xa5, 0x82, 0xd0, 4, 0xca, 0xd0, 0xf9, 0x02, /* Jam unless IRQ arrives. */
+        /* Again without them, the timer's period different on each pass, so
+         * it also becomes pending at a block's start (step()'s own check). */
+        0xa9, 0, 0x85, 0x82,
+        0xe6, 0x83, 0xa5, 0x83, 0x29, 15, 0x8d, POKEY & 255, POKEY >> 8,
+        0x8d, (POKEY + 9) & 255, POKEY >> 8,
+        0xa9, 1, 0x8d, (POKEY + 14) & 255, POKEY >> 8,
+        0xa2, 0x80,
+        0xa5, 0x82, 0xd0, 4, 0xca, 0xd0, 0xf9, 0x02, /* Jam unless IRQ arrives. */
         0x4c, 5, 0x80
     };
     const uint8_t irq[] = {
