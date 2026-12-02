@@ -58,6 +58,38 @@ int main(int argc, char **argv) {
     CHECK(keys[SDL_MostSignificantBitIndex32(PAD_X)] == SDL_SCANCODE_Q && m.tab == 1);
     CHECK(settings_value(path, NONE, "key_button_1", value, sizeof value) && !strcmp(value, "Q"));
 
+    /* a button's key picks its row; the menu's own keys keep their meaning */
+    menu_key(&m, SDLK_C);  /* B's */
+    CHECK(m.line[1] == 1 && !m.listen);
+    menu_key(&m, SDLK_DOWN);
+    CHECK(m.line[1] == 2);
+
+    /* the pad drawn: the picked button outlined in gold around its shape */
+    static const PadShape PAD[] = {{0, 0, 0, 100, 50, 4}, PAD_ROUND(PAD_A, 30, 25, 20), PAD_ROUND(PAD_B, 70, 25, 20), {0}};
+    m.pad = PAD;
+    SDL_Surface *s = SDL_CreateSurface(1280, 720, SDL_PIXELFORMAT_RGBA32);
+    SDL_Renderer *ren = s ? SDL_CreateSoftwareRenderer(s) : NULL;
+    CHECK(ren != NULL);
+    if (ren) {
+        int gold[2] = {0};
+        for (int pick = 0; pick < 2; pick++) {
+            m.line[1] = pick;
+            SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+            SDL_RenderClear(ren);
+            menu_draw(&m, ren);
+            SDL_RenderPresent(ren);
+            for (int y = 0; y < s->h; y++)  /* gold pixels right of the list (the pad's side) */
+                for (int x = s->w * 3 / 5; x < s->w; x++) {
+                    const Uint8 *p = (const Uint8 *)s->pixels + y * s->pitch + x * 4;
+                    gold[pick] += p[0] > 200 && p[1] > 150 && p[2] < 120;
+                }
+        }
+        CHECK(gold[0] > 50 && gold[1] > 50);  /* an outline each time */
+        SDL_DestroyRenderer(ren);
+    }
+    SDL_DestroySurface(s);
+    menu_free();
+
     remove(path);
     if (failures) return 1;
     puts("menu: all checks passed");

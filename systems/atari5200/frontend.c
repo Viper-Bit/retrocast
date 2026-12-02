@@ -193,5 +193,8 @@ static void sys_close(void) {
 extern const SystemDetector a52_detector;
 static const PadButton BUTTONS[] = {PAD_DIRECTIONS, {PAD_A, "Fire 1"}, {PAD_B, "Fire 2"}, {PAD_START, "Start"}, {PAD_SELECT, "Pause"}, {PAD_X, "Reset"},
     {PAD_L, "*"}, {PAD_R, "#"}, {0, NULL}};
+static const PadShape PAD[] = {{0, 0, 0, 100, 64, 6}, PAD_STICK(24, 24, 32, 13), PAD_ROUND(PAD_A, 14, 52, 11), PAD_ROUND(PAD_B, 32, 52, 11),
+    PAD_PILL(PAD_START, 58, 8, 9, 4), PAD_PILL(PAD_SELECT, 73, 8, 9, 4), PAD_PILL(PAD_X, 88, 8, 9, 4),
+    {0, 57.5, 20.5, 9, 7, 1.5f}, {0, 70.5, 20.5, 9, 7, 1.5f}, {0, 83.5, 20.5, 9, 7, 1.5f}, {0, 57.5, 30.5, 9, 7, 1.5f}, {0, 70.5, 30.5, 9, 7, 1.5f}, {0, 83.5, 30.5, 9, 7, 1.5f}, {0, 57.5, 40.5, 9, 7, 1.5f}, {0, 70.5, 40.5, 9, 7, 1.5f}, {0, 83.5, 40.5, 9, 7, 1.5f}, {PAD_L, 57.5, 50.5, 9, 7, 1.5f}, {0, 70.5, 50.5, 9, 7, 1.5f}, {PAD_R, 83.5, 50.5, 9, 7, 1.5f}, {0}};
 const System atari5200_system = {&a52_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-                                 sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS};
+                                 sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS, PAD};

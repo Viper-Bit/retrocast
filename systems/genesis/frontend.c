@@ -129,5 +129,8 @@ static void sys_close(void) {
 extern const SystemDetector md_detector;
 static const PadButton BUTTONS[] = {PAD_DIRECTIONS, {PAD_Y, "A"}, {PAD_B, "B"}, {PAD_A, "C"}, {PAD_L, "X"},
     {PAD_X, "Y"}, {PAD_R, "Z"}, {PAD_START, "Start"}, {PAD_SELECT, "Mode"}, {0, NULL}};
+static const PadShape PAD[] = {{0, 0, 0, 100, 50, 22}, PAD_CROSS(23, 26, 10), PAD_PILL(PAD_SELECT, 46, 12, 9, 3), PAD_PILL(PAD_START, 46, 34, 10, 4),
+    PAD_ROUND(PAD_Y, 62, 34, 11), PAD_ROUND(PAD_B, 75, 31, 11), PAD_ROUND(PAD_A, 88, 28, 11),
+    PAD_ROUND(PAD_L, 62, 20, 8), PAD_ROUND(PAD_X, 75, 17, 8), PAD_ROUND(PAD_R, 88, 14, 8), {0}};
 const System genesis_system = {&md_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS};
+    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS, PAD};

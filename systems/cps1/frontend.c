@@ -121,5 +121,9 @@ static void sys_close(void) {
 extern const SystemDetector cps1_detector;
 static const PadButton BUTTONS[] = {PAD_DIRECTIONS, {PAD_B, "Button 1"}, {PAD_A, "Button 2"}, {PAD_X, "Button 3"}, {PAD_Y, "Button 4"},
     {PAD_L, "Button 5"}, {PAD_R, "Button 6"}, {PAD_SELECT, "Coin"}, {PAD_START, "Start"}, {0, NULL}};
+static const PadShape PAD[] = {{0, 0, 0, 100, 46, 3}, PAD_STICK(20, 23, 28, 12),
+    PAD_ROUND(PAD_B, 48, 17, 11), PAD_ROUND(PAD_A, 62, 15, 11), PAD_ROUND(PAD_X, 76, 15, 11),
+    PAD_ROUND(PAD_Y, 48, 32, 11), PAD_ROUND(PAD_L, 62, 30, 11), PAD_ROUND(PAD_R, 76, 30, 11),
+    PAD_ROUND(PAD_SELECT, 92, 10, 6), PAD_ROUND(PAD_START, 92, 28, 6), {0}};
 const System cps1_system = {&cps1_detector, "cps1", SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-                            sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS};
+                            sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS, PAD};

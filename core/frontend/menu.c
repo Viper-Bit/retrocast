@@ -156,6 +156,48 @@ static int rows_in(const Menu *m, int tab) {
 }
 static SDL_Scancode *key_of(const Menu *m, int row) { return &m->keys[SDL_MostSignificantBitIndex32(m->buttons[row].bit)]; }
 
+/* A rounded rectangle, filled: a fan around its middle, 8 steps a corner. */
+static void round_rect(SDL_Renderer *ren, SDL_FRect f, float r, SDL_Color c) {
+    enum { ARC = 8, POINTS = 4 * (ARC + 1) };
+    const SDL_FColor fc = {c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, c.a / 255.0f};
+    r = SDL_min(r, SDL_min(f.w, f.h) / 2);
+    const float cx[4] = {f.x + f.w - r, f.x + r, f.x + r, f.x + f.w - r}, cy[4] = {f.y + r, f.y + r, f.y + f.h - r, f.y + f.h - r};
+    SDL_Vertex v[1 + POINTS];
+    int idx[3 * POINTS], n = 1;
+    v[0] = (SDL_Vertex){{f.x + f.w / 2, f.y + f.h / 2}, fc, {0, 0}};
+    for (int q = 0; q < 4; q++)  /* top right, top left, bottom left, bottom right */
+        for (int i = 0; i <= ARC; i++, n++) {
+            const float a = (float)(SDL_PI_D / 2) * (q + (float)i / ARC);
+            v[n] = (SDL_Vertex){{cx[q] + r * SDL_cosf(a), cy[q] - r * SDL_sinf(a)}, fc, {0, 0}};
+        }
+    for (int i = 0; i < POINTS; i++) idx[3 * i] = 0, idx[3 * i + 1] = 1 + i, idx[3 * i + 2] = 1 + (i + 1) % POINTS;
+    SDL_RenderGeometry(ren, NULL, v, 1 + POINTS, idx, 3 * POINTS);
+}
+
+/* The pad (Menu.pad) fitted into area: the picked bits outlined, the lit ones filled. */
+static void draw_pad(const Menu *m, SDL_Renderer *ren, SDL_FRect area, uint16_t picked, uint16_t lit) {
+    const PadShape *p = m->pad;
+    const float s = SDL_min(area.w / 100, area.h / p[0].h);
+    const float ox = area.x + (area.w - 100 * s) / 2, oy = area.y + (area.h - p[0].h * s) / 2, line = SDL_max(2.0f, s * 0.8f);
+    const SDL_Color body = {70, 74, 88, 255}, recess = {28, 30, 38, 255}, button = {40, 42, 52, 255},
+                    gold = {255, 210, 80, 255}, white = {235, 235, 240, 255}, dark = {20, 20, 24, 255};
+    for (int i = 0; p[i].w > 0; i++) {
+        const SDL_FRect f = {ox + p[i].x * s, oy + p[i].y * s, p[i].w * s, p[i].h * s};
+        if (p[i].bits & picked) round_rect(ren, (SDL_FRect){f.x - line, f.y - line, f.w + 2 * line, f.h + 2 * line}, p[i].r * s + line, gold);
+        round_rect(ren, f, p[i].r * s, i == 0 ? body : !p[i].bits ? recess : p[i].bits & lit ? gold : button);
+        if (p[i].bits & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) continue;  /* arms and sticks: no label */
+        for (int b = 0; p[i].bits && m->buttons[b].label; b++) {  /* its name inside, or its last word ("Button 1": 1), else under */
+            if (m->buttons[b].bit != p[i].bits) continue;
+            const char *label = m->buttons[b].label, *last = SDL_strrchr(label, ' ');
+            if (width_of(&small, label) > f.w * 0.85f && last && width_of(&small, last + 1) <= f.w * 0.85f) label = last + 1;
+            const float tw = width_of(&small, label);
+            const int inside = tw <= f.w * 0.85f && small.pixels <= f.h * 0.9f;
+            draw(&small, ren, f.x + (f.w - tw) / 2, inside ? f.y + (f.h - small.pixels * 1.15f) / 2 : f.y + f.h + line,
+                 label, !inside ? white : p[i].bits & lit ? dark : white);
+        }
+    }
+}
+
 /* key_ and the label in lower case, a space as _, * and # as star and hash
  * (# starts a comment in the file): "Button 1" is key_button_1. */
 void menu_key_setting(const PadButton *b, char *out, size_t size) {
@@ -276,6 +318,14 @@ MenuAction menu_key(Menu *m, SDL_Keycode key) {
         return MENU_NONE;
     }
     const int tabs = tab_count(m);
+    const int menu_own = key == SDLK_Q || key == SDLK_E || key == SDLK_PAGEUP || key == SDLK_PAGEDOWN || key == SDLK_TAB ||
+                         key == SDLK_UP || key == SDLK_DOWN || key == SDLK_RETURN || key == SDLK_KP_ENTER;
+    if (kind_of(m, m->tab) == TAB_CONTROLS && !menu_own) {  /* a button's key: its row */
+        const SDL_Scancode s = SDL_GetScancodeFromKey(key, NULL);
+        for (int i = 0; i < buttons_in(m); i++)
+            if (*key_of(m, i) == s) m->line[m->tab] = i;
+        return MENU_NONE;
+    }
     if (key == SDLK_Q || key == SDLK_PAGEUP) m->tab = m->tab > 0 ? m->tab - 1 : tabs - 1, m->status[0] = 0;
     else if (key == SDLK_E || key == SDLK_PAGEDOWN || key == SDLK_TAB) m->tab = m->tab + 1 < tabs ? m->tab + 1 : 0, m->status[0] = 0;
     const int rows = rows_in(m, m->tab);
@@ -329,7 +379,8 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     const float pad = lh * 0.6f;
     const int list = list_of(m, m->tab), controls = kind_of(m, m->tab) == TAB_CONTROLS;
     /* a wide window: the picked setting's help in a panel on the right; else under the list */
-    const int side = list >= 0 && w > h * 1.25f;
+    const int drawn = controls && m->pad && buttons_in(m);  /* the pad beside the list, or under it */
+    const int side = (list >= 0 || drawn) && w > h * 1.25f;
     const float margin = side ? 0.08f : w < h ? 0.04f : 0.15f;  /* a narrow window: nearly all of it */
     SDL_FRect box = {w * margin, h * 0.1f, w * (1 - 2 * margin), h * 0.8f};
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
@@ -378,12 +429,12 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     if (*line >= count) *line = 0;
     const float first = y + lh * 1.3f, bottom = box.y + box.h - lh * 1.1f;
     /* under the list: two lines of help */
-    const float help_h = side ? 0 : list >= 0 ? lh * 1.7f : 0;
+    const float help_h = side ? 0 : list >= 0 ? lh * 1.7f : drawn ? (bottom - first) * 0.45f : 0;
     const int rows = SDL_max(1, (int)((bottom - help_h - first) / lh));
     if (*line < *top) *top = *line;
     if (*line >= *top + rows) *top = *line - rows + 1;
     if (*top > count - rows) *top = SDL_max(0, count - rows);
-    const float list_w = (side ? box.w * 0.58f : box.w) - pad * 2 - lh * 0.3f;
+    const float list_w = (side ? box.w * (drawn ? 0.5f : 0.58f) : box.w) - pad * 2 - lh * 0.3f;
     for (int i = *top; i < count && i < *top + rows; i++) {
         const float ry = first + (i - *top) * lh, ty = ry + lh * 0.14f;
         if (i == *line) {
@@ -440,6 +491,16 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
             const float under = first + SDL_min(count, rows) * lh + lh * 0.3f;  /* the space the list leaves */
             draw_wrapped(&small, ren, box.x + pad, under, box.w - pad * 2, step, (int)((bottom - under) / step), help, dim);
         }
+    }
+    if (drawn) {  /* the picked button outlined, the held ones lit */
+        const bool *held = SDL_GetKeyboardState(NULL);
+        uint16_t lit = 0;
+        for (int i = 0; i < count; i++)
+            if (held[*key_of(m, i)]) lit |= m->buttons[i].bit;
+        const float px = box.x + pad + list_w + lh * 0.9f;
+        const SDL_FRect area = side ? (SDL_FRect){px, first, box.x + box.w - pad - px, bottom - first}
+                                    : (SDL_FRect){box.x + pad, bottom - help_h + lh * 0.3f, box.w - pad * 2, help_h - lh * 0.3f};
+        draw_pad(m, ren, area, m->buttons[*line].bit, lit);
     }
     const char *help = m->status[0] ? m->status
                        : controls  ? "Up/Down: pick   Enter: set key   Q/E: tab   Esc: back"
