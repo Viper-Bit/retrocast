@@ -127,8 +127,10 @@ static void sys_close(void) {
 }
 
 extern const SystemDetector sms_detector, gg_detector;
+static const PadButton SMS_BUTTONS[] = {PAD_DIRECTIONS, {PAD_B, "1"}, {PAD_A, "2"}, {PAD_START, "Pause"}, {0, NULL}};
+static const PadButton GG_BUTTONS[] = {PAD_DIRECTIONS, {PAD_B, "1"}, {PAD_A, "2"}, {PAD_START, "Start"}, {0, NULL}};
 const System mastersystem_system = {&sms_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-                                    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL};
+                                    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, SMS_BUTTONS};
 /* settings in gamegear.ini; only in retrocast (a recompiled game has one system) */
 const System gamegear_system = {&gg_detector, "gamegear", SETTINGS, sys_setting, gg_open, sys_reset, sys_frame,
-                                sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL};
+                                sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, GG_BUTTONS};

@@ -65,12 +65,16 @@ if(FRONTEND)
     # A game window (no console window on Windows) for the systems listed
     # (core/frontend/system.h: each systems/<sys>/frontend.c exports
     # <sys>_system; system_list is written here).
+    # A file's bytes as C array initialiser text, in out
+    function(bytes_of file out)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${file})
+        file(READ ${file} hex HEX)
+        string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," hex "${hex}")
+        string(REGEX REPLACE "((0x..,){32})" "\\1\n" hex "${hex}")
+        set(${out} "${hex}" PARENT_SCOPE)
+    endfunction()
     # The menu's font (core/frontend/font, tools/menu_font.py) as a C array
-    set(menu_font ${CMAKE_SOURCE_DIR}/core/frontend/font/Roboto-Menu.ttf)
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${menu_font})
-    file(READ ${menu_font} hex HEX)
-    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," hex "${hex}")
-    string(REGEX REPLACE "((0x..,){32})" "\\1\n" hex "${hex}")
+    bytes_of(${CMAKE_SOURCE_DIR}/core/frontend/font/Roboto-Menu.ttf hex)
     file(CONFIGURE OUTPUT ${GEN_DIR}/menu_font.c
          CONTENT "const unsigned char menu_font[] = {\n${hex}};\n")
     function(frontend_window target)
@@ -78,12 +82,28 @@ if(FRONTEND)
         set(text "#include \"system.h\"
 ")
         set(items "")
+        set(pads "")
+        set(sizes "")
         foreach(sys IN LISTS ARGN)
             string(APPEND text "extern const System ${sys}_system;
 ")
             string(APPEND items "&${sys}_system, ")
+            # the menu's picture of its pad: systems/<sys>/pad.png, if there is one
+            set(png ${CMAKE_SOURCE_DIR}/systems/${sys}/pad.png)
+            if(EXISTS ${png})
+                bytes_of(${png} hex)
+                string(APPEND text "static const unsigned char ${sys}_pad[] = {\n${hex}};
+")
+                string(APPEND pads "${sys}_pad, ")
+                string(APPEND sizes "sizeof ${sys}_pad, ")
+            else()
+                string(APPEND pads "NULL, ")
+                string(APPEND sizes "0, ")
+            endif()
         endforeach()
         string(APPEND text "const System *const system_list[] = {${items}NULL};
+const unsigned char *const system_pad_png[] = {${pads}NULL};
+const size_t system_pad_size[] = {${sizes}0};
 ")
         file(CONFIGURE OUTPUT ${list} CONTENT "${text}")
         add_executable(${target} WIN32 ${CMAKE_SOURCE_DIR}/core/frontend/sdl3_main.c

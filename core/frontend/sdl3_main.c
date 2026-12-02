@@ -10,7 +10,7 @@
  *   --replay     play a recording back; live input resumes when it ends
  * Keyboard (player 1): arrows, X = A, Z = B, S = X, A = Y, Q = L, W = R,
  * Enter = Start, Right Shift = Select (each system reads the buttons its
- * pad has), F5 = reset, Esc = the menu (menu.h: the game pauses; resume,
+ * pad has; other keys in the menu's Controls tab), F5 = reset, Esc = the menu (menu.h: the game pauses; resume,
  * states, reset, quit, settings; on a gamepad Select+Start, then the D-pad,
  * A, B or Start = back, L/R = tabs). F2 = save state, F4 = load state,
  * F10 = TV frame on/off, F11 or Alt+Enter = fullscreen on/off; other keys
@@ -44,22 +44,37 @@ static const System *sys;
 
 static SDL_Gamepad *gamepads[4];
 
+/* Player 1's key for each PAD_* bit, by its index; key_<button> in the settings file, the menu's Controls tab */
+static SDL_Scancode keymap[12] = {
+    SDL_SCANCODE_X,  SDL_SCANCODE_Z,    SDL_SCANCODE_RSHIFT, SDL_SCANCODE_RETURN,  /* A B Select Start */
+    SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT,   SDL_SCANCODE_RIGHT,
+    SDL_SCANCODE_S,  SDL_SCANCODE_A,    SDL_SCANCODE_Q,      SDL_SCANCODE_W,       /* X Y L R */
+};
+/* a system that does not name its pad's buttons (System.buttons): all of them */
+static const PadButton ALL_BUTTONS[] = {PAD_DIRECTIONS, {PAD_A, "A"}, {PAD_B, "B"}, {PAD_X, "X"}, {PAD_Y, "Y"},
+    {PAD_L, "L"}, {PAD_R, "R"}, {PAD_SELECT, "Select"}, {PAD_START, "Start"}, {0, NULL}};
+
 static uint16_t keyboard_buttons(void) {
     const bool *k = SDL_GetKeyboardState(NULL);
+    const int alt = (SDL_GetModState() & SDL_KMOD_ALT) != 0;
     uint16_t b = 0;
-    if (k[SDL_SCANCODE_X]) b |= PAD_A;
-    if (k[SDL_SCANCODE_Z]) b |= PAD_B;
-    if (k[SDL_SCANCODE_S]) b |= PAD_X;
-    if (k[SDL_SCANCODE_A]) b |= PAD_Y;
-    if (k[SDL_SCANCODE_Q]) b |= PAD_L;
-    if (k[SDL_SCANCODE_W]) b |= PAD_R;
-    if (k[SDL_SCANCODE_RSHIFT]) b |= PAD_SELECT;
-    if (k[SDL_SCANCODE_RETURN] && !(SDL_GetModState() & SDL_KMOD_ALT)) b |= PAD_START;  /* Alt+Enter: fullscreen */
-    if (k[SDL_SCANCODE_UP]) b |= PAD_UP;
-    if (k[SDL_SCANCODE_DOWN]) b |= PAD_DOWN;
-    if (k[SDL_SCANCODE_LEFT]) b |= PAD_LEFT;
-    if (k[SDL_SCANCODE_RIGHT]) b |= PAD_RIGHT;
+    for (int i = 0; i < 12; i++)
+        if (k[keymap[i]] && !(alt && keymap[i] == SDL_SCANCODE_RETURN)) b |= (uint16_t)(1 << i);  /* Alt+Enter: fullscreen */
     return b;
+}
+
+/* A setting from the file: a button's key (key_<button>), else the system's. */
+static int setting(const char *key, const char *value) {
+    char name[32];
+    for (const PadButton *b = sys->buttons ? sys->buttons : ALL_BUTTONS; b->label; b++) {
+        menu_key_setting(b, name, sizeof name);
+        if (strcmp(key, name)) continue;
+        SDL_Scancode s = SDL_GetScancodeFromName(value);
+        if (s == SDL_SCANCODE_UNKNOWN) return 0;
+        keymap[SDL_MostSignificantBitIndex32(b->bit)] = s;
+        return 1;
+    }
+    return sys->setting(key, value);
 }
 
 static uint16_t gamepad_buttons(SDL_Gamepad *g) {
@@ -324,7 +339,7 @@ int main(int argc, char **argv) {
     char ini_path[1024];
     SDL_snprintf(ini_path, sizeof ini_path, "%s%s.ini", SDL_GetBasePath(), sys->app);
     Settings cfg;
-    settings_load(&cfg, ini_path, sys->settings, sys->setting);
+    settings_load(&cfg, ini_path, sys->settings, setting);
     int opened = sys->open(rom_path, &cfg, &info, err, sizeof err);
     if (opened == 2) return SDL_Log("%s", err), 2;  /* usage */
     if (opened) return fail("%s", err);
@@ -404,8 +419,11 @@ int main(int argc, char **argv) {
         return 1;
     }
     static uint32_t fb[MAX_W * MAX_H];
+    int at = 0;  /* sys in system_list: its pad's picture */
+    while (system_list[at] != sys) at++;
     Menu menu = {.heading = heading, .system_name = sys->detector->name, .system = sys->settings, .ini = ini_path,
-                 .choices_now = sys->choices_now};
+                 .choices_now = sys->choices_now, .buttons = sys->buttons ? sys->buttons : ALL_BUTTONS, .keys = keymap,
+                 .picture = system_pad_png[at], .picture_size = system_pad_size[at]};
     int running = 1, menu_hold = 0;
     while (running && !SDL_GetAtomicInt(&emu.done)) {
         SDL_Event e;
@@ -414,8 +432,9 @@ int main(int argc, char **argv) {
             /* the menu's keys: the keyboard's, or a gamepad's buttons as keys */
             SDL_Keycode code = e.type == SDL_EVENT_KEY_DOWN ? e.key.key
                              : e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? pad_menu_key(&e.gbutton, menu.open) : 0;
+            if (menu.listen && e.type != SDL_EVENT_KEY_DOWN && code != SDLK_ESCAPE) code = 0;  /* a key to bind: the keyboard's */
             if (code && (code == SDLK_ESCAPE || menu.open)) {
-                MenuAction act = code == SDLK_ESCAPE ? (menu.open ? MENU_RESUME : MENU_NONE) : menu_key(&menu, code);
+                MenuAction act = code == SDLK_ESCAPE && !menu.listen ? (menu.open ? MENU_RESUME : MENU_NONE) : menu_key(&menu, code);
                 if (code == SDLK_ESCAPE && !menu.open) {  /* open: the game pauses, its sound too */
                     menu_show(&menu);
                     SDL_SetAtomicInt(&emu.paused, 1);
