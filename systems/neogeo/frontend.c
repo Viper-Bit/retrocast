@@ -280,5 +280,6 @@ static int load(const char *path, char *error, size_t size) { return neogeo_stat
 static const char *key(int code, char *text, size_t size) { (void)code; (void)text; (void)size; return NULL; }
 
 extern const SystemDetector neogeo_detector;
+static const PadButton BUTTONS[] = {PAD_DIRECTIONS, {PAD_B, "A"}, {PAD_A, "B"}, {PAD_X, "C"}, {PAD_Y, "D"}, {PAD_SELECT, "Coin"}, {PAD_START, "Start"}, {0, NULL}};
 const System neogeo_system = {&neogeo_detector, "neogeo", SETTINGS, setting, open_game, reset, frame,
-                              halted, save, load, key, close_game, choices_now};
+                              halted, save, load, key, close_game, choices_now, BUTTONS};

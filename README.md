@@ -126,7 +126,7 @@ names drop "(...)"/"[...]" tags from the file name.
 
 ## Controls and settings
 Keyboard (player 1): arrows, X = A, Z = B, S = X, A = Y, Q = L, W = R,
-Enter = Start, Right Shift = Select, F5 = reset, Esc = the menu (pause, states, reset, quit, settings). Gamepads:
+Enter = Start, Right Shift = Select (other keys: the menu's Controls tab), F5 = reset, Esc = the menu (pause, states, reset, quit, settings). Gamepads:
 in the order connected, players 1-4 (3 and 4 where the game has them,
 CPS-1, CPS-2 and the PC Engine), hot-plug; D-pad or left stick, East =
 A, South = B, North = X, West = Y, shoulders = L and R, Back = Select,
@@ -151,8 +151,13 @@ in every window program, `retrocast` and recompiled games alike. Its tabs:
 
 - **Game**: resume, save and load state, reset, quit.
 - **The system's settings** (named after it: "NES / Famicom Disk System",
-  "Neo Geo", ...), and **Video**: scale, TV frame, fullscreen, pixel shape,
-  window size.
+  "Neo Geo", ...).
+- **Controls**: the keyboard key of each of the pad's buttons, named as on
+  the console's pad. Enter, then press the new key (Esc keeps the old one); a
+  button that had that key takes the old one. The window's own keys (Esc,
+  F2, F4, F5, F10, F11) cannot be given to a button. Saved in the settings file as
+  `key_<button> = <key>` (for example `key_c = X`).
+- **Video**: scale, TV frame, fullscreen, pixel shape, window size.
 
 Up/Down pick, Left/Right change a setting, Enter does an action, Q/E (L/R on
 a pad) switch tabs, Esc (B) goes back. The picked setting's help shows beside

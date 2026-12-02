@@ -107,6 +107,12 @@ if(FRONTEND)
         target_link_libraries(${sys}_window PUBLIC ${ARGN} core SDL3::SDL3-static)
         set_property(GLOBAL APPEND PROPERTY RETROCAST_SYSTEMS ${sys})
     endfunction()
+    if(TESTS)  # the menu's Controls tab, driven as the window drives it
+        add_executable(menu_test core/frontend/menu_test.c core/frontend/menu.c core/frontend/settings.c ${GEN_DIR}/menu_font.c)
+        target_include_directories(menu_test PRIVATE core/frontend)
+        target_link_libraries(menu_test PRIVATE core SDL3::SDL3-static)
+        add_test(NAME menu COMMAND menu_test ${CMAKE_CURRENT_BINARY_DIR})
+    endif()
 endif()
 
 # ---- Recompiled programs ----
