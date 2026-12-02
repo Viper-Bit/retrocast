@@ -114,13 +114,16 @@ static void draw(PceVideo *v, int d, uint16_t *out, int w) {
         static const int widths[4] = {32, 64, 128, 128};
         int mw = widths[v->reg[MWR] >> 4 & 3], mh = v->reg[MWR] & 0x40 ? 64 : 32;
         int y = v->bg_y & (mh * 8 - 1);
-        for (int x = 0; x < w; x++) {
+        for (int x = 0; x < w;) {  /* the rest of a tile's row at a time */
             int sx = (v->reg[BXR] + x) & (mw * 8 - 1);
             uint16_t e = v->vram[((y >> 3) * mw + (sx >> 3)) & 0x7FFF];
-            unsigned a = ((e & 0xFFF) * 16 + (y & 7)) & 0x7FFF, bit = 7 - (sx & 7);
+            unsigned a = ((e & 0xFFF) * 16 + (y & 7)) & 0x7FFF;
             uint16_t p01 = v->vram[a], p23 = v->vram[(a + 8) & 0x7FFF];
-            unsigned c = (p01 >> bit & 1) | (p01 >> (bit + 8) & 1) << 1 | (p23 >> bit & 1) << 2 | (p23 >> (bit + 8) & 1) << 3;
-            if (c) bg[x] = (uint16_t)((e >> 12) * 16 + c);
+            for (int k = sx & 7; k < 8 && x < w; k++, x++) {
+                unsigned bit = 7 - (unsigned)k;
+                unsigned c = (p01 >> bit & 1) | (p01 >> (bit + 8) & 1) << 1 | (p23 >> bit & 1) << 2 | (p23 >> (bit + 8) & 1) << 3;
+                if (c) bg[x] = (uint16_t)((e >> 12) * 16 + c);
+            }
         }
     }
     if (v->reg[CR] & 0x40) {

@@ -99,13 +99,70 @@ static void clock(Psg *p, int32_t *l, int32_t *r) {
     }
 }
 
+/* count clocks of every channel at once, as count calls of clock() would
+ * give them: a channel's level holds until its counter runs out, so it is
+ * added for each run of clocks between changes. The LFO stays clock by clock. */
+static void clocks(Psg *p, unsigned count, int32_t *l, int32_t *r) {
+    if (p->lfo_control & 3) {
+        while (count--) clock(p, l, r);
+        return;
+    }
+    uint8_t lmal = SCALE[p->balance >> 4], rmal = SCALE[p->balance & 15];
+    for (int n = 0; n < 6; n++) {
+        PsgChannel *c = &p->ch[n];
+        if (!(c->control & 0x80)) continue;
+        int al = c->control & 0x1F;
+        int vll = (0x1F - lmal) + (0x1F - al) + (0x1F - SCALE[c->balance >> 4]);
+        int vlr = (0x1F - rmal) + (0x1F - al) + (0x1F - SCALE[c->balance & 15]);
+        int32_t vl = volume_table[vll > 0x1F ? 0x1F : vll], vr = volume_table[vlr > 0x1F ? 0x1F : vlr];
+        int32_t sum = 0;  /* (data - 16) over the clocks */
+        if (n >= 4 && (c->noise_control & 0x80)) {
+            for (unsigned left = count; left;) {
+                unsigned run = c->noise_counter > 1 ? (unsigned)c->noise_counter - 1 : 0;  /* clocks before the one that steps */
+                if (run >= left) run = left;
+                sum += ((c->noise_seed & 1) ? 0x1F - 16 : -16) * (int32_t)run;
+                c->noise_counter -= (int32_t)run;
+                left -= run;
+                if (!left) break;
+                sum += (c->noise_seed & 1) ? 0x1F - 16 : -16;  /* the clock that steps */
+                if (--c->noise_counter <= 0) {
+                    uint32_t s = c->noise_seed;
+                    c->noise_counter = (int32_t)(((c->noise_control & 0x1F) ^ 0x1F) << 6);
+                    c->noise_seed = s >> 1 | ((s ^ s >> 1 ^ s >> 11 ^ s >> 12 ^ s >> 17) & 1) << 17;
+                }
+                left--;
+            }
+        } else if (c->control & 0x40) {
+            sum = (c->dda - 16) * (int32_t)count;
+        } else {
+            for (unsigned left = count; left;) {
+                unsigned run = c->tick > 1 ? (unsigned)c->tick - 1 : 0;
+                if (run >= left) run = left;
+                sum += (c->waveform[c->index] - 16) * (int32_t)run;
+                c->tick -= (int32_t)run;
+                left -= run;
+                if (!left) break;
+                sum += c->waveform[c->index] - 16;
+                if (--c->tick <= 0) c->tick = c->frequency ? c->frequency : 0x1000, c->index = (c->index + 1) & 31;
+                left--;
+            }
+        }
+        *l += vl * sum;
+        *r += vr * sum;
+    }
+}
+
 unsigned pce_psg_run(Psg *p, unsigned n, int16_t *out, unsigned max) {
     unsigned made = 0;
     int any = 0;
     for (int i = 0; i < 6; i++) any |= p->ch[i].control & 0x80;
-    while (n--) {
-        if (any) clock(p, &p->sum_l, &p->sum_r);
-        if (++p->clocks == PSG_CLOCKS_PER_SAMPLE) {
+    while (n) {
+        unsigned run = PSG_CLOCKS_PER_SAMPLE - p->clocks;  /* to the next sample */
+        if (run > n) run = n;
+        if (any) clocks(p, run, &p->sum_l, &p->sum_r);
+        n -= run;
+        p->clocks += run;
+        if (p->clocks == PSG_CLOCKS_PER_SAMPLE) {
             if (made < max) {
                 out[made * 2] = (int16_t)(p->sum_l / PSG_CLOCKS_PER_SAMPLE);
                 out[made * 2 + 1] = (int16_t)(p->sum_r / PSG_CLOCKS_PER_SAMPLE);
