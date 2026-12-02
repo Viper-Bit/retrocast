@@ -163,6 +163,11 @@ in every window program, `retrocast` and recompiled games alike. Its tabs:
   south` (east, west, north, leftshoulder, lefttrigger, back, start, dpup, ...), for every
   pad; a pad is drawn under the console's with its own labels (A, Cross,
   ...) and a line from the picked button to the one that plays it.
+  Left/Right picks the player: player 2 has a second set of keys
+  (`key2_<button>`, none until set), players 3 and 4 play on pads. Pads go to
+  players in the order connected; on the tab, a button pressed on a free pad
+  (one in a place the game doesn't read) gives it to the shown player, and a
+  pad comes back to its player when plugged in again (`playerN = <pad GUID>`).
 - **Video**: scale, TV frame, fullscreen, pixel shape, window size.
 
 Up/Down pick, Left/Right change a setting, Enter does an action, Q/E (L/R on

@@ -50,6 +50,10 @@ static SDL_Scancode keymap[12] = {
     SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT,   SDL_SCANCODE_RIGHT,
     SDL_SCANCODE_S,  SDL_SCANCODE_A,    SDL_SCANCODE_Q,      SDL_SCANCODE_W,       /* X Y L R */
 };
+/* player 2's keys (key2_<button>): none until set */
+static SDL_Scancode keymap2[12];
+/* by player: the GUID of the pad that was theirs (playerN), so it comes back there */
+static char remembered[4][40];
 /* and its gamepad button by position (pad_<button>), every pad's */
 static SDL_GamepadButton padmap[12] = {
     SDL_GAMEPAD_BUTTON_EAST,    SDL_GAMEPAD_BUTTON_SOUTH,     SDL_GAMEPAD_BUTTON_BACK,          SDL_GAMEPAD_BUTTON_START,
@@ -60,24 +64,35 @@ static SDL_GamepadButton padmap[12] = {
 static const PadButton ALL_BUTTONS[] = {PAD_DIRECTIONS, {PAD_A, "A"}, {PAD_B, "B"}, {PAD_X, "X"}, {PAD_Y, "Y"},
     {PAD_L, "L"}, {PAD_R, "R"}, {PAD_SELECT, "Select"}, {PAD_START, "Start"}, {0, NULL}};
 
-static uint16_t keyboard_buttons(void) {
+static uint16_t keyboard_buttons(const SDL_Scancode *map) {
     const bool *k = SDL_GetKeyboardState(NULL);
     const int alt = (SDL_GetModState() & SDL_KMOD_ALT) != 0;
     uint16_t b = 0;
     for (int i = 0; i < 12; i++)
-        if (k[keymap[i]] && !(alt && keymap[i] == SDL_SCANCODE_RETURN)) b |= (uint16_t)(1 << i);  /* Alt+Enter: fullscreen */
+        if (map[i] && k[map[i]] && !(alt && map[i] == SDL_SCANCODE_RETURN)) b |= (uint16_t)(1 << i);  /* Alt+Enter: fullscreen */
     return b;
 }
 
 /* A setting from the file: a button's key (key_<button>), else the system's. */
 static int setting(const char *key, const char *value) {
     char name[32];
+    if (!strncmp(key, "player", 6) && key[6] >= '1' && key[6] <= '4' && !key[7]) {
+        SDL_strlcpy(remembered[key[6] - '1'], value, sizeof remembered[0]);
+        return 1;
+    }
     for (const PadButton *b = sys->buttons ? sys->buttons : ALL_BUTTONS; b->label; b++) {
         menu_pad_setting(b, name, sizeof name);
         if (!strcmp(key, name)) {
             SDL_GamepadButton p = menu_pad_from_name(value);
             if (p == SDL_GAMEPAD_BUTTON_INVALID) return 0;
             padmap[SDL_MostSignificantBitIndex32(b->bit)] = p;
+            return 1;
+        }
+        menu_setting_name("key2_", b, name, sizeof name);
+        if (!strcmp(key, name)) {
+            SDL_Scancode s = SDL_GetScancodeFromName(value);
+            if (s == SDL_SCANCODE_UNKNOWN) return 0;
+            keymap2[SDL_MostSignificantBitIndex32(b->bit)] = s;
             return 1;
         }
         menu_key_setting(b, name, sizeof name);
@@ -108,12 +123,17 @@ static void gamepad_event(const SDL_Event *e) {
     if (e->type == SDL_EVENT_GAMEPAD_ADDED) {
         for (int i = 0; i < 4; i++)
             if (gamepads[i] && SDL_GetGamepadID(gamepads[i]) == e->gdevice.which) return;
-        for (int i = 0; i < 4; i++) {
-            if (gamepads[i]) continue;
-            gamepads[i] = SDL_OpenGamepad(e->gdevice.which);
-            if (gamepads[i]) SDL_Log("player %d: %s", i + 1, SDL_GetGamepadName(gamepads[i]));
-            return;
-        }
+        /* the player it was last (playerN), when free; else the first free one */
+        char guid[40];
+        SDL_GUIDToString(SDL_GetGamepadGUIDForID(e->gdevice.which), guid, sizeof guid);
+        int at = -1;
+        for (int i = 0; i < 4 && at < 0; i++)
+            if (!gamepads[i] && !strcmp(remembered[i], guid)) at = i;
+        for (int i = 0; i < 4 && at < 0; i++)
+            if (!gamepads[i]) at = i;
+        if (at < 0) return;
+        gamepads[at] = SDL_OpenGamepad(e->gdevice.which);
+        if (gamepads[at]) SDL_Log("player %d: %s", at + 1, SDL_GetGamepadName(gamepads[at]));
     } else if (e->type == SDL_EVENT_GAMEPAD_REMOVED) {
         for (int i = 0; i < 4; i++) {
             if (gamepads[i] && SDL_GetGamepadID(gamepads[i]) == e->gdevice.which) {
@@ -425,18 +445,20 @@ int main(int argc, char **argv) {
     }
     static uint32_t fb[MAX_W * MAX_H];
     Menu menu = {.heading = heading, .system_name = sys->detector->name, .system = sys->settings, .ini = ini_path,
-                 .choices_now = sys->choices_now, .buttons = sys->buttons ? sys->buttons : ALL_BUTTONS, .pad = sys->pad, .keys = keymap, .pads = padmap};
+                 .choices_now = sys->choices_now, .buttons = sys->buttons ? sys->buttons : ALL_BUTTONS, .pad = sys->pad, .keys = keymap, .pads = padmap,
+                 .keys2 = keymap2, .gamepads = gamepads, .remembered = remembered, .players = info.players};
     int running = 1, menu_hold = 0;
     while (running && !SDL_GetAtomicInt(&emu.done)) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_EVENT_QUIT) running = 0;
-            menu.gamepad = gamepads[0];
-            if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && menu.open && menu_pad(&menu, (SDL_GamepadButton)e.gbutton.button))
+            menu.gamepad = gamepads[menu.player];
+            if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && menu.open &&
+                menu_pad(&menu, e.gbutton.which, (SDL_GamepadButton)e.gbutton.button))
                 continue;  /* the Controls tab took it for a button */
             if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && menu.open && e.gaxis.value > MENU_TRIGGER_HELD &&
                 (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || e.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) &&
-                menu_pad(&menu, e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? MENU_LEFT_TRIGGER : MENU_RIGHT_TRIGGER))
+                menu_pad(&menu, e.gaxis.which, e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? MENU_LEFT_TRIGGER : MENU_RIGHT_TRIGGER))
                 continue;  /* a trigger, the same way */
             /* the menu's keys: the keyboard's, or a gamepad's buttons as keys */
             SDL_Keycode code = e.type == SDL_EVENT_KEY_DOWN ? e.key.key
@@ -500,7 +522,7 @@ int main(int argc, char **argv) {
             gamepad_event(&e);
         }
         /* after the menu, the buttons still held (Enter on Resume, B to go back) stay from the game until let go */
-        uint16_t pad[4] = {keyboard_buttons() | gamepad_buttons(gamepads[0]), gamepad_buttons(gamepads[1]),
+        uint16_t pad[4] = {keyboard_buttons(keymap) | gamepad_buttons(gamepads[0]), keyboard_buttons(keymap2) | gamepad_buttons(gamepads[1]),
                            gamepad_buttons(gamepads[2]), gamepad_buttons(gamepads[3])};
         menu_hold = menu.open || (menu_hold && (pad[0] | pad[1] | pad[2] | pad[3]));
         if (menu_hold) pad[0] = pad[1] = pad[2] = pad[3] = 0;

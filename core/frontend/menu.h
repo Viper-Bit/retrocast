@@ -33,7 +33,12 @@ typedef struct {
     const PadShape *pad;              /* and the pad drawn beside them, or NULL */
     SDL_Scancode *keys;               /* player 1's key for each PAD_* bit (by its index): the frontend's, changed here */
     SDL_GamepadButton *pads;          /* and the gamepad button (by position), or NULL */
-    SDL_Gamepad *gamepad;             /* the frontend's first pad, or NULL: its labels, the buttons held */
+    SDL_Gamepad *gamepad;             /* the shown player's pad, or NULL: its labels, the buttons held */
+    SDL_Scancode *keys2;              /* player 2's keys (key2_<button>; none: SDL_SCANCODE_UNKNOWN), or NULL */
+    SDL_Gamepad **gamepads;           /* the frontend's pads by player (4), or NULL */
+    char (*remembered)[40];           /* by player: its pad's GUID (playerN in the file), or NULL */
+    int players;                      /* the game's players: the Controls tab shows one (Left/Right) */
+    int player;                       /* which, from 0 */
     /* the menu's own */
     int open, tab, line[4], top[4];
     int listen;                       /* Controls: the next key is for this row + 1 */
@@ -54,12 +59,15 @@ void menu_refresh(Menu *m);
  * Tab, Page Up/Down) the tab, Enter does (Controls: waits for the
  * button's new key; Esc stops waiting). The action, for the frontend. */
 MenuAction menu_key(Menu *m, SDL_Keycode key);
-/* A gamepad button while open: when the Controls tab waits for a button,
- * the picked row's (1); else 0 and the frontend takes it as a key. */
-int menu_pad(Menu *m, SDL_GamepadButton button);
+/* A gamepad button (of pad which) while open: when the Controls tab waits
+ * for a button, the picked row's; on the tab, a free pad (one in a player's
+ * place the game doesn't read) goes to the shown player. 1: taken; 0: the
+ * frontend takes it as a key. */
+int menu_pad(Menu *m, SDL_JoystickID which, SDL_GamepadButton button);
 /* A button's key and gamepad button in the settings file ("key_start",
  * "pad_start"), into out. */
 void menu_key_setting(const PadButton *b, char *out, size_t size);
+void menu_setting_name(const char *prefix, const PadButton *b, char *out, size_t size);  /* "key2_" ... */
 void menu_pad_setting(const PadButton *b, char *out, size_t size);
 /* The triggers, which SDL has as axes, as two more buttons: held past halfway. */
 #define MENU_LEFT_TRIGGER ((SDL_GamepadButton)SDL_GAMEPAD_BUTTON_COUNT)
