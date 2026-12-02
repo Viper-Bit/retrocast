@@ -155,5 +155,7 @@ static void sys_close(void) {
 
 extern const SystemDetector a78_detector;
 static const PadButton BUTTONS[] = {PAD_DIRECTIONS, {PAD_B, "Button 1"}, {PAD_A, "Button 2"}, {PAD_SELECT, "Select"}, {PAD_START, "Reset"}, {PAD_X, "Pause"}, {0, NULL}};
+static const PadShape PAD[] = {{0, 0, 0, 100, 60, 6}, PAD_STICK(30, 30, 40, 16), PAD_ROUND(PAD_B, 70, 18, 13), PAD_ROUND(PAD_A, 86, 18, 13),
+    PAD_PILL(PAD_SELECT, 62, 44, 9, 4), PAD_PILL(PAD_START, 77, 44, 9, 4), PAD_PILL(PAD_X, 92, 44, 9, 4), {0}};
 const System atari7800_system = {&a78_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-                                 sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS};
+                                 sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS, PAD};

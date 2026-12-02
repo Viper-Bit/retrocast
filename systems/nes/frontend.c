@@ -224,5 +224,7 @@ static void sys_close(void) {
 
 extern const SystemDetector nes_detector;
 static const PadButton BUTTONS[] = {PAD_DIRECTIONS, {PAD_A, "A"}, {PAD_B, "B"}, {PAD_SELECT, "Select"}, {PAD_START, "Start"}, {0, NULL}};
+static const PadShape PAD[] = {{0, 0, 0, 100, 44, 3}, PAD_CROSS(20, 24, 9), PAD_PILL(PAD_SELECT, 42, 28, 10, 4), PAD_PILL(PAD_START, 56, 28, 10, 4),
+    PAD_ROUND(PAD_B, 72, 27, 12), PAD_ROUND(PAD_A, 87, 27, 12), {0}};
 const System nes_system = {&nes_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS};
+    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS, PAD};

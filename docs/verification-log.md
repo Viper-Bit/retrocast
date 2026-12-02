@@ -15,6 +15,21 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-02 · Controls tab P2: the drawn pad (#163)
+- **What**: each system's pad drawn from rounded rectangles (`PadShape`,
+  `System.pad`; no images): body, recesses, D-pad arms, sticks, buttons with
+  their names. Beside the list in a wide window, under it in a narrow one.
+  The picked row's button outlined in gold; buttons whose keys are held lit;
+  a button's key (not one of the menu's own) picks its row. Game Gear has
+  its own pad.
+- **`menu_test`**: a button's key picks its row, Down still moves; the pad
+  drawn in a software renderer has a gold outline for each picked button.
+  With the outline taken out, it fails.
+- **Looked at**: every system's tab rendered to images at 1280x720 and
+  540x720 (a scratch program, not committed).
+- **Not checked**: a real window by hand; the held-key light (needs a real
+  keyboard state).
+
 ## 2026-12-02 · Controls tab P1: keys (#163)
 - **What**: the window menu's Controls tab lists the pad's buttons by the
   console's names, each with its keyboard key; Enter, then a key sets it,

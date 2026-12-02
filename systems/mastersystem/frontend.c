@@ -129,8 +129,12 @@ static void sys_close(void) {
 extern const SystemDetector sms_detector, gg_detector;
 static const PadButton SMS_BUTTONS[] = {PAD_DIRECTIONS, {PAD_B, "1"}, {PAD_A, "2"}, {PAD_START, "Pause"}, {0, NULL}};
 static const PadButton GG_BUTTONS[] = {PAD_DIRECTIONS, {PAD_B, "1"}, {PAD_A, "2"}, {PAD_START, "Start"}, {0, NULL}};
+static const PadShape SMS_PAD[] = {{0, 0, 0, 100, 40, 3}, PAD_CROSS(20, 20, 9), PAD_PILL(PAD_START, 46, 30, 10, 4),
+    PAD_ROUND(PAD_B, 72, 22, 12), PAD_ROUND(PAD_A, 87, 22, 12), {0}};
 const System mastersystem_system = {&sms_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-                                    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, SMS_BUTTONS};
+                                    sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, SMS_BUTTONS, SMS_PAD};
+static const PadShape GG_PAD[] = {{0, 0, 0, 100, 50, 16}, {0, 30, 8, 40, 34, 2}, PAD_CROSS(14, 25, 7),
+    PAD_ROUND(PAD_START, 80, 8, 5), PAD_ROUND(PAD_B, 81, 32, 10), PAD_ROUND(PAD_A, 92, 23, 10), {0}};
 /* settings in gamegear.ini; only in retrocast (a recompiled game has one system) */
 const System gamegear_system = {&gg_detector, "gamegear", SETTINGS, sys_setting, gg_open, sys_reset, sys_frame,
-                                sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, GG_BUTTONS};
+                                sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, GG_BUTTONS, GG_PAD};

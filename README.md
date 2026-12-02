@@ -156,7 +156,9 @@ in every window program, `retrocast` and recompiled games alike. Its tabs:
   the console's pad. Enter, then press the new key (Esc keeps the old one); a
   button that had that key takes the old one. The window's own keys (Esc,
   F2, F4, F5, F10, F11) cannot be given to a button. Saved in the settings file as
-  `key_<button> = <key>` (for example `key_c = X`).
+  `key_<button> = <key>` (for example `key_c = X`). The console's pad is
+  drawn beside the list: the picked button is outlined, the buttons whose keys
+  are held light up, and pressing a button's key picks its row.
 - **Video**: scale, TV frame, fullscreen, pixel shape, window size.
 
 Up/Down pick, Left/Right change a setting, Enter does an action, Q/E (L/R on

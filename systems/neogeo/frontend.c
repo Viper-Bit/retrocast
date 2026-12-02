@@ -281,5 +281,7 @@ static const char *key(int code, char *text, size_t size) { (void)code; (void)te
 
 extern const SystemDetector neogeo_detector;
 static const PadButton BUTTONS[] = {PAD_DIRECTIONS, {PAD_B, "A"}, {PAD_A, "B"}, {PAD_X, "C"}, {PAD_Y, "D"}, {PAD_SELECT, "Coin"}, {PAD_START, "Start"}, {0, NULL}};
+static const PadShape PAD[] = {{0, 0, 0, 100, 46, 3}, PAD_STICK(22, 23, 28, 12), PAD_PILL(PAD_SELECT, 50, 8, 9, 4), PAD_PILL(PAD_START, 64, 8, 9, 4),
+    PAD_ROUND(PAD_B, 50, 32, 11), PAD_ROUND(PAD_A, 63, 26, 11), PAD_ROUND(PAD_X, 76, 22, 11), PAD_ROUND(PAD_Y, 89, 22, 11), {0}};
 const System neogeo_system = {&neogeo_detector, "neogeo", SETTINGS, setting, open_game, reset, frame,
-                              halted, save, load, key, close_game, choices_now, BUTTONS};
+                              halted, save, load, key, close_game, choices_now, BUTTONS, PAD};

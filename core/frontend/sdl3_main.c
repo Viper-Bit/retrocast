@@ -420,7 +420,7 @@ int main(int argc, char **argv) {
     }
     static uint32_t fb[MAX_W * MAX_H];
     Menu menu = {.heading = heading, .system_name = sys->detector->name, .system = sys->settings, .ini = ini_path,
-                 .choices_now = sys->choices_now, .buttons = sys->buttons ? sys->buttons : ALL_BUTTONS, .keys = keymap};
+                 .choices_now = sys->choices_now, .buttons = sys->buttons ? sys->buttons : ALL_BUTTONS, .pad = sys->pad, .keys = keymap};
     int running = 1, menu_hold = 0;
     while (running && !SDL_GetAtomicInt(&emu.done)) {
         SDL_Event e;

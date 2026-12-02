@@ -134,5 +134,8 @@ static void sys_close(void) {
 extern const SystemDetector pce_detector;
 static const PadButton BUTTONS[] = {PAD_DIRECTIONS, {PAD_A, "I"}, {PAD_B, "II"}, {PAD_Y, "III"}, {PAD_L, "IV"}, {PAD_X, "V"}, {PAD_R, "VI"},
     {PAD_SELECT, "Select"}, {PAD_START, "Run"}, {0, NULL}};
+static const PadShape PAD[] = {{0, 0, 0, 100, 44, 6}, PAD_CROSS(20, 22, 9), PAD_PILL(PAD_SELECT, 40, 32, 9, 4), PAD_PILL(PAD_START, 54, 32, 9, 4),
+    PAD_ROUND(PAD_Y, 62, 30, 10), PAD_ROUND(PAD_B, 75, 28, 10), PAD_ROUND(PAD_A, 88, 26, 10),
+    PAD_ROUND(PAD_L, 62, 15, 10), PAD_ROUND(PAD_X, 75, 13, 10), PAD_ROUND(PAD_R, 88, 11, 10), {0}};
 const System pce_system = {&pce_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-                           sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS};
+                           sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS, PAD};
