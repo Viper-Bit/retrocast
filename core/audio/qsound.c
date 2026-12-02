@@ -187,13 +187,18 @@ static int16_t echo_apply(QsEcho *e, int32_t input) {  /* the delay line's last 
     return (int16_t)old_sample;
 }
 
+/* The products' sum, wrapping as the DSP's accumulator does. */
+static uint32_t dot(const int16_t *a, const int16_t *b, int n) {
+    uint32_t sum = 0;
+    for (int i = 0; i < n; i++) sum += (uint32_t)(a[i] * b[i]);
+    return sum;
+}
+
 static int32_t fir_apply(QsFir *f, int16_t input) {  /* the Q1 transfer function */
-    int32_t output = 0, tap = 0;
-    for (; tap < f->tap_count - 1; tap++) {
-        output = add(output, -shl(f->taps[tap] * f->delay_line[f->delay_pos++], 2));
-        if (f->delay_pos >= f->tap_count - 1) f->delay_pos = 0;
-    }
-    output = add(output, -shl(f->taps[tap] * input, 2));
+    /* the delay line from delay_pos to its end, then from its start: one pass each */
+    int tap = f->tap_count > 0 ? f->tap_count - 1 : 0, rest = tap - f->delay_pos;
+    uint32_t sum = dot(f->taps, f->delay_line + f->delay_pos, rest) + dot(f->taps + rest, f->delay_line, tap - rest);
+    int32_t output = (int32_t)(0u - (sum + (uint32_t)(f->taps[tap] * input)) * 4);
     f->delay_line[f->delay_pos++] = input;
     if (f->delay_pos >= f->tap_count - 1) f->delay_pos = 0;
     return output;
@@ -225,6 +230,7 @@ static void normal_update(QSound *q) {
         /* the echo: on the unfiltered part of the left, the filtered part of the right */
         int32_t wet = ch == 1 ? echo_output * 16384 : 0, dry = ch == 0 ? echo_output * 16384 : 0;
         for (int i = 0; i < 19; i++) {
+            if (!q->voice_output[i]) continue;  /* adds nothing */
             uint16_t pan = (uint16_t)(q->voice_pan[i] + ch * PAN_TABLE_CH_OFFSET);
             dry = add(dry, -(q->voice_output[i] * (int16_t)dsp_rom(q, (uint16_t)(pan + PAN_TABLE_DRY))));
             wet = add(wet, -(q->voice_output[i] * (int16_t)dsp_rom(q, (uint16_t)(pan + PAN_TABLE_WET))));
