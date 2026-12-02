@@ -14,7 +14,7 @@ static const float PSG_VOL[16] = {1.0f, 0.794328213f, 0.630957365f, 0.501187205f
 /* The YM2612's channels mixed: channel 6 can be the DAC instead. */
 static void ym_sample(Opn *y, float *l, float *r) {
     int out[6];
-    opn_sample(y, out, 8191);
+    opn_sample(y, out, 8191, 0x3f);
     for (int c = 0; c < 6; c++) {
         int o = out[c];
         if (c == 5 && y->dac_on) o = (y->dac - 128) << 6;

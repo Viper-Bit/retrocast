@@ -29,15 +29,20 @@ static uint8_t level(unsigned value, double pulldown)
 void neogeo_palette_write(NeoMachine *s, unsigned index, uint16_t v)
 {
     static const double pulldown[4] = {0, 8200, 150, 1 / (1 / 8200.0 + 1 / 150.0)};
+    static uint8_t levels[4][32]; /* level() for each pulldown, worked out once */
+    if (!levels[0][31])
+        for (int p = 0; p < 4; ++p)
+            for (unsigned i = 0; i < 32; ++i)
+                levels[p][i] = level(i, pulldown[p]);
     s->palette[index] = v;
     unsigned dark = v >> 15;
     unsigned r = (v >> 14 & 1) | (v >> 7 & 0x1e);
     unsigned g = (v >> 13 & 1) | (v >> 3 & 0x1e);
     unsigned b = (v >> 12 & 1) | (v << 1 & 0x1e);
     for (unsigned shadow = 0; shadow < 2; ++shadow) {
-        double p = pulldown[dark + 2 * shadow];
+        const uint8_t *p = levels[dark + 2 * shadow];
         s->pens[index + 0x2000 * shadow] =
-            (uint32_t)level(r, p) << 16 | (uint32_t)level(g, p) << 8 | level(b, p);
+            (uint32_t)p[r] << 16 | (uint32_t)p[g] << 8 | p[b];
     }
 }
 
@@ -83,16 +88,18 @@ void neogeo_parse_sprites(NeoMachine *s, unsigned line)
     memset(list + count, 0, (MAX_SPRITES_PER_LINE - count + 1) * sizeof(*list));
 }
 
-/* One sprite pixel from the C ROMs as loaded (C1 and C2 bytes interleaved). */
-static unsigned sprite_pixel(const NeoMachine *s, uint32_t address)
+/* A sprite row's 8 pixels from 4 bytes of the C ROMs as loaded (C1 and C2
+ * interleaved: planes 0, 2, 1, 3), a pen a byte, bit 0 (or with flip X bit 7)
+ * the first pixel; 0 (clear) past the ROM's end. */
+static uint64_t spread[2][256]; /* a byte's bits, one per byte: [0] bit 0 first, [1] bit 7 first */
+
+static uint64_t sprite_row(const NeoMachine *s, uint32_t at, int flip)
 {
-    address &= s->sprite_mask;
-    uint32_t at = ((address & ~0xffu) >> 1) | (((address & 8) ^ 8) << 3) | ((address & 0xf0) >> 2);
     if ((size_t)at + 3 >= s->sprite_size)
         return 0;
     const uint8_t *p = s->sprites + at;
-    unsigned x = address & 7;
-    return (p[3] >> x & 1) << 3 | (p[1] >> x & 1) << 2 | (p[2] >> x & 1) << 1 | (p[0] >> x & 1);
+    const uint64_t *t = spread[flip];
+    return t[p[0]] | t[p[2]] << 1 | t[p[1]] << 2 | t[p[3]] << 3;
 }
 
 static void draw_sprites(NeoMachine *s, unsigned line, uint16_t *pixels)
@@ -149,23 +156,24 @@ static void draw_sprites(NeoMachine *s, unsigned line, uint16_t *pixels)
         }
         if (attr & 2)
             sprite_y ^= 15;
-        uint16_t table = zoom_x_tables[zoom_x];
-        uint32_t address = code << 8 | sprite_y << 4;
-        int step = 1;
-        if (attr & 1) {
-            address += 15;
-            step = -1;
-        }
+        /* the 16 pixels' address: the right half's bytes come first */
+        uint32_t address = (code << 8 | sprite_y << 4) & s->sprite_mask;
+        uint32_t at = ((address & ~0xffu) >> 1) | ((address & 0xf0) >> 2);
+        int flip = attr & 1;
+        uint64_t halves[2] = {sprite_row(s, at + (flip ? 0 : 0x40), flip), sprite_row(s, at + (flip ? 0x40 : 0), flip)};
+        if (!(halves[0] | halves[1]))
+            continue;
         unsigned pens = (attr >> 8) << 4;
         /* x past 0x1f0 starts left of the screen and wraps to 0 */
-        int column = x <= 0x1f0 ? (int)x : (int)x - 0x200;
-        for (int p = 0; p < 16 && table; ++p, table <<= 1, address += step) {
+        uint16_t *out = pixels + (x <= 0x1f0 ? (int)x : (int)x - 0x200);
+        uint16_t table = zoom_x_tables[zoom_x];
+        for (int p = 0; p < 16 && table; ++p, table <<= 1) {
             if (!(table & 0x8000))
                 continue;
-            unsigned pixel = sprite_pixel(s, address);
-            if (pixel && column >= 0 && column < NEOGEO_WIDTH)
-                pixels[column] = (uint16_t)(pens | pixel);
-            ++column;
+            unsigned pixel = halves[p >> 3] >> (8 * (p & 7)) & 15;
+            if (pixel)
+                *out = (uint16_t)(pens | pixel);
+            ++out;
         }
     }
 }
@@ -202,7 +210,8 @@ static void draw_fix(NeoMachine *s, unsigned line, uint16_t *pixels)
         uint32_t base = code << 5 | (line & 7);
         unsigned pens = (entry >> 12) << 4;
         for (unsigned i = 0; i < 4; ++i) {
-            uint8_t data = gfx[(base + offsets[i]) % size];
+            uint32_t at = base + offsets[i];
+            uint8_t data = gfx[size & (size - 1) ? at % size : at & (size - 1)];
             if (data & 0x0f)
                 pixels[x * 8 + i * 2] = (uint16_t)(pens | (data & 0x0f));
             if (data & 0xf0)
@@ -215,7 +224,14 @@ void neogeo_draw_line(NeoMachine *s, unsigned line)
 {
     if (line < 16 || line >= 16 + NEOGEO_HEIGHT)
         return;
-    uint16_t pixels[NEOGEO_WIDTH];
+    if (!spread[0][1])
+        for (unsigned v = 0; v < 256; ++v)
+            for (unsigned x = 0; x < 8; ++x) {
+                spread[0][v] |= (uint64_t)(v >> x & 1) << (8 * x);
+                spread[1][v] |= (uint64_t)(v >> (7 - x) & 1) << (8 * x);
+            }
+    enum { PAD = 16 };  /* a sprite past either edge */
+    uint16_t line[PAD + NEOGEO_WIDTH + PAD], *pixels = line + PAD;
     for (unsigned x = 0; x < NEOGEO_WIDTH; ++x)
         pixels[x] = 0xfff;
     draw_sprites(s, line, pixels);

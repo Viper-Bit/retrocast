@@ -95,7 +95,7 @@ void fm_eg_step(FmOp *o, int kc, uint32_t cnt) {
 /* One operator: phase (10 bits) plus modulation, through log-sin and exp; +-8168. */
 int fm_op_out(const FmOp *o, int mod, int am) {
     int env = o->att + (o->tl << 3) + am;
-    if (env > 0x3FF) env = 0x3FF;
+    if (env >= 832) return 0;  /* level >> 8 is 13 or more: the shift leaves nothing */
     unsigned p = ((o->phase >> 10) + (unsigned)mod) & 0x3FF;
     int q = p & 0xFF;
     if (p & 0x100) q ^= 0xFF;

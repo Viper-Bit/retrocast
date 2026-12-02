@@ -65,7 +65,7 @@ static int channel(Opn *y, int c, int clip) {
     return fm_algorithm(ch->op, ch->alg, ch->fb, ch->fb_out, am4, clip);
 }
 
-void opn_sample(Opn *y, int out[6], int clip) {
+void opn_sample(Opn *y, int out[6], int clip, unsigned channels) {
     if ((y->mode & 1) && ++y->ta_cnt >= 1024) {  /* shortcut: CSM key-on at timer A is not modelled */
         y->ta_cnt = y->ta;
         if (y->mode & 4) y->status |= 1;
@@ -79,7 +79,7 @@ void opn_sample(Opn *y, int out[6], int clip) {
     }
     if (y->lfo_on && ++y->lfo_cnt >= LFO_PERIOD[y->lfo_freq]) y->lfo_cnt = 0, y->lfo_step = (y->lfo_step + 1) & 127;
     if (++y->eg_sub >= 3) y->eg_sub = 0, y->eg_cnt++;  /* the envelopes step every third sample */
-    for (int c = 0; c < 6; c++) out[c] = channel(y, c, clip);
+    for (int c = 0; c < 6; c++) out[c] = channels >> c & 1 ? channel(y, c, clip) : 0;
 }
 
 void opn_write(Opn *y, int port, int reg, uint8_t v) {

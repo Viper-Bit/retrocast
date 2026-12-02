@@ -41,6 +41,6 @@ void opn_write(Opn *y, int port, int reg, uint8_t v);
 /* One sample: the timers, LFO and envelopes advance, out gets each
  * channel's output, its operators' sum clamped to -clip-1..clip: 8191 on the
  * YM2612 (a 14-bit channel), 32767 on the YM2610 (which halves it). */
-void opn_sample(Opn *y, int out[6], int clip);
+void opn_sample(Opn *y, int out[6], int clip, unsigned channels);  /* channels: bit c to run channel c (others 0) */
 
 #endif
