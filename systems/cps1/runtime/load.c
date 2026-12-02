@@ -168,7 +168,7 @@ static int take_folder(const char *dir, const char *skip1, const char *skip2, co
     int bad = 0;
 #ifdef _WIN32
     WIN32_FIND_DATAA d;
-    snprintf(p, sizeof p, "%s*.zip", *dir ? dir : "./");
+    if (snprintf(p, sizeof p, "%s*.zip", *dir ? dir : "./") >= (int)sizeof p) return 0;  /* too long a path: no search cut short */
     HANDLE h = FindFirstFileA(p, &d);
     if (h == INVALID_HANDLE_VALUE) return 0;
     do {
