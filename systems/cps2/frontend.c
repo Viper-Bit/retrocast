@@ -241,5 +241,7 @@ static const char *key(int code, char *text, size_t size)
 { (void)code; (void)text; (void)size; return NULL; }
 
 extern const SystemDetector cps2_detector;
+static const PadButton BUTTONS[] = {PAD_DIRECTIONS, {PAD_B, "Button 1"}, {PAD_A, "Button 2"}, {PAD_X, "Button 3"}, {PAD_Y, "Button 4"},
+    {PAD_L, "Button 5"}, {PAD_R, "Button 6"}, {PAD_SELECT, "Coin"}, {PAD_START, "Start"}, {0, NULL}};
 const System cps2_system = {&cps2_detector, "cps2", SETTINGS, setting, open_game, reset, frame,
-                            halted, save, load, key, close_game, NULL};
+                            halted, save, load, key, close_game, NULL, BUTTONS};

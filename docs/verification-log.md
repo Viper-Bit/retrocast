@@ -15,6 +15,25 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-02 · Controls tab P1: keys (#163)
+- **What**: the window menu's Controls tab lists the pad's buttons by the
+  console's names, each with its keyboard key; Enter, then a key sets it,
+  saved as `key_<button>` in the system's settings file. From #139's
+  prototype, without its pad photo. Every system names its buttons now
+  (Atari 7800 and 5200, PC Engine, CPS-1, CPS-2 and Neo Geo added). Names
+  become setting names in lower case, a space as `_`, `*` and `#` as
+  `star` and `hash` (`#` starts a comment in the file). The window's own
+  keys (Esc, F2, F4, F5, F10, F11) and keys whose name holds `#` are refused.
+- **`menu_test`** (CI, with the window): drives `menu_key` as the window
+  does. Setting names; a key set and written to the file; a key another
+  button had swapped, both written; Esc keeping the old key; each of the
+  window's keys refused; Q, which switches tabs, given to a button while
+  the tab waits for a key. With the refusal or the swap taken out, it fails.
+- **Builds**: `retrocast` with every system (gcc 15.2), no warning in the
+  frontend files. `-DWERROR=ON` stops at `systems/cps1/runtime/load.c`
+  (a format-truncation warning of gcc 15, on `main` as well).
+- **Not checked**: the tab in a real window by hand; gamepads (P3).
+
 ## 2026-11-22 · One program for every system: retrocast, system detection
 - **Same output**: every generated file of a build of all systems (the
   four CPU switches, recompiled nestest, cpu_instrs, the Genesis random

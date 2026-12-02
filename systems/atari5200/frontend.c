@@ -191,5 +191,7 @@ static void sys_close(void) {
 }
 
 extern const SystemDetector a52_detector;
+static const PadButton BUTTONS[] = {PAD_DIRECTIONS, {PAD_A, "Fire 1"}, {PAD_B, "Fire 2"}, {PAD_START, "Start"}, {PAD_SELECT, "Pause"}, {PAD_X, "Reset"},
+    {PAD_L, "*"}, {PAD_R, "#"}, {0, NULL}};
 const System atari5200_system = {&a52_detector, APP_NAME, SETTINGS, sys_setting, sys_open, sys_reset, sys_frame,
-                                 sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL};
+                                 sys_halted, sys_state_save, sys_state_load, sys_key, sys_close, NULL, BUTTONS};

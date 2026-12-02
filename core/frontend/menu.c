@@ -156,15 +156,26 @@ static int rows_in(const Menu *m, int tab) {
 }
 static SDL_Scancode *key_of(const Menu *m, int row) { return &m->keys[SDL_MostSignificantBitIndex32(m->buttons[row].bit)]; }
 
+/* key_ and the label in lower case, a space as _, * and # as star and hash
+ * (# starts a comment in the file): "Button 1" is key_button_1. */
 void menu_key_setting(const PadButton *b, char *out, size_t size) {
-    SDL_snprintf(out, size, "key_%s", b->label);
-    SDL_strlwr(out);
+    size_t n = (size_t)SDL_snprintf(out, size, "key_");
+    for (const char *c = b->label; *c && n + 5 < size; c++)
+        n += *c == '*' ? SDL_strlcpy(out + n, "star", size - n) : *c == '#' ? SDL_strlcpy(out + n, "hash", size - n)
+             : (out[n] = *c == ' ' ? '_' : (char)SDL_tolower((unsigned char)*c), out[n + 1] = 0, 1);
 }
 
 /* Controls: the row's button on key, written to the file; a button that
  * had the key takes the row's old one (a swap, so no key does two). */
 static void bind(Menu *m, int row, SDL_Scancode key) {
-    if (!*SDL_GetScancodeName(key)) {
+    static const SDL_Scancode WINDOW[] = {SDL_SCANCODE_ESCAPE, SDL_SCANCODE_F2, SDL_SCANCODE_F4, SDL_SCANCODE_F5,
+                                          SDL_SCANCODE_F10, SDL_SCANCODE_F11};  /* the window's own (sdl3_main.c) */
+    for (size_t i = 0; i < SDL_arraysize(WINDOW); i++)
+        if (key == WINDOW[i]) {
+            SDL_snprintf(m->status, sizeof m->status, "%s is the window's own key: pick another", SDL_GetScancodeName(key));
+            return;
+        }
+    if (!*SDL_GetScancodeName(key) || SDL_strchr(SDL_GetScancodeName(key), '#')) {  /* # would be a comment */
         SDL_snprintf(m->status, sizeof m->status, "That key cannot be saved: pick another");
         return;
     }
@@ -308,24 +319,6 @@ MenuAction menu_key(Menu *m, SDL_Keycode key) {
     return MENU_SET;
 }
 
-static SDL_Texture *picture;  /* Menu.picture, made the first time it is drawn */
-
-/* The pad's picture, as large as fits in area, centred. */
-static void draw_picture(Menu *m, SDL_Renderer *ren, SDL_FRect area) {
-    if (!picture) {
-        SDL_Surface *s = SDL_LoadPNG_IO(SDL_IOFromConstMem(m->picture, m->picture_size), true);
-        if (s) picture = SDL_CreateTextureFromSurface(ren, s), SDL_DestroySurface(s);
-        if (!picture) {  /* no picture then, and the list takes the room */
-            m->picture = NULL;
-            return;
-        }
-    }
-    float tw, th;
-    SDL_GetTextureSize(picture, &tw, &th);
-    const float k = SDL_min(area.w / tw, area.h / th);
-    if (k > 0) SDL_RenderTexture(ren, picture, NULL, &(SDL_FRect){area.x + (area.w - tw * k) / 2, area.y + (area.h - th * k) / 2, tw * k, th * k});
-}
-
 void menu_draw(Menu *m, SDL_Renderer *ren) {
     int w, h;
     if (!SDL_GetCurrentRenderOutputSize(ren, &w, &h)) return;
@@ -334,9 +327,9 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     font_size(&small, ren, (int)(lh * 0.42f));
     const SDL_Color white = {255, 255, 255, 255}, gold = {255, 210, 80, 255}, dim = {150, 155, 170, 255};
     const float pad = lh * 0.6f;
-    const int list = list_of(m, m->tab), controls = kind_of(m, m->tab) == TAB_CONTROLS, pic = controls && m->picture;
-    /* a wide window: the picked setting's help (or the pad) in a panel on the right; else under the list */
-    const int side = (list >= 0 || pic) && w > h * 1.25f;
+    const int list = list_of(m, m->tab), controls = kind_of(m, m->tab) == TAB_CONTROLS;
+    /* a wide window: the picked setting's help in a panel on the right; else under the list */
+    const int side = list >= 0 && w > h * 1.25f;
     const float margin = side ? 0.08f : w < h ? 0.04f : 0.15f;  /* a narrow window: nearly all of it */
     SDL_FRect box = {w * margin, h * 0.1f, w * (1 - 2 * margin), h * 0.8f};
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
@@ -384,8 +377,8 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     int *line = &m->line[m->tab], *top = &m->top[m->tab];
     if (*line >= count) *line = 0;
     const float first = y + lh * 1.3f, bottom = box.y + box.h - lh * 1.1f;
-    /* under the list: two lines of help, or the pad */
-    const float help_h = side ? 0 : list >= 0 ? lh * 1.7f : pic ? (bottom - first) * 0.45f : 0;
+    /* under the list: two lines of help */
+    const float help_h = side ? 0 : list >= 0 ? lh * 1.7f : 0;
     const int rows = SDL_max(1, (int)((bottom - help_h - first) / lh));
     if (*line < *top) *top = *line;
     if (*line >= *top + rows) *top = *line - rows + 1;
@@ -448,11 +441,6 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
             draw_wrapped(&small, ren, box.x + pad, under, box.w - pad * 2, step, (int)((bottom - under) / step), help, dim);
         }
     }
-    if (pic) {  /* the pad: in the panel on the right, or under the list */
-        const float px = box.x + pad + list_w + lh * 0.9f, under = first + SDL_min(count, rows) * lh + lh * 0.3f;
-        draw_picture(m, ren, side ? (SDL_FRect){px, first, box.x + box.w - pad - px, bottom - first}
-                                  : (SDL_FRect){box.x + pad, under, box.w - pad * 2, bottom - under});
-    }
     const char *help = m->status[0] ? m->status
                        : controls  ? "Up/Down: pick   Enter: set key   Q/E: tab   Esc: back"
                        : list >= 0 ? "Up/Down: pick   Left/Right: change   Q/E: tab   Esc: back"
@@ -461,7 +449,6 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
 }
 
 void menu_free(void) {
-    if (picture) SDL_DestroyTexture(picture), picture = NULL;
     if (text.atlas) SDL_DestroyTexture(text.atlas);
     if (small.atlas) SDL_DestroyTexture(small.atlas);
     text = small = (Font){0};

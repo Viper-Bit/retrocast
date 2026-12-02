@@ -153,9 +153,9 @@ in every window program, `retrocast` and recompiled games alike. Its tabs:
 - **The system's settings** (named after it: "NES / Famicom Disk System",
   "Neo Geo", ...).
 - **Controls**: the keyboard key of each of the pad's buttons, named as on
-  the console's pad, beside a picture of it (`systems/<id>/pad.png`, where
-  there is one). Enter, then press the new key (Esc keeps the old one); a
-  button that had that key takes the old one. Saved in the settings file as
+  the console's pad. Enter, then press the new key (Esc keeps the old one); a
+  button that had that key takes the old one. The window's own keys (Esc,
+  F2, F4, F5, F10, F11) cannot be given to a button. Saved in the settings file as
   `key_<button> = <key>` (for example `key_c = X`).
 - **Video**: scale, TV frame, fullscreen, pixel shape, window size.
 

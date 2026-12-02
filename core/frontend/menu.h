@@ -2,7 +2,7 @@
  * window's own pixel size, in Roboto (font/, embedded) with stb_truetype.
  * Tabs: Game (resume, states, reset, quit), the system's settings
  * (System.settings, with each one's help), Controls (a keyboard key for each
- * of the pad's buttons, beside a picture of the pad) and Video (the
+ * of the pad's buttons) and Video (the
  * frontend's: settings_options). A change is written to the settings file at
  * once (settings_set; a key as key_<button> = <SDL scancode name>); the file
  * stays what the settings are. The frontend opens it (Esc), feeds it keys and does
@@ -30,8 +30,6 @@ typedef struct {
     const char *(*choices_now)(const char *key, char *buf, size_t size, char *why, size_t why_size);
     const PadButton *buttons;         /* the Controls tab's rows */
     SDL_Scancode *keys;               /* player 1's key for each PAD_* bit (by its index): the frontend's, changed here */
-    const unsigned char *picture;     /* the pad's PNG, or NULL */
-    size_t picture_size;
     /* the menu's own */
     int open, tab, line[4], top[4];
     int listen;                       /* Controls: the next key is for this row + 1 */
