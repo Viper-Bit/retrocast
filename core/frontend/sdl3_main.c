@@ -94,7 +94,7 @@ static uint16_t gamepad_buttons(SDL_Gamepad *g) {
     if (!g) return 0;
     uint16_t b = 0;
     for (int i = 0; i < 12; i++)
-        if (SDL_GetGamepadButton(g, padmap[i])) b |= (uint16_t)(1 << i);
+        if (menu_pad_held(g, padmap[i])) b |= (uint16_t)(1 << i);
     int x = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTX);
     int y = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTY);
     if (x < -STICK_DEADZONE) b |= PAD_LEFT;
@@ -434,6 +434,10 @@ int main(int argc, char **argv) {
             menu.gamepad = gamepads[0];
             if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && menu.open && menu_pad(&menu, (SDL_GamepadButton)e.gbutton.button))
                 continue;  /* the Controls tab took it for a button */
+            if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && menu.open && e.gaxis.value > MENU_TRIGGER_HELD &&
+                (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || e.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) &&
+                menu_pad(&menu, e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? MENU_LEFT_TRIGGER : MENU_RIGHT_TRIGGER))
+                continue;  /* a trigger, the same way */
             /* the menu's keys: the keyboard's, or a gamepad's buttons as keys */
             SDL_Keycode code = e.type == SDL_EVENT_KEY_DOWN ? e.key.key
                              : e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? pad_menu_key(&e.gbutton, menu.open) : 0;

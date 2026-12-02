@@ -35,11 +35,20 @@ typedef struct { uint16_t bit; const char *label; } PadButton;  /* System.button
 /* System.pad: the pad drawn from rounded rectangles (no pictures), in units
  * of a pad 100 wide. The first is the body (its h: the pad's height); the
  * other ones with no bits are recesses (a stick's base, a screen); the rest
- * show the buttons in bits (a D-pad arm: one; a stick: the four). Ends with w 0. */
-typedef struct { uint16_t bits; float x, y, w, h, r; } PadShape;
+ * show the buttons in bits (a D-pad arm: one; a stick: the four; the
+ * player's pad: 1 << SDL_GamepadButton). Ends with w 0. */
+typedef struct { uint32_t bits; float x, y, w, h, r; } PadShape;
+#define PAD_PART 0x80000000u  /* in bits: drawn as a button, never one (a D-pad's middle) */
 #define PAD_ROUND(bit, cx, cy, d) {bit, (cx) - (d) / 2.0f, (cy) - (d) / 2.0f, d, d, (d) / 2.0f}
 #define PAD_PILL(bit, cx, cy, w, h) {bit, (cx) - (w) / 2.0f, (cy) - (h) / 2.0f, w, h, (h) / 2.0f}
-#define PAD_CROSS(cx, cy, t)     {PAD_UP, (cx) - (t) / 2.0f, (cy) - 1.5f * (t), t, 1.5f * (t), (t) * 0.2f},     {PAD_DOWN, (cx) - (t) / 2.0f, cy, t, 1.5f * (t), (t) * 0.2f},     {PAD_LEFT, (cx) - 1.5f * (t), (cy) - (t) / 2.0f, 1.5f * (t), t, (t) * 0.2f},     {PAD_RIGHT, cx, (cy) - (t) / 2.0f, 1.5f * (t), t, (t) * 0.2f}
+/* four arms, each its own button, meeting at a middle square drawn over their inner ends */
+#define PAD_CROSS_OF(up, down, left, right, cx, cy, t) \
+    {up, (cx) - (t) / 2.0f, (cy) - 1.5f * (t), t, 1.25f * (t), (t) * 0.2f}, \
+    {down, (cx) - (t) / 2.0f, (cy) + 0.25f * (t), t, 1.25f * (t), (t) * 0.2f}, \
+    {left, (cx) - 1.5f * (t), (cy) - (t) / 2.0f, 1.25f * (t), t, (t) * 0.2f}, \
+    {right, (cx) + 0.25f * (t), (cy) - (t) / 2.0f, 1.25f * (t), t, (t) * 0.2f}, \
+    {PAD_PART, (cx) - (t) / 2.0f, (cy) - (t) / 2.0f, t, t, 0}
+#define PAD_CROSS(cx, cy, t) PAD_CROSS_OF(PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, cx, cy, t)
 #define PAD_STICK(cx, cy, base, ball) PAD_ROUND(0, cx, cy, base), PAD_ROUND(PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT, cx, cy, ball)
 
 typedef struct {

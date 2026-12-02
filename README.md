@@ -160,7 +160,7 @@ in every window program, `retrocast` and recompiled games alike. Its tabs:
   drawn beside the list: the picked button is outlined, the buttons whose keys
   are held light up, and pressing a button's key picks its row. Gamepads by
   position: the same Enter, then a pad button, saved as `pad_<button> =
-  south` (east, west, north, leftshoulder, back, start, dpup, ...), for every
+  south` (east, west, north, leftshoulder, lefttrigger, back, start, dpup, ...), for every
   pad; a pad is drawn under the console's with its own labels (A, Cross,
   ...) and a line from the picked button to the one that plays it.
 - **Video**: scale, TV frame, fullscreen, pixel shape, window size.

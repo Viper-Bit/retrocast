@@ -61,6 +61,11 @@ int menu_pad(Menu *m, SDL_GamepadButton button);
  * "pad_start"), into out. */
 void menu_key_setting(const PadButton *b, char *out, size_t size);
 void menu_pad_setting(const PadButton *b, char *out, size_t size);
+/* The triggers, which SDL has as axes, as two more buttons: held past halfway. */
+#define MENU_LEFT_TRIGGER ((SDL_GamepadButton)SDL_GAMEPAD_BUTTON_COUNT)
+#define MENU_RIGHT_TRIGGER ((SDL_GamepadButton)(SDL_GAMEPAD_BUTTON_COUNT + 1))
+enum { MENU_TRIGGER_HELD = 16000 };
+bool menu_pad_held(SDL_Gamepad *g, SDL_GamepadButton b);
 /* A gamepad button as the file has it ("south", "leftshoulder"), and back
  * (SDL_GAMEPAD_BUTTON_INVALID: not one a button can take). */
 const char *menu_pad_name(SDL_GamepadButton b);

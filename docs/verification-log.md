@@ -17,8 +17,9 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 
 ## 2026-12-02 · Controls tab P3: gamepads (#163)
 - **What**: each button's gamepad button by position, `pad_<button> =
-  south|east|west|north|leftshoulder|rightshoulder|back|start|leftstick|
-  rightstick|dpup|dpdown|dpleft|dpright` (the guide button refused); set in
+  south|east|west|north|leftshoulder|rightshoulder|lefttrigger|righttrigger|
+  back|start|leftstick|rightstick|dpup|dpdown|dpleft|dpright` (the triggers
+  held past halfway; the guide button refused); set in
   the Controls tab with Enter, then a key or a pad button; a swap as for keys.
   Every pad uses the one map (players: P4). A modern pad drawn under the
   console's, face buttons by the pad's own labels (`SDL_GetGamepadButtonLabel`),

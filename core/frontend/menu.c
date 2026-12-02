@@ -158,10 +158,17 @@ static SDL_Scancode *key_of(const Menu *m, int row) { return &m->keys[SDL_MostSi
 static SDL_GamepadButton *pad_of(const Menu *m, int row) { return &m->pads[SDL_MostSignificantBitIndex32(m->buttons[row].bit)]; }
 
 /* Gamepad buttons by position, as the file names them (the guide button: the system's) */
-static const char *const PAD_NAMES[] = {"south", "east", "west", "north", "back", NULL, "start", "leftstick", "rightstick",
-                                        "leftshoulder", "rightshoulder", "dpup", "dpdown", "dpleft", "dpright"};
-static const char *const PAD_SHOWN[] = {"South", "East", "West", "North", "Back", NULL, "Start", "L stick", "R stick",
-                                        "L shoulder", "R shoulder", "D-pad up", "D-pad down", "D-pad left", "D-pad right"};
+static const char *const PAD_NAMES[SDL_GAMEPAD_BUTTON_COUNT + 2] = {"south", "east", "west", "north", "back", NULL, "start",
+    "leftstick", "rightstick", "leftshoulder", "rightshoulder", "dpup", "dpdown", "dpleft", "dpright",
+    [SDL_GAMEPAD_BUTTON_COUNT] = "lefttrigger", "righttrigger"};
+static const char *const PAD_SHOWN[SDL_GAMEPAD_BUTTON_COUNT + 2] = {"South", "East", "West", "North", "Back", NULL, "Start",
+    "L stick", "R stick", "L shoulder", "R shoulder", "D-pad up", "D-pad down", "D-pad left", "D-pad right",
+    [SDL_GAMEPAD_BUTTON_COUNT] = "L trigger", "R trigger"};
+bool menu_pad_held(SDL_Gamepad *g, SDL_GamepadButton b) {
+    if (b == MENU_LEFT_TRIGGER || b == MENU_RIGHT_TRIGGER)
+        return SDL_GetGamepadAxis(g, b == MENU_LEFT_TRIGGER ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > MENU_TRIGGER_HELD;
+    return SDL_GetGamepadButton(g, b);
+}
 const char *menu_pad_name(SDL_GamepadButton b) { return b >= 0 && b < (int)SDL_arraysize(PAD_NAMES) ? PAD_NAMES[b] : NULL; }
 SDL_GamepadButton menu_pad_from_name(const char *name) {
     for (int i = 0; i < (int)SDL_arraysize(PAD_NAMES); i++)
@@ -171,7 +178,8 @@ SDL_GamepadButton menu_pad_from_name(const char *name) {
 /* As the pad shows it: its face buttons by its brand's labels (A, Cross, ...), the rest by position. */
 static const char *pad_shown(const Menu *m, SDL_GamepadButton b) {
     static const char *const LABELS[] = {NULL, "A", "B", "X", "Y", "Cross", "Circle", "Square", "Triangle"};
-    const SDL_GamepadButtonLabel l = m->gamepad ? SDL_GetGamepadButtonLabel(m->gamepad, b) : SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN;
+    const SDL_GamepadButtonLabel l = m->gamepad && b <= SDL_GAMEPAD_BUTTON_NORTH ? SDL_GetGamepadButtonLabel(m->gamepad, b)
+                                                                                  : SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN;
     if (l > 0 && l < (int)SDL_arraysize(LABELS)) return LABELS[l];
     return b >= 0 && b < (int)SDL_arraysize(PAD_SHOWN) && PAD_SHOWN[b] ? PAD_SHOWN[b] : "-";
 }
@@ -196,19 +204,25 @@ static void round_rect(SDL_Renderer *ren, SDL_FRect f, float r, SDL_Color c) {
 
 /* A pad fitted into area: the picked bits outlined (at: the first one's
  * bottom middle, or top with edge 0; x < 0 if none), the lit ones filled; a shape's name from label_of (NULL: none). */
-static void draw_pad(const Menu *m, SDL_Renderer *ren, const PadShape *p, SDL_FRect area, uint16_t picked, uint16_t lit,
-                     const char *(*label_of)(const Menu *m, uint16_t bits), float edge, SDL_FPoint *at) {
+static void draw_pad(const Menu *m, SDL_Renderer *ren, const PadShape *p, SDL_FRect area, uint32_t picked, uint32_t lit,
+                     const char *(*label_of)(const Menu *m, uint32_t bits), float edge, SDL_FPoint *at) {
     at->x = -1;
     const float s = SDL_min(area.w / 100, area.h / p[0].h);
     const float ox = area.x + (area.w - 100 * s) / 2, oy = area.y + (area.h - p[0].h * s) / 2, line = SDL_max(2.0f, s * 0.8f);
     const SDL_Color body = {70, 74, 88, 255}, recess = {28, 30, 38, 255}, button = {40, 42, 52, 255},
                     gold = {255, 210, 80, 255}, white = {235, 235, 240, 255}, dark = {20, 20, 24, 255};
-    for (int i = 0; p[i].w > 0; i++) {
+    /* the outlines first, so the shapes beside one (a D-pad's other arms) cover its inner edges */
+    round_rect(ren, (SDL_FRect){ox, oy, 100 * s, p[0].h * s}, p[0].r * s, body);
+    for (int i = 1; p[i].w > 0; i++) {
         const SDL_FRect f = {ox + p[i].x * s, oy + p[i].y * s, p[i].w * s, p[i].h * s};
-        if ((p[i].bits & picked) && at->x < 0) *at = (SDL_FPoint){f.x + f.w / 2, f.y + f.h * edge + (edge ? line : -line)};
-        if (p[i].bits & picked) round_rect(ren, (SDL_FRect){f.x - line, f.y - line, f.w + 2 * line, f.h + 2 * line}, p[i].r * s + line, gold);
-        round_rect(ren, f, p[i].r * s, i == 0 ? body : !p[i].bits ? recess : p[i].bits & lit ? gold : button);
-        const char *label = p[i].bits ? label_of(m, p[i].bits) : NULL;
+        if (!(p[i].bits & picked)) continue;
+        if (at->x < 0) *at = (SDL_FPoint){f.x + f.w / 2, f.y + f.h * edge + (edge ? line : -line)};
+        round_rect(ren, (SDL_FRect){f.x - line, f.y - line, f.w + 2 * line, f.h + 2 * line}, p[i].r * s + line, gold);
+    }
+    for (int i = 1; p[i].w > 0; i++) {
+        const SDL_FRect f = {ox + p[i].x * s, oy + p[i].y * s, p[i].w * s, p[i].h * s};
+        round_rect(ren, f, p[i].r * s, !p[i].bits ? recess : p[i].bits & lit ? gold : button);
+        const char *label = p[i].bits && p[i].bits != PAD_PART ? label_of(m, p[i].bits) : NULL;
         if (label) {  /* its name inside, or its last word ("Button 1": 1), else under */
             const char *last = SDL_strrchr(label, ' ');
             if (width_of(&small, label) > f.w * 0.85f && last && width_of(&small, last + 1) <= f.w * 0.85f) label = last + 1;
@@ -221,7 +235,7 @@ static void draw_pad(const Menu *m, SDL_Renderer *ren, const PadShape *p, SDL_FR
 }
 
 /* The console's pad: a button's name (D-pad arms and sticks: none). */
-static const char *console_label(const Menu *m, uint16_t bits) {
+static const char *console_label(const Menu *m, uint32_t bits) {
     if (bits & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) return NULL;
     for (int b = 0; m->buttons[b].label; b++)
         if (m->buttons[b].bit == bits) return m->buttons[b].label;
@@ -229,14 +243,15 @@ static const char *console_label(const Menu *m, uint16_t bits) {
 }
 /* The player's pad: one modern layout, bits 1 << SDL_GamepadButton, labelled as the pad labels them. */
 #define GB(b) (1u << SDL_GAMEPAD_BUTTON_##b)
-static const PadShape GAMEPAD[] = {{0, 0, 0, 100, 56, 24},
-    PAD_PILL(GB(LEFT_SHOULDER), 22, 4, 22, 5), PAD_PILL(GB(RIGHT_SHOULDER), 78, 4, 22, 5),
-    PAD_ROUND(0, 24, 22, 17), PAD_ROUND(GB(LEFT_STICK), 24, 22, 10), PAD_ROUND(0, 64, 40, 17), PAD_ROUND(GB(RIGHT_STICK), 64, 40, 10),
-    {GB(DPAD_UP), 33, 28.5f, 6, 9, 1.2f}, {GB(DPAD_DOWN), 33, 37.5f, 6, 9, 1.2f},
-    {GB(DPAD_LEFT), 27, 34.5f, 9, 6, 1.2f}, {GB(DPAD_RIGHT), 36, 34.5f, 9, 6, 1.2f},
-    PAD_PILL(GB(BACK), 42, 18, 8, 4), PAD_PILL(GB(START), 58, 18, 8, 4),
-    PAD_ROUND(GB(NORTH), 78, 13, 9), PAD_ROUND(GB(WEST), 70, 21, 9), PAD_ROUND(GB(EAST), 86, 21, 9), PAD_ROUND(GB(SOUTH), 78, 29, 9), {0}};
-static const char *gamepad_label(const Menu *m, uint16_t bits) {
+#define TRIGGER(b) (1u << (b))
+static const PadShape GAMEPAD[] = {{0, 0, 0, 100, 60, 24},
+    {TRIGGER(MENU_LEFT_TRIGGER), 15, 0, 14, 5, 2}, {TRIGGER(MENU_RIGHT_TRIGGER), 71, 0, 14, 5, 2},
+    PAD_PILL(GB(LEFT_SHOULDER), 22, 8.5f, 22, 4), PAD_PILL(GB(RIGHT_SHOULDER), 78, 8.5f, 22, 4),
+    PAD_ROUND(0, 24, 26, 17), PAD_ROUND(GB(LEFT_STICK), 24, 26, 10), PAD_ROUND(0, 64, 44, 17), PAD_ROUND(GB(RIGHT_STICK), 64, 44, 10),
+    PAD_CROSS_OF(GB(DPAD_UP), GB(DPAD_DOWN), GB(DPAD_LEFT), GB(DPAD_RIGHT), 36, 42, 6),
+    PAD_PILL(GB(BACK), 42, 22, 8, 4), PAD_PILL(GB(START), 58, 22, 8, 4),
+    PAD_ROUND(GB(NORTH), 78, 17, 9), PAD_ROUND(GB(WEST), 70, 25, 9), PAD_ROUND(GB(EAST), 86, 25, 9), PAD_ROUND(GB(SOUTH), 78, 33, 9), {0}};
+static const char *gamepad_label(const Menu *m, uint32_t bits) {
     const SDL_GamepadButton b = (SDL_GamepadButton)SDL_MostSignificantBitIndex32(bits);
     if (b >= SDL_GAMEPAD_BUTTON_DPAD_UP || b == SDL_GAMEPAD_BUTTON_LEFT_STICK || b == SDL_GAMEPAD_BUTTON_RIGHT_STICK ||
         b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) return NULL;  /* shown by where they are */
@@ -578,12 +593,12 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     }
     if (drawn) {  /* the picked button outlined, the held ones lit */
         const bool *held = SDL_GetKeyboardState(NULL);
-        uint16_t lit = 0, pad_lit = 0;
+        uint32_t lit = 0, pad_lit = 0;
         for (int i = 0; i < count; i++)
-            if (held[*key_of(m, i)] || (m->pads && m->gamepad && SDL_GetGamepadButton(m->gamepad, *pad_of(m, i))))
+            if (held[*key_of(m, i)] || (m->pads && m->gamepad && menu_pad_held(m->gamepad, *pad_of(m, i))))
                 lit |= m->buttons[i].bit;
-        for (int b = 0; m->gamepad && b < SDL_GAMEPAD_BUTTON_MISC1; b++)
-            if (SDL_GetGamepadButton(m->gamepad, (SDL_GamepadButton)b)) pad_lit |= (uint16_t)(1u << b);
+        for (int b = 0; m->gamepad && b <= MENU_RIGHT_TRIGGER; b++)
+            if (menu_pad_name((SDL_GamepadButton)b) && menu_pad_held(m->gamepad, (SDL_GamepadButton)b)) pad_lit |= 1u << b;
         const float px = box.x + pad + list_w + lh * 0.9f;
         const SDL_FRect area = side ? (SDL_FRect){px, first, box.x + box.w - pad - px, bottom - first}
                                     : (SDL_FRect){box.x + pad, bottom - help_h + lh * 0.3f, box.w - pad * 2, help_h - lh * 0.3f};
@@ -593,7 +608,7 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
         SDL_FPoint from = {-1, -1}, to = {-1, -1};
         draw_pad(m, ren, m->pad, top, m->buttons[*line].bit, lit, console_label, 1, &from);
         if (m->pads) {
-            draw_pad(m, ren, GAMEPAD, under, (uint16_t)(1u << *pad_of(m, *line)), pad_lit, gamepad_label, 0, &to);
+            draw_pad(m, ren, GAMEPAD, under, 1u << *pad_of(m, *line), pad_lit, gamepad_label, 0, &to);
             if (from.x >= 0 && to.x >= 0) {
                 SDL_SetRenderDrawColor(ren, 255, 210, 80, 220);
                 for (float d = -1; d <= 1; d++) SDL_RenderLine(ren, from.x + d, from.y, to.x + d, to.y);

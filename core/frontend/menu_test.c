@@ -82,6 +82,9 @@ int main(int argc, char **argv) {
     CHECK(!strcmp(name, "pad_button_1"));
     for (int b = 0; b < SDL_GAMEPAD_BUTTON_MISC1; b++)  /* every name reads back */
         if (menu_pad_name((SDL_GamepadButton)b)) CHECK(menu_pad_from_name(menu_pad_name((SDL_GamepadButton)b)) == b);
+    CHECK(menu_pad_from_name("lefttrigger") == MENU_LEFT_TRIGGER && menu_pad_from_name("righttrigger") == MENU_RIGHT_TRIGGER);
+    menu_key(&m, SDLK_RETURN), menu_pad(&m, MENU_RIGHT_TRIGGER);  /* A on the right trigger */
+    CHECK(pads[0] == MENU_RIGHT_TRIGGER && settings_value(path, NONE, "pad_a", value, sizeof value) && !strcmp(value, "righttrigger"));
     CHECK(menu_pad_from_name("guide") == SDL_GAMEPAD_BUTTON_INVALID && menu_pad_from_name("x") == SDL_GAMEPAD_BUTTON_INVALID);
     m.line[1] = 0;
 
