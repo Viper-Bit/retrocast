@@ -158,9 +158,9 @@ static void draw_sprites(NeoMachine *s, unsigned line, uint16_t *pixels)
             sprite_y ^= 15;
         /* the 16 pixels' address: the right half's bytes come first */
         uint32_t address = (code << 8 | sprite_y << 4) & s->sprite_mask;
-        uint32_t at = ((address & ~0xffu) >> 1) | ((address & 0xf0) >> 2);
+        uint32_t bytes = ((address & ~0xffu) >> 1) | ((address & 0xf0) >> 2);
         int flip = attr & 1;
-        uint64_t halves[2] = {sprite_row(s, at + (flip ? 0 : 0x40), flip), sprite_row(s, at + (flip ? 0x40 : 0), flip)};
+        uint64_t halves[2] = {sprite_row(s, bytes + (flip ? 0 : 0x40), flip), sprite_row(s, bytes + (flip ? 0x40 : 0), flip)};
         if (!(halves[0] | halves[1]))
             continue;
         unsigned pens = (attr >> 8) << 4;
@@ -231,7 +231,7 @@ void neogeo_draw_line(NeoMachine *s, unsigned line)
                 spread[1][v] |= (uint64_t)(v >> (7 - x) & 1) << (8 * x);
             }
     enum { PAD = 16 };  /* a sprite past either edge */
-    uint16_t line[PAD + NEOGEO_WIDTH + PAD], *pixels = line + PAD;
+    uint16_t pixel_line[PAD + NEOGEO_WIDTH + PAD], *pixels = pixel_line + PAD;
     for (unsigned x = 0; x < NEOGEO_WIDTH; ++x)
         pixels[x] = 0xfff;
     draw_sprites(s, line, pixels);
