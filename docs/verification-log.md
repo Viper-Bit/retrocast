@@ -15,6 +15,13 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-02 · Controls tab P5: docs (#163)
+- **What**: README's Controls section as a short list (setting, gamepads
+  by position, players, the settings file's names); `dist/README.txt` and
+  the release notes name the Controls tab. The menu's help line was set in P4
+  (`Left/Right: player   Enter: set`).
+- **Checked**: the doc tests.
+
 ## 2026-12-02 · Controls tab P4: players and devices (#163)
 - **What**: Left/Right on the Controls tab picks the player (the game's:
   `SysInfo.players`), a line names what plays it (keyboard, second keys, the

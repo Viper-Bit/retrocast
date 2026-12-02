@@ -75,6 +75,12 @@ the .ini at once).
 Gamepads work too: players 1-4 in the order connected (3 and 4 in the
 CPS-1 and PC Engine games that have them). Select+Start opens the menu: the D-pad
 moves, A changes or does, B or Start goes back, L and R switch tabs.
+Other keys and pad buttons: the menu's Controls tab. Pick a button, Enter,
+then press a key or a pad button (Esc keeps the old one); the console's pad
+and yours are drawn, joined at the picked button. Left/Right picks the
+player: player 2 can have a second set of keys, and a button pressed there
+on a spare pad gives it to that player. Saved in the system's .ini
+(key_<button>, key2_<button>, pad_<button>, playerN).
 Genesis pad: A, B, C = keyboard A, Z, X (gamepad West, South, East);
 X, Y, Z = Q, S, W (left shoulder, North, right shoulder); Mode = Right Shift.
 Master System pad: button 1 = Z, button 2 = X, Pause = Enter.

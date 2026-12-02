@@ -126,7 +126,7 @@ names drop "(...)"/"[...]" tags from the file name.
 
 ## Controls and settings
 Keyboard (player 1): arrows, X = A, Z = B, S = X, A = Y, Q = L, W = R,
-Enter = Start, Right Shift = Select (other keys: the menu's Controls tab), F5 = reset, Esc = the menu (pause, states, reset, quit, settings). Gamepads:
+Enter = Start, Right Shift = Select (other keys, gamepad buttons and players: the menu's Controls tab), F5 = reset, Esc = the menu (pause, states, reset, quit, settings). Gamepads:
 in the order connected, players 1-4 (3 and 4 where the game has them,
 CPS-1, CPS-2 and the PC Engine), hot-plug; D-pad or left stick, East =
 A, South = B, North = X, West = Y, shoulders = L and R, Back = Select,
@@ -152,22 +152,26 @@ in every window program, `retrocast` and recompiled games alike. Its tabs:
 - **Game**: resume, save and load state, reset, quit.
 - **The system's settings** (named after it: "NES / Famicom Disk System",
   "Neo Geo", ...).
-- **Controls**: the keyboard key of each of the pad's buttons, named as on
-  the console's pad. Enter, then press the new key (Esc keeps the old one); a
-  button that had that key takes the old one. The window's own keys (Esc,
-  F2, F4, F5, F10, F11) cannot be given to a button. Saved in the settings file as
-  `key_<button> = <key>` (for example `key_c = X`). The console's pad is
-  drawn beside the list: the picked button is outlined, the buttons whose keys
-  are held light up, and pressing a button's key picks its row. Gamepads by
-  position: the same Enter, then a pad button, saved as `pad_<button> =
-  south` (east, west, north, leftshoulder, lefttrigger, back, start, dpup, ...), for every
-  pad; a pad is drawn under the console's with its own labels (A, Cross,
-  ...) and a line from the picked button to the one that plays it.
-  Left/Right picks the player: player 2 has a second set of keys
-  (`key2_<button>`, none until set), players 3 and 4 play on pads. Pads go to
-  players in the order connected; on the tab, a button pressed on a free pad
-  (one in a place the game doesn't read) gives it to the shown player, and a
-  pad comes back to its player when plugged in again (`playerN = <pad GUID>`).
+- **Controls**: each of the console's buttons, by the console's own names,
+  with the console's pad drawn beside the list (no pictures: shapes) and a
+  modern gamepad under it, a line joining the picked button to the pad
+  button that plays it. Held keys and pad buttons light up; a button's key
+  picks its row.
+  - **Set**: Enter, then a key or a pad button (Esc keeps the old one). A
+    button that had it takes the old one. The window's own keys (Esc, F2, F4,
+    F5, F10, F11) and the pad's guide button can't be given.
+  - **Gamepads by position**, one map for every pad: South, East, West,
+    North, shoulders, triggers, Back, Start, sticks, D-pad. The pad's own
+    labels are shown (A, Cross, ...).
+  - **Players**: Left/Right picks one. Player 2 has a second set of keys
+    (none until set); players 3 and 4 play on pads. Pads go to players in the
+    order connected; on the tab, a button pressed on a free pad (in a place
+    the game doesn't read) gives it to the shown player, and a pad plugged in
+    again goes back to its player.
+  - **In the settings file**: `key_<button> = <key>`, `key2_<button>`,
+    `pad_<button> = south` (`east`, `leftshoulder`, `lefttrigger`, `back`,
+    `dpup`, ...), `playerN = <pad GUID>`; names in lower case, a space as `_`
+    (`key_button_1 = Z`).
 - **Video**: scale, TV frame, fullscreen, pixel shape, window size.
 
 Up/Down pick, Left/Right change a setting, Enter does an action, Q/E (L/R on
