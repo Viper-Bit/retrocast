@@ -331,7 +331,7 @@ void ym2610_write(Ym2610 *y, unsigned port, uint8_t v)
 void ym2610_sample_parts(Ym2610 *y, int32_t mix[2], int *ssg_out)
 {
     int fm[6];
-    opn_sample(&y->fm, fm, 32767);
+    opn_sample(&y->fm, fm, 32767, 0x36);  /* the OPN's channels 1 and 4 are not there */
     if (++y->sample_phase == 3) {
         y->sample_phase = 0;
         for (int c = 0; c < 6; ++c)
