@@ -14,8 +14,13 @@
 #endif
 
 static const SettingOption SETTINGS[] = {
+    {"stick_response", "Stick response", "1=Linear|2=Squared|3=Cubed", "2",
+     "How a gamepad's left stick moves the 5200's: linear, as far as it is pushed;\n"
+     "squared or cubed, finer near the centre (a pad's stick is short, the\n"
+     "5200's long), all the way at the end either way.", 1},
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
+static int stick_response = 2;
 
 /* KBCODEs of the keypad */
 enum { KEY_STAR = 0x27, KEY_HASH = 0x23, KEY_START = 0x39, KEY_PAUSE = 0x31, KEY_RESET = 0x29 };
@@ -49,7 +54,13 @@ static SDL_AtomicInt digit;
 static int digit_left;
 static uint8_t digit_key;
 
-static int sys_setting(const char *key, const char *value) { (void)key, (void)value; return 0; }
+static int sys_setting(const char *key, const char *value) {
+    if (SDL_strcmp(key, "stick_response")) return 0;
+    const int v = SDL_atoi(value);
+    if (v < 1 || v > 3) return 0;
+    stick_response = v;
+    return 1;
+}
 
 static int bios_crc(const uint8_t *d) {
     uint32_t crc = zip_crc32(d, sizeof bios);
@@ -143,8 +154,10 @@ static void sys_reset(void) {
     link_program(rom, rom_size);
 }
 
-/* A stick's -127..127 as a pot: the centre and the ends as the D-pad gives them. */
+/* A stick's -127..127 as a pot, after the response curve (stick_response:
+ * v, v^2 or v^3 scaled back to 127): the centre and the ends as the D-pad gives them. */
 static uint8_t pot_of(int v) {
+    for (int i = 1, s = v; i < stick_response; i++) v = v * SDL_abs(s) / 127;
     return (uint8_t)(v < 0 ? A52_POT_CENTER + v * (A52_POT_CENTER - A52_POT_MIN) / 127
                            : A52_POT_CENTER + v * (A52_POT_MAX - A52_POT_CENTER) / 127);
 }

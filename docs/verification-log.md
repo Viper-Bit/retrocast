@@ -26,8 +26,11 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
   the sticks kept in 4 only.
 - **Builds**: every target with `-DWERROR=ON` (gcc 15.2); NES and Atari
   2600 tests (their recordings) pass.
-- **Not checked**: a game with a real pad by hand (Super Breakout, Kaboom!,
-  Missile Command's speed with the stick).
+- **Stick response** (`stick_response`, live): linear, squared (the default)
+  or cubed, the ends still reached; a pad's stick is short and the 5200's
+  long, so linear is too quick near the centre.
+- **Not checked**: the curves' feel in more games than Missile Command and
+  Kaboom!.
 
 ## 2026-12-02 · Controls tab P5: docs (#163)
 - **What**: README's Controls section as a short list (setting, gamepads
