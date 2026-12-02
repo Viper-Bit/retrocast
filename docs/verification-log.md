@@ -15,6 +15,19 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-02 · Controls tab P4: players and devices (#163)
+- **What**: Left/Right on the Controls tab picks the player (the game's:
+  `SysInfo.players`), a line names what plays it (keyboard, second keys, the
+  pad's name). Player 2's own keys, `key2_<button>` (none until set); players
+  3 and 4 on pads only. A button pressed on a free pad (in a place the game
+  doesn't read) moves it to the shown player, swapping; `playerN = <GUID>`
+  is written and a pad plugged in goes back to the player it was, when free.
+  The gamepad map stays one for every pad.
+- **`menu_test`**: Left/Right round the players; player 2's key set and
+  written as `key2_a`, player 1's untouched; player 3 refusing a key.
+- **Not checked**: by hand with pads (moving a free pad, unplug and plug
+  back, a second key set in play); the multitap's fifth player (4 at most).
+
 ## 2026-12-02 · Controls tab P3: gamepads (#163)
 - **What**: each button's gamepad button by position, `pad_<button> =
   south|east|west|north|leftshoulder|rightshoulder|lefttrigger|righttrigger|
