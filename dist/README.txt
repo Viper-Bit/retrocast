@@ -89,7 +89,7 @@ II' has six buttons: III, IV, V, VI = A, Q, S, W.
 Atari 7800: button 1 = Z, button 2 = X, Reset = Enter, Select = Right Shift,
 Pause = A or S.
 Atari 5200 (a gamepad's left stick is analog, as the console's; games such as
-Missile Command and Kaboom! need it, the D-pad only pushes it all the way;
+Missile Command, Kaboom!, Super Breakout and Decathlon need it, the D-pad only pushes it all the way;
 stick_response in atari5200.ini sets how fine it is near the centre): upper fire = X, lower fire = Z, Start = Enter, Pause = Right Shift,
 * and # = Q and W, Reset = A or S, the keypad's digits = 0-9.
 CPS-1: buttons 1, 2, 3 = Z, X, S (gamepad South, East, North); a coin =

@@ -30,7 +30,8 @@ as on the console: a gamepad's left stick moves it in proportion (kept in
 recordings); the D-pad and the arrow keys push it to the ends.
 
 **Games that need an analog stick.** Some games read where the stick is, not
-which way it points: Missile Command and Kaboom! among them. The D-pad and the
+which way it points: Missile Command, Kaboom!, Super Breakout and The Activision
+Decathlon among them. The D-pad and the
 keys can only push the stick all the way, so play these with a gamepad's left
 stick. A pad's stick is much shorter than the 5200's, so its response is a
 setting (`stick_response` in `atari5200.ini`, the menu's Atari 5200 tab):
