@@ -5,6 +5,23 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-02 · speed
+
+- **What changed**: scroll layers are drawn a tile row at a time (a table
+  turns 4 plane bytes into 8 pens, the tile mapper is asked once a tile,
+  not once a pixel); sprites a 16-pixel row at a time; the picture takes
+  each frame's 3,072 colours once from a table of every palette word,
+  instead of three divisions a pixel.
+- **Same output**: all 227 sets of the folder ran 1,500 frames of
+  `--play` on `main` and on this change, with every frame (as the window
+  shows it) and every YM2151, OKI and Q-Sound sample hashed. The 210 that
+  run are the same; the other 17 run on neither.
+- **Speed**: the median set runs 3.89 times as fast (2.17 to 4.95).
+  Interpreted, 3,000 frames: `sf2` 4.9 to 20.2 times real time, `dino`
+  5.3 to 21.9. What is left is the 68000 and Z80 (about 40%), drawing
+  (about 33%) and the YM2151 (about 22%).
+- **Not checked**: recompiled builds (the CPU code is unchanged), MSVC.
+
 ## 2026-11-25 · P8 · the odd ones
 - **Table**: 210 sets, regenerated from MAME 0.289 by the scratchpad
   generator (the existing rows unchanged but for two new columns: a
