@@ -47,7 +47,7 @@ WHAT IS IN HERE
     The Neo Geo also runs as the AES home console: mode = aes in neogeo.ini
     (beside retrocast), or NEOGEO_MODE=aes for neogeo_headless. It needs aes.zip
     (the AES BIOS) beside the set, and no neogeo.zip; games save to the memory
-    card, aes.card in the same folder. A recompiled game built from a folder with
+    card, SET.card beside the set (one for each game). A recompiled game built from a folder with
     aes.zip carries the AES BIOS too; with only aes.zip it is built for the AES.
 
     Busy scenes slow down as on the hardware. On the 68000 systems (Genesis,

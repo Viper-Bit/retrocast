@@ -25,7 +25,7 @@ static const SettingOption SETTINGS[] = {
      "with the AES BIOS from aes.zip beside the set (then bios is one of its\n"
      "options: asia, japan, unibios40, ...). The AES has no backup RAM (SET.nv)\n"
      "and keeps its own save states (SET.aes.state). Games save to the memory\n"
-     "card, aes.card beside the sets, one card for every game.", 0},
+     "card, SET.card beside the set: a card for each game.", 0},
     SETTING_CPU_SPEED,
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
@@ -40,7 +40,7 @@ static char opened_folder[1024];
 static int opened_embedded;
 static RomSet rom;
 static int loaded;
-static char nv_path[1024], card_path[1024];
+static char nv_path[1024], card_path[1024], shared_card[1024];
 
 static void close_game(void)
 {
@@ -132,10 +132,14 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
         SDL_Log("No memory to record the code the interpreter runs");
 #endif
     /* the saves beside the set: a path that does not fit would save somewhere else */
-    int card_n = snprintf(card_path, sizeof card_path, "%s/aes.card", folder);
+    /* a card for each game (a 2 KiB card fills up); aes.card, the one card for
+     * every game before, is where a game's card starts when it has none yet */
+    int card_n = snprintf(card_path, sizeof card_path, "%s/%s.card", folder, id);
+    int shared_n = snprintf(shared_card, sizeof shared_card, "%s/aes.card", folder);
     int nv_n = snprintf(nv_path, sizeof nv_path, "%s/%s.nv", folder, id);
     int state_n = snprintf(info->state_path, sizeof info->state_path, "%s/%s%s.state", folder, id, aes ? ".aes" : "");
-    if (card_n < 0 || nv_n < 0 || state_n < 0 || (size_t)card_n >= sizeof card_path ||
+    if (card_n < 0 || nv_n < 0 || state_n < 0 || shared_n < 0 || (size_t)shared_n >= sizeof shared_card ||
+        (size_t)card_n >= sizeof card_path ||
         (size_t)nv_n >= sizeof nv_path || (size_t)state_n >= sizeof info->state_path) {
         free(machine.executed);
         machine.executed = NULL;
@@ -150,10 +154,11 @@ static int open_game(const char *path, const Settings *settings, SysInfo *info, 
         nv_path[0] = 0;
     else
         card_path[0] = 0;
-    if (aes) {  /* one memory card for every game, as a player's card holds them all */
+    if (aes) {  /* the game's memory card */
         machine.card_inserted = 1;
         size_t length = 0;
         void *card = SDL_LoadFile(card_path, &length);
+        if (!card) card = SDL_LoadFile(shared_card, &length);
         if (card && length == sizeof(machine.card))
             memcpy(machine.card, card, length);
         SDL_free(card);

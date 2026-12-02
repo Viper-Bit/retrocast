@@ -96,7 +96,7 @@ set ZIP with `retrocast SET.zip`, or run the headless checker with
 - **P1, the AES board (done)**: `mode = aes` (`NEOGEO_MODE=aes`) runs a set on
   the AES with the AES BIOS from `aes.zip`: no coin slots, calendar, test button,
   watchdog or backup RAM, and the cartridge's own fix layer and Z80 program.
-- **P2, the memory card (done)**: 2 KiB, `aes.card` beside the sets for every game.
+- **P2, the memory card (done)**: 2 KiB, `SET.card` beside the set, one for each game.
 - **P3, against MAME (done)**: 254 of 270 comparable sets match MAME's `aes`
   driver frame for frame at 20 seconds ([AES compatibility list](docs/compatibility-aes.md)).
   The comparison found the AES joystick's select lines, which the BIOS uses to
@@ -160,13 +160,16 @@ option (`asia`, `japan`, `unibios40`, ...). The AES reports itself as one on the
 system port, uses the cartridge's own fix layer and Z80 program (it has no BIOS
 for either), and has no coin slots, calendar, backup RAM or watchdog. So there is
 no `SET.nv`, and its save states are `SET.aes.state`. Games save to the memory
-card, `aes.card` beside the sets: one 2 KiB card for every game, like a player's
-card. A new card is blank (unformatted), as one from MAME. `neogeo_headless` takes
+card, `SET.card` beside the set: a 2 KiB card for each game, so one game's
+saves can't fill another's room (a player's card held several games, and
+filled up). A game with no card yet starts from `aes.card` when there is one
+(the one card every game shared before), else from a blank card (unformatted,
+as one from MAME), which the BIOS formats. `neogeo_headless` takes
 `NEOGEO_MODE=aes`, with an AES option as its BIOS argument. `NEOGEO_CARD=PATH`
 inserts a card: it's read from PATH if the file exists, and written back at the
 end. Without it no card is in, as in MAME. A recompiled window with its set built in
 (`EMBED_ROM`) also carries the AES's default BIOS when `aes.zip` was beside the set
-at the build, so `mode = aes` works there too, with no ZIP. Its `aes.card` and
+at the build, so `mode = aes` works there too, with no ZIP. Its `SET.card` and
 states go beside the program. A folder with `aes.zip` and no `neogeo.zip` builds
 for the AES only: the build's run is an AES run, and the program then runs with
 `mode = aes` (in MVS mode it says so). In AES mode the window title ends in

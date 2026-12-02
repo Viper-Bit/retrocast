@@ -15,6 +15,16 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-03 · Neo Geo AES: a memory card for each game
+- **What**: the AES's card is `SET.card` beside the set, not one `aes.card`
+  for every game (2 KiB fills up: one game's saves could leave no room for
+  another's). A game with no card yet starts from `aes.card` when there is
+  one, so saves made before carry over.
+- **Checked by hand** (before this change): Baseball Stars 2 saves its team
+  and loads it back.
+- **Not checked**: by hand after it; the window only (the headless program
+  takes its card path from `NEOGEO_CARD`).
+
 ## 2026-12-02 · Controls tab P5: docs (#163)
 - **What**: README's Controls section as a short list (setting, gamepads
   by position, players, the settings file's names); `dist/README.txt` and
