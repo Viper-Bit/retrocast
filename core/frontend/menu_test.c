@@ -64,6 +64,27 @@ int main(int argc, char **argv) {
     menu_key(&m, SDLK_DOWN);
     CHECK(m.line[1] == 2);
 
+    /* gamepad buttons by position: Enter, then a pad button; a swap; the guide refused */
+    SDL_GamepadButton pads[12] = {0};
+    pads[0] = SDL_GAMEPAD_BUTTON_EAST, pads[1] = SDL_GAMEPAD_BUTTON_SOUTH;
+    m.pads = pads;
+    m.line[1] = 0;
+    CHECK(!menu_pad(&m, SDL_GAMEPAD_BUTTON_WEST));  /* not waiting: the frontend's */
+    menu_key(&m, SDLK_RETURN);
+    CHECK(menu_pad(&m, SDL_GAMEPAD_BUTTON_WEST) && pads[0] == SDL_GAMEPAD_BUTTON_WEST && !m.listen);
+    CHECK(settings_value(path, NONE, "pad_a", value, sizeof value) && !strcmp(value, "west"));
+    menu_key(&m, SDLK_RETURN), menu_pad(&m, SDL_GAMEPAD_BUTTON_SOUTH);  /* B's: B gets West */
+    CHECK(pads[0] == SDL_GAMEPAD_BUTTON_SOUTH && pads[1] == SDL_GAMEPAD_BUTTON_WEST);
+    CHECK(settings_value(path, NONE, "pad_b", value, sizeof value) && !strcmp(value, "west"));
+    menu_key(&m, SDLK_RETURN), menu_pad(&m, SDL_GAMEPAD_BUTTON_GUIDE);
+    CHECK(pads[0] == SDL_GAMEPAD_BUTTON_SOUTH && strstr(m.status, "system's"));
+    menu_pad_setting(&BUTTONS[2], name, sizeof name);
+    CHECK(!strcmp(name, "pad_button_1"));
+    for (int b = 0; b < SDL_GAMEPAD_BUTTON_MISC1; b++)  /* every name reads back */
+        if (menu_pad_name((SDL_GamepadButton)b)) CHECK(menu_pad_from_name(menu_pad_name((SDL_GamepadButton)b)) == b);
+    CHECK(menu_pad_from_name("guide") == SDL_GAMEPAD_BUTTON_INVALID && menu_pad_from_name("x") == SDL_GAMEPAD_BUTTON_INVALID);
+    m.line[1] = 0;
+
     /* the pad drawn: the picked button outlined in gold around its shape */
     static const PadShape PAD[] = {{0, 0, 0, 100, 50, 4}, PAD_ROUND(PAD_A, 30, 25, 20), PAD_ROUND(PAD_B, 70, 25, 20), {0}};
     m.pad = PAD;

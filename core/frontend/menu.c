@@ -155,6 +155,26 @@ static int rows_in(const Menu *m, int tab) {
     return k == TAB_GAME ? ACTIONS : k == TAB_CONTROLS ? buttons_in(m) : m->count[k == TAB_VIDEO];
 }
 static SDL_Scancode *key_of(const Menu *m, int row) { return &m->keys[SDL_MostSignificantBitIndex32(m->buttons[row].bit)]; }
+static SDL_GamepadButton *pad_of(const Menu *m, int row) { return &m->pads[SDL_MostSignificantBitIndex32(m->buttons[row].bit)]; }
+
+/* Gamepad buttons by position, as the file names them (the guide button: the system's) */
+static const char *const PAD_NAMES[] = {"south", "east", "west", "north", "back", NULL, "start", "leftstick", "rightstick",
+                                        "leftshoulder", "rightshoulder", "dpup", "dpdown", "dpleft", "dpright"};
+static const char *const PAD_SHOWN[] = {"South", "East", "West", "North", "Back", NULL, "Start", "L stick", "R stick",
+                                        "L shoulder", "R shoulder", "D-pad up", "D-pad down", "D-pad left", "D-pad right"};
+const char *menu_pad_name(SDL_GamepadButton b) { return b >= 0 && b < (int)SDL_arraysize(PAD_NAMES) ? PAD_NAMES[b] : NULL; }
+SDL_GamepadButton menu_pad_from_name(const char *name) {
+    for (int i = 0; i < (int)SDL_arraysize(PAD_NAMES); i++)
+        if (PAD_NAMES[i] && !SDL_strcasecmp(name, PAD_NAMES[i])) return (SDL_GamepadButton)i;
+    return SDL_GAMEPAD_BUTTON_INVALID;
+}
+/* As the pad shows it: its face buttons by its brand's labels (A, Cross, ...), the rest by position. */
+static const char *pad_shown(const Menu *m, SDL_GamepadButton b) {
+    static const char *const LABELS[] = {NULL, "A", "B", "X", "Y", "Cross", "Circle", "Square", "Triangle"};
+    const SDL_GamepadButtonLabel l = m->gamepad ? SDL_GetGamepadButtonLabel(m->gamepad, b) : SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN;
+    if (l > 0 && l < (int)SDL_arraysize(LABELS)) return LABELS[l];
+    return b >= 0 && b < (int)SDL_arraysize(PAD_SHOWN) && PAD_SHOWN[b] ? PAD_SHOWN[b] : "-";
+}
 
 /* A rounded rectangle, filled: a fan around its middle, 8 steps a corner. */
 static void round_rect(SDL_Renderer *ren, SDL_FRect f, float r, SDL_Color c) {
@@ -174,21 +194,23 @@ static void round_rect(SDL_Renderer *ren, SDL_FRect f, float r, SDL_Color c) {
     SDL_RenderGeometry(ren, NULL, v, 1 + POINTS, idx, 3 * POINTS);
 }
 
-/* The pad (Menu.pad) fitted into area: the picked bits outlined, the lit ones filled. */
-static void draw_pad(const Menu *m, SDL_Renderer *ren, SDL_FRect area, uint16_t picked, uint16_t lit) {
-    const PadShape *p = m->pad;
+/* A pad fitted into area: the picked bits outlined (at: the first one's
+ * bottom middle, or top with edge 0; x < 0 if none), the lit ones filled; a shape's name from label_of (NULL: none). */
+static void draw_pad(const Menu *m, SDL_Renderer *ren, const PadShape *p, SDL_FRect area, uint16_t picked, uint16_t lit,
+                     const char *(*label_of)(const Menu *m, uint16_t bits), float edge, SDL_FPoint *at) {
+    at->x = -1;
     const float s = SDL_min(area.w / 100, area.h / p[0].h);
     const float ox = area.x + (area.w - 100 * s) / 2, oy = area.y + (area.h - p[0].h * s) / 2, line = SDL_max(2.0f, s * 0.8f);
     const SDL_Color body = {70, 74, 88, 255}, recess = {28, 30, 38, 255}, button = {40, 42, 52, 255},
                     gold = {255, 210, 80, 255}, white = {235, 235, 240, 255}, dark = {20, 20, 24, 255};
     for (int i = 0; p[i].w > 0; i++) {
         const SDL_FRect f = {ox + p[i].x * s, oy + p[i].y * s, p[i].w * s, p[i].h * s};
+        if ((p[i].bits & picked) && at->x < 0) *at = (SDL_FPoint){f.x + f.w / 2, f.y + f.h * edge + (edge ? line : -line)};
         if (p[i].bits & picked) round_rect(ren, (SDL_FRect){f.x - line, f.y - line, f.w + 2 * line, f.h + 2 * line}, p[i].r * s + line, gold);
         round_rect(ren, f, p[i].r * s, i == 0 ? body : !p[i].bits ? recess : p[i].bits & lit ? gold : button);
-        if (p[i].bits & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) continue;  /* arms and sticks: no label */
-        for (int b = 0; p[i].bits && m->buttons[b].label; b++) {  /* its name inside, or its last word ("Button 1": 1), else under */
-            if (m->buttons[b].bit != p[i].bits) continue;
-            const char *label = m->buttons[b].label, *last = SDL_strrchr(label, ' ');
+        const char *label = p[i].bits ? label_of(m, p[i].bits) : NULL;
+        if (label) {  /* its name inside, or its last word ("Button 1": 1), else under */
+            const char *last = SDL_strrchr(label, ' ');
             if (width_of(&small, label) > f.w * 0.85f && last && width_of(&small, last + 1) <= f.w * 0.85f) label = last + 1;
             const float tw = width_of(&small, label);
             const int inside = tw <= f.w * 0.85f && small.pixels <= f.h * 0.9f;
@@ -198,14 +220,41 @@ static void draw_pad(const Menu *m, SDL_Renderer *ren, SDL_FRect area, uint16_t 
     }
 }
 
+/* The console's pad: a button's name (D-pad arms and sticks: none). */
+static const char *console_label(const Menu *m, uint16_t bits) {
+    if (bits & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) return NULL;
+    for (int b = 0; m->buttons[b].label; b++)
+        if (m->buttons[b].bit == bits) return m->buttons[b].label;
+    return NULL;
+}
+/* The player's pad: one modern layout, bits 1 << SDL_GamepadButton, labelled as the pad labels them. */
+#define GB(b) (1u << SDL_GAMEPAD_BUTTON_##b)
+static const PadShape GAMEPAD[] = {{0, 0, 0, 100, 56, 24},
+    PAD_PILL(GB(LEFT_SHOULDER), 22, 4, 22, 5), PAD_PILL(GB(RIGHT_SHOULDER), 78, 4, 22, 5),
+    PAD_ROUND(0, 24, 22, 17), PAD_ROUND(GB(LEFT_STICK), 24, 22, 10), PAD_ROUND(0, 64, 40, 17), PAD_ROUND(GB(RIGHT_STICK), 64, 40, 10),
+    {GB(DPAD_UP), 33, 28.5f, 6, 9, 1.2f}, {GB(DPAD_DOWN), 33, 37.5f, 6, 9, 1.2f},
+    {GB(DPAD_LEFT), 27, 34.5f, 9, 6, 1.2f}, {GB(DPAD_RIGHT), 36, 34.5f, 9, 6, 1.2f},
+    PAD_PILL(GB(BACK), 42, 18, 8, 4), PAD_PILL(GB(START), 58, 18, 8, 4),
+    PAD_ROUND(GB(NORTH), 78, 13, 9), PAD_ROUND(GB(WEST), 70, 21, 9), PAD_ROUND(GB(EAST), 86, 21, 9), PAD_ROUND(GB(SOUTH), 78, 29, 9), {0}};
+static const char *gamepad_label(const Menu *m, uint16_t bits) {
+    const SDL_GamepadButton b = (SDL_GamepadButton)SDL_MostSignificantBitIndex32(bits);
+    if (b >= SDL_GAMEPAD_BUTTON_DPAD_UP || b == SDL_GAMEPAD_BUTTON_LEFT_STICK || b == SDL_GAMEPAD_BUTTON_RIGHT_STICK ||
+        b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) return NULL;  /* shown by where they are */
+    if (b <= SDL_GAMEPAD_BUTTON_NORTH)  /* the pad's own labels; none known: blank (South... won't fit) */
+        return m->gamepad && SDL_GetGamepadButtonLabel(m->gamepad, b) != SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN ? pad_shown(m, b) : NULL;
+    return PAD_SHOWN[b];
+}
+
 /* key_ and the label in lower case, a space as _, * and # as star and hash
  * (# starts a comment in the file): "Button 1" is key_button_1. */
-void menu_key_setting(const PadButton *b, char *out, size_t size) {
-    size_t n = (size_t)SDL_snprintf(out, size, "key_");
+static void setting_name(const char *prefix, const PadButton *b, char *out, size_t size) {
+    size_t n = (size_t)SDL_snprintf(out, size, "%s", prefix);
     for (const char *c = b->label; *c && n + 5 < size; c++)
         n += *c == '*' ? SDL_strlcpy(out + n, "star", size - n) : *c == '#' ? SDL_strlcpy(out + n, "hash", size - n)
              : (out[n] = *c == ' ' ? '_' : (char)SDL_tolower((unsigned char)*c), out[n + 1] = 0, 1);
 }
+void menu_key_setting(const PadButton *b, char *out, size_t size) { setting_name("key_", b, out, size); }
+void menu_pad_setting(const PadButton *b, char *out, size_t size) { setting_name("pad_", b, out, size); }
 
 /* Controls: the row's button on key, written to the file; a button that
  * had the key takes the row's old one (a swap, so no key does two). */
@@ -237,6 +286,38 @@ static void bind(Menu *m, int row, SDL_Scancode key) {
     failed |= settings_set(m->ini, m->system, setting, SDL_GetScancodeName(key));
     if (failed) SDL_snprintf(m->status, sizeof m->status, "Could not write %s", m->ini);
     else SDL_snprintf(m->status, sizeof m->status, "%s: %s%s", m->buttons[row].label, SDL_GetScancodeName(key), also);
+}
+
+/* Controls: the row's button on a gamepad button, the same way (a swap). */
+static void bind_pad(Menu *m, int row, SDL_GamepadButton button) {
+    if (!menu_pad_name(button)) {
+        SDL_snprintf(m->status, sizeof m->status, "That button is the system's: pick another");
+        return;
+    }
+    SDL_GamepadButton *p = pad_of(m, row);
+    char setting[32], also[64] = "";
+    int failed = 0;
+    for (int i = 0; m->buttons[i].label; i++) {
+        SDL_GamepadButton *other = pad_of(m, i);
+        if (i == row || *other != button) continue;
+        *other = *p;
+        menu_pad_setting(&m->buttons[i], setting, sizeof setting);
+        failed |= settings_set(m->ini, m->system, setting, menu_pad_name(*other));
+        SDL_snprintf(also, sizeof also, "; %s now on %s", m->buttons[i].label, pad_shown(m, *other));
+    }
+    *p = button;
+    menu_pad_setting(&m->buttons[row], setting, sizeof setting);
+    failed |= settings_set(m->ini, m->system, setting, menu_pad_name(button));
+    if (failed) SDL_snprintf(m->status, sizeof m->status, "Could not write %s", m->ini);
+    else SDL_snprintf(m->status, sizeof m->status, "%s: %s%s", m->buttons[row].label, pad_shown(m, button), also);
+}
+
+int menu_pad(Menu *m, SDL_GamepadButton button) {
+    if (!m->listen || !m->pads) return 0;
+    const int row = m->listen - 1;
+    m->listen = 0, m->status[0] = 0;
+    bind_pad(m, row, button);
+    return 1;
 }
 static const SettingOption *option_at(const Menu *m, int list, int row) { return &table_of(m, list)[m->index[list][row]]; }
 
@@ -337,8 +418,8 @@ MenuAction menu_key(Menu *m, SDL_Keycode key) {
     if (kind_of(m, m->tab) == TAB_CONTROLS) {
         if (enter) {
             m->listen = *line + 1;
-            SDL_snprintf(m->status, sizeof m->status, "Press a key for %s   (Esc: keep %s)", m->buttons[*line].label,
-                         SDL_GetScancodeName(*key_of(m, *line)));
+            SDL_snprintf(m->status, sizeof m->status, m->pads ? "Press a key or a pad button for %s   (Esc: keep it)"
+                                                              : "Press a key for %s   (Esc: keep it)", m->buttons[*line].label);
         }
         return MENU_NONE;
     }
@@ -443,7 +524,10 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
         }
         const SDL_Color c = i == *line ? gold : white;
         if (controls) {  /* the button, and its key on the right */
-            const char *key = m->listen == i + 1 ? "press a key..." : SDL_GetScancodeName(*key_of(m, i));
+            char both[96];
+            if (m->pads) SDL_snprintf(both, sizeof both, "%s   %s", SDL_GetScancodeName(*key_of(m, i)), pad_shown(m, *pad_of(m, i)));
+            else SDL_strlcpy(both, SDL_GetScancodeName(*key_of(m, i)), sizeof both);
+            const char *key = m->listen == i + 1 ? "press..." : both;
             draw(&text, ren, box.x + pad, ty, m->buttons[i].label, c);
             draw(&text, ren, box.x + pad + list_w - width_of(&text, key), ty, key, c);
             continue;
@@ -494,16 +578,30 @@ void menu_draw(Menu *m, SDL_Renderer *ren) {
     }
     if (drawn) {  /* the picked button outlined, the held ones lit */
         const bool *held = SDL_GetKeyboardState(NULL);
-        uint16_t lit = 0;
+        uint16_t lit = 0, pad_lit = 0;
         for (int i = 0; i < count; i++)
-            if (held[*key_of(m, i)]) lit |= m->buttons[i].bit;
+            if (held[*key_of(m, i)] || (m->pads && m->gamepad && SDL_GetGamepadButton(m->gamepad, *pad_of(m, i))))
+                lit |= m->buttons[i].bit;
+        for (int b = 0; m->gamepad && b < SDL_GAMEPAD_BUTTON_MISC1; b++)
+            if (SDL_GetGamepadButton(m->gamepad, (SDL_GamepadButton)b)) pad_lit |= (uint16_t)(1u << b);
         const float px = box.x + pad + list_w + lh * 0.9f;
         const SDL_FRect area = side ? (SDL_FRect){px, first, box.x + box.w - pad - px, bottom - first}
                                     : (SDL_FRect){box.x + pad, bottom - help_h + lh * 0.3f, box.w - pad * 2, help_h - lh * 0.3f};
-        draw_pad(m, ren, area, m->buttons[*line].bit, lit);
+        /* the console's pad, then the player's under it, one line between the picked buttons */
+        SDL_FRect top = area, under = area;
+        if (m->pads) top.h = area.h * 0.48f, under.y = area.y + area.h * 0.52f, under.h = area.h * 0.48f;
+        SDL_FPoint from = {-1, -1}, to = {-1, -1};
+        draw_pad(m, ren, m->pad, top, m->buttons[*line].bit, lit, console_label, 1, &from);
+        if (m->pads) {
+            draw_pad(m, ren, GAMEPAD, under, (uint16_t)(1u << *pad_of(m, *line)), pad_lit, gamepad_label, 0, &to);
+            if (from.x >= 0 && to.x >= 0) {
+                SDL_SetRenderDrawColor(ren, 255, 210, 80, 220);
+                for (float d = -1; d <= 1; d++) SDL_RenderLine(ren, from.x + d, from.y, to.x + d, to.y);
+            }
+        }
     }
     const char *help = m->status[0] ? m->status
-                       : controls  ? "Up/Down: pick   Enter: set key   Q/E: tab   Esc: back"
+                       : controls  ? "Up/Down: pick   Enter: set key or pad button   Q/E: tab   Esc: back"
                        : list >= 0 ? "Up/Down: pick   Left/Right: change   Q/E: tab   Esc: back"
                                    : "Up/Down: pick   Enter: do   Q/E: tab   Esc: back";
     draw(&small, ren, box.x + pad, box.y + box.h - lh * 0.8f, help, m->status[0] ? gold : dim);

@@ -50,6 +50,12 @@ static SDL_Scancode keymap[12] = {
     SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT,   SDL_SCANCODE_RIGHT,
     SDL_SCANCODE_S,  SDL_SCANCODE_A,    SDL_SCANCODE_Q,      SDL_SCANCODE_W,       /* X Y L R */
 };
+/* and its gamepad button by position (pad_<button>), every pad's */
+static SDL_GamepadButton padmap[12] = {
+    SDL_GAMEPAD_BUTTON_EAST,    SDL_GAMEPAD_BUTTON_SOUTH,     SDL_GAMEPAD_BUTTON_BACK,          SDL_GAMEPAD_BUTTON_START,
+    SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_DPAD_LEFT,     SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
+    SDL_GAMEPAD_BUTTON_NORTH,   SDL_GAMEPAD_BUTTON_WEST,      SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,
+};
 /* a system that does not name its pad's buttons (System.buttons): all of them */
 static const PadButton ALL_BUTTONS[] = {PAD_DIRECTIONS, {PAD_A, "A"}, {PAD_B, "B"}, {PAD_X, "X"}, {PAD_Y, "Y"},
     {PAD_L, "L"}, {PAD_R, "R"}, {PAD_SELECT, "Select"}, {PAD_START, "Start"}, {0, NULL}};
@@ -67,6 +73,13 @@ static uint16_t keyboard_buttons(void) {
 static int setting(const char *key, const char *value) {
     char name[32];
     for (const PadButton *b = sys->buttons ? sys->buttons : ALL_BUTTONS; b->label; b++) {
+        menu_pad_setting(b, name, sizeof name);
+        if (!strcmp(key, name)) {
+            SDL_GamepadButton p = menu_pad_from_name(value);
+            if (p == SDL_GAMEPAD_BUTTON_INVALID) return 0;
+            padmap[SDL_MostSignificantBitIndex32(b->bit)] = p;
+            return 1;
+        }
         menu_key_setting(b, name, sizeof name);
         if (strcmp(key, name)) continue;
         SDL_Scancode s = SDL_GetScancodeFromName(value);
@@ -79,17 +92,9 @@ static int setting(const char *key, const char *value) {
 
 static uint16_t gamepad_buttons(SDL_Gamepad *g) {
     if (!g) return 0;
-    static const struct { SDL_GamepadButton button; uint16_t bit; } map[] = {
-        {SDL_GAMEPAD_BUTTON_EAST, PAD_A},       {SDL_GAMEPAD_BUTTON_SOUTH, PAD_B},
-        {SDL_GAMEPAD_BUTTON_NORTH, PAD_X},      {SDL_GAMEPAD_BUTTON_WEST, PAD_Y},
-        {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, PAD_L}, {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, PAD_R},
-        {SDL_GAMEPAD_BUTTON_BACK, PAD_SELECT},  {SDL_GAMEPAD_BUTTON_START, PAD_START},
-        {SDL_GAMEPAD_BUTTON_DPAD_UP, PAD_UP},   {SDL_GAMEPAD_BUTTON_DPAD_DOWN, PAD_DOWN},
-        {SDL_GAMEPAD_BUTTON_DPAD_LEFT, PAD_LEFT}, {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, PAD_RIGHT},
-    };
     uint16_t b = 0;
-    for (size_t i = 0; i < sizeof map / sizeof *map; i++)
-        if (SDL_GetGamepadButton(g, map[i].button)) b |= map[i].bit;
+    for (int i = 0; i < 12; i++)
+        if (SDL_GetGamepadButton(g, padmap[i])) b |= (uint16_t)(1 << i);
     int x = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTX);
     int y = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTY);
     if (x < -STICK_DEADZONE) b |= PAD_LEFT;
@@ -420,12 +425,15 @@ int main(int argc, char **argv) {
     }
     static uint32_t fb[MAX_W * MAX_H];
     Menu menu = {.heading = heading, .system_name = sys->detector->name, .system = sys->settings, .ini = ini_path,
-                 .choices_now = sys->choices_now, .buttons = sys->buttons ? sys->buttons : ALL_BUTTONS, .pad = sys->pad, .keys = keymap};
+                 .choices_now = sys->choices_now, .buttons = sys->buttons ? sys->buttons : ALL_BUTTONS, .pad = sys->pad, .keys = keymap, .pads = padmap};
     int running = 1, menu_hold = 0;
     while (running && !SDL_GetAtomicInt(&emu.done)) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_EVENT_QUIT) running = 0;
+            menu.gamepad = gamepads[0];
+            if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && menu.open && menu_pad(&menu, (SDL_GamepadButton)e.gbutton.button))
+                continue;  /* the Controls tab took it for a button */
             /* the menu's keys: the keyboard's, or a gamepad's buttons as keys */
             SDL_Keycode code = e.type == SDL_EVENT_KEY_DOWN ? e.key.key
                              : e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? pad_menu_key(&e.gbutton, menu.open) : 0;

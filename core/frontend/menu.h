@@ -2,7 +2,7 @@
  * window's own pixel size, in Roboto (font/, embedded) with stb_truetype.
  * Tabs: Game (resume, states, reset, quit), the system's settings
  * (System.settings, with each one's help), Controls (a keyboard key for each
- * of the pad's buttons, the pad drawn: the picked one outlined, the held ones
+ * of the pad's buttons and its gamepad button, both pads drawn and joined: the picked one outlined, the held ones
  * lit) and Video (the
  * frontend's: settings_options). A change is written to the settings file at
  * once (settings_set; a key as key_<button> = <SDL scancode name>); the file
@@ -32,6 +32,8 @@ typedef struct {
     const PadButton *buttons;         /* the Controls tab's rows */
     const PadShape *pad;              /* and the pad drawn beside them, or NULL */
     SDL_Scancode *keys;               /* player 1's key for each PAD_* bit (by its index): the frontend's, changed here */
+    SDL_GamepadButton *pads;          /* and the gamepad button (by position), or NULL */
+    SDL_Gamepad *gamepad;             /* the frontend's first pad, or NULL: its labels, the buttons held */
     /* the menu's own */
     int open, tab, line[4], top[4];
     int listen;                       /* Controls: the next key is for this row + 1 */
@@ -52,8 +54,17 @@ void menu_refresh(Menu *m);
  * Tab, Page Up/Down) the tab, Enter does (Controls: waits for the
  * button's new key; Esc stops waiting). The action, for the frontend. */
 MenuAction menu_key(Menu *m, SDL_Keycode key);
-/* A button's key in the settings file ("key_start"), into out. */
+/* A gamepad button while open: when the Controls tab waits for a button,
+ * the picked row's (1); else 0 and the frontend takes it as a key. */
+int menu_pad(Menu *m, SDL_GamepadButton button);
+/* A button's key and gamepad button in the settings file ("key_start",
+ * "pad_start"), into out. */
 void menu_key_setting(const PadButton *b, char *out, size_t size);
+void menu_pad_setting(const PadButton *b, char *out, size_t size);
+/* A gamepad button as the file has it ("south", "leftshoulder"), and back
+ * (SDL_GAMEPAD_BUTTON_INVALID: not one a button can take). */
+const char *menu_pad_name(SDL_GamepadButton b);
+SDL_GamepadButton menu_pad_from_name(const char *name);
 /* Over whatever the renderer holds, before SDL_RenderPresent. */
 void menu_draw(Menu *m, SDL_Renderer *ren);
 /* Quitting: the font's textures. */
