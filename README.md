@@ -51,7 +51,7 @@ Details: [docs/architecture.md](docs/architecture.md); plans:
 
 ## Downloads
 [Releases](https://github.com/Viper-Bit/retrocast/releases) have builds for
-Windows (x64, arm64), Linux (x64, arm64; glibc 2.35+) and macOS (arm64):
+Windows (x64, arm64), Linux (x64, arm64; glibc 2.35+) and macOS (arm64 for Apple Silicon, x64 for Intel):
 `retrocast`, which plays a game of any system in the interpreter; per
 system a headless program (`nes_headless`, `gb_headless`, `genesis_headless`,
 `atari2600_headless`, `sms_headless`, `cps1_headless`, `cps2_headless`, `neogeo_headless`, `pce_headless`, `atari7800_headless`, `atari5200_headless`) and a recompiler (`nesrecomp`,

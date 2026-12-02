@@ -8,7 +8,7 @@ No games are included: bring your own legally dumped ROMs and disk images (disk 
 
 ## Downloads
 
-Windows (x64, arm64), Linux (x64, arm64; glibc 2.35+), macOS (Apple Silicon). Each archive has:
+Windows (x64, arm64), Linux (x64, arm64; glibc 2.35+), macOS (Apple Silicon: `macos-arm64`; Intel: `macos-x64`). Each archive has:
 
 - `retrocast` runs the systems with SDL support. It identifies the system from the file, with `--system` available for manual selection.
 - one headless program (`*_headless`: the game without a window, for scripts and checks) and one recompiler (`*recomp`: the game to C) per system; each prints its options when run without arguments:
