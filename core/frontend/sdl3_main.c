@@ -119,6 +119,18 @@ static uint16_t gamepad_buttons(SDL_Gamepad *g) {
     return b;
 }
 
+/* A pad's left stick, -127..127 a way, 0 inside a small dead zone (a
+ * centred stick drifts a little): x, y in the low and the next byte. */
+static unsigned gamepad_stick(SDL_Gamepad *g) {
+    unsigned out = 0;
+    for (int a = 0; g && a < 2; a++) {
+        int v = SDL_GetGamepadAxis(g, a ? SDL_GAMEPAD_AXIS_LEFTY : SDL_GAMEPAD_AXIS_LEFTX) / 256;
+        v = SDL_abs(v) < 12 ? 0 : SDL_clamp(v, -127, 127);
+        out |= (unsigned)(uint8_t)(int8_t)v << (a * 8);
+    }
+    return out;
+}
+
 static void gamepad_event(const SDL_Event *e) {
     if (e->type == SDL_EVENT_GAMEPAD_ADDED) {
         for (int i = 0; i < 4; i++)
@@ -206,7 +218,8 @@ typedef struct {
     uint32_t fb[MAX_W * MAX_H];
     int fb_new;
     char halt[256];           /* why the game stopped (System.halted), or "" */
-    SDL_AtomicInt pads, pads34, reset, quit, done, paused;  /* pads: player 1 | player 2 << 16; pads34: players 3 and 4 */
+    SDL_AtomicInt pads, pads34, reset, quit, done, paused;
+    SDL_AtomicInt sticks, sticks34;  /* InputFrame.stick: x, y bytes of player 1, 2 (3, 4) */  /* pads: player 1 | player 2 << 16; pads34: players 3 and 4 */
     SDL_AudioStream *audio;
     double fps;
     long max_frames;
@@ -235,9 +248,12 @@ static int emu_thread(void *arg) {
             int pads34 = SDL_GetAtomicInt(&u->pads34);
             in.pad[0] = (uint16_t)pads, in.pad[1] = (uint16_t)((unsigned)pads >> 16);
             in.pad[2] = (uint16_t)pads34, in.pad[3] = (uint16_t)((unsigned)pads34 >> 16);
+            const unsigned s12 = (unsigned)SDL_GetAtomicInt(&u->sticks), s34 = (unsigned)SDL_GetAtomicInt(&u->sticks34);
+            for (int p = 0; p < 4; p++)
+                for (int a = 0; a < 2; a++) in.stick[p][a] = (int8_t)((p < 2 ? s12 : s34) >> ((p % 2) * 16 + a * 8));
             in.flags = reset ? INPUT_RESET : 0;
         }
-        if (u->record) input_log_write(u->record, in, info.players);
+        if (u->record) input_log_write(u->record, in, info.players, info.analog);
 
         SDL_LockMutex(u->lock);
         if (in.flags & INPUT_RESET) sys->reset();
@@ -380,7 +396,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     FILE *record_file = NULL;
-    if (record && !(record_file = input_log_create(record, sys->detector->id, info.players))) {
+    if (record && !(record_file = input_log_create(record, sys->detector->id, info.players, info.analog))) {
         SDL_Log("%s: cannot create", record);
         return 1;
     }
@@ -528,6 +544,10 @@ int main(int argc, char **argv) {
         if (menu_hold) pad[0] = pad[1] = pad[2] = pad[3] = 0;
         SDL_SetAtomicInt(&emu.pads, (int)(input_clean(pad[0]) | (unsigned)input_clean(pad[1]) << 16));
         SDL_SetAtomicInt(&emu.pads34, (int)(input_clean(pad[2]) | (unsigned)input_clean(pad[3]) << 16));
+        unsigned stick[4] = {0};
+        for (int i = 0; info.analog && !menu_hold && i < 4; i++) stick[i] = gamepad_stick(gamepads[i]);
+        SDL_SetAtomicInt(&emu.sticks, (int)(stick[0] | stick[1] << 16));
+        SDL_SetAtomicInt(&emu.sticks34, (int)(stick[2] | stick[3] << 16));
 
         SDL_LockMutex(emu.lock);
         const int fresh = emu.fb_new;

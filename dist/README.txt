@@ -88,7 +88,7 @@ PC Engine pad: I = X, II = Z, Run = Enter, Select = Right Shift; Street Fighter
 II' has six buttons: III, IV, V, VI = A, Q, S, W.
 Atari 7800: button 1 = Z, button 2 = X, Reset = Enter, Select = Right Shift,
 Pause = A or S.
-Atari 5200: upper fire = X, lower fire = Z, Start = Enter, Pause = Right Shift,
+Atari 5200 (a gamepad's left stick is analog, as the console's): upper fire = X, lower fire = Z, Start = Enter, Pause = Right Shift,
 * and # = Q and W, Reset = A or S, the keypad's digits = 0-9.
 CPS-1: buttons 1, 2, 3 = Z, X, S (gamepad South, East, North); a coin =
 Right Shift (Back); Start = Enter; Street Fighter II's kicks = A, Q, W;

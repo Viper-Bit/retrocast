@@ -3,8 +3,10 @@
  * padded: "nes", "gb"), then 5 bytes per frame: pad 1 buttons, pad 2
  * buttons (16 bits each, little endian), flags (bit 0: reset before this
  * frame). Version 3 ("RCIN", 3; four-player games): the same with four
- * pads, 9 bytes per frame. Version 1 ("NESI", 1; NES only) had 1 byte per
- * pad; all three load.
+ * pads, 9 bytes per frame. Version 4 ("RCIN", 4; games that read a pad's
+ * stick): four pads of 2 button bytes then the stick's x and y (signed),
+ * then flags, 17 bytes per frame. Version 1 ("NESI", 1; NES only) had 1
+ * byte per pad; all four load.
  * Emulation is deterministic from power-on, so a recording replays exactly. */
 #ifndef CORE_INPUT_LOG_H
 #define CORE_INPUT_LOG_H
@@ -24,7 +26,9 @@ enum {
 };
 enum { INPUT_RESET = 0x01 };
 
-typedef struct { uint16_t pad[4]; uint8_t flags; } InputFrame;  /* players 1-4 */
+/* players 1-4: buttons, flags, and the left stick (-127..127 each way,
+ * right and down positive; 0: centred, or the game doesn't read it) */
+typedef struct { uint16_t pad[4]; uint8_t flags; int8_t stick[4][2]; } InputFrame;
 
 typedef struct {
     InputFrame *frames;
@@ -32,9 +36,10 @@ typedef struct {
     char system[5];  /* who recorded it ("nes" for version 1) */
 } InputLog;
 
-/* pads: 2 (version 2) or 4 (version 3); input_log_write takes the same. */
-FILE *input_log_create(const char *path, const char *system, int pads);  /* writes the header; NULL on error */
-void input_log_write(FILE *f, InputFrame fr, int pads);
+/* pads: 2 (version 2) or 4 (version 3); analog: the sticks too (version 4).
+ * input_log_write takes the same. */
+FILE *input_log_create(const char *path, const char *system, int pads, int analog);  /* writes the header; NULL on error */
+void input_log_write(FILE *f, InputFrame fr, int pads, int analog);
 int input_log_load(const char *path, InputLog *log);  /* 0 ok, -1 error */
 void input_log_free(InputLog *log);
 
