@@ -2,7 +2,7 @@ retrocast is a static recompiler for retro consoles and arcade boards: it transl
 
 Systems: NES and Famicom Disk System (6502), Game Boy and Game Boy Color (SM83), Genesis / Mega Drive (68000 and Z80), Atari 2600 (6507), Master System / Mark III and Game Gear (Z80), Capcom Play System I (68000 and Z80), Capcom Play System II (68000 and Z80), Neo Geo MVS and AES (68000 and Z80), PC Engine / TurboGrafx-16 HuCards (HuC6280), and Atari 7800 and 5200 (6502).
 
-In the window, Esc (or Select+Start on a gamepad) pauses the game and opens a menu: save and load state, reset, quit, and the system's and the window's settings in tabs, saved to the `.ini` at once.
+In the window, Esc (or Select+Start on a gamepad) pauses the game and opens a menu: save and load state, reset, quit, the system's and the window's settings, and the controls, saved to the `.ini` at once. The Controls tab sets each button's key and gamepad button for each player, with the console's pad and yours drawn and joined at the picked button.
 
 No games are included: bring your own legally dumped ROMs and disk images (disk games also need the FDS BIOS, Atari 5200 games the console's BIOS; Game Boy games need no BIOS). CPS-1 games are MAME / FBNeo ZIPs matched by chip CRC. CPS-2 uses named MAME set ZIPs and any required parent ZIPs. QSound games on both boards need `qsound.zip`.
 
