@@ -66,8 +66,9 @@ set ZIP with `retrocast SET.zip`, or run the headless checker with
   at 0x200000 and the BIOS.
   - **Result**: lockstep with the interpreter passed for 3000 frames in 12 sets,
     including SMA, PVC and CMC sets. 61-89% of 68000 clocks ran in generated code.
-  - **Speed**: no faster yet. Generated code makes the same bus accesses as the
-    interpreter, and the 68000 is about a quarter of the run time.
+  - **Speed**: no faster than the interpreter: generated code makes the same bus
+    accesses. Both run 17 to 20 times real time (MAME 0.289's `-bench`: 15 to
+    19 on the same sets); the 68000 and Z80 take most of the time.
   - **Not recompiled**: `kof98`, `sbp`, `kof10th` and the `kf2k3bl`/`kf2k3upl`
     bootlegs, whose cartridges change what the 68000 fetches from the fixed ROM.
 

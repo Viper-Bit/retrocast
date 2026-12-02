@@ -12,8 +12,9 @@ recompiles one (through `-DROMS`, see the
   play (`NAME.misses`); `--diff` compares the whole machine with the
   interpreter after every frame. All 411 HuCards of the No-Intro set ran 1,800
   frames without a difference, a median of 99.999% of their cycles recompiled.
-  About a tenth faster than the interpreter, as the picture and the sound take
-  most of the time. Compiling a game takes up to 90 seconds and 1 GB of memory.
+  Bonk's Adventure runs about 36 times real time recompiled and 27 times
+  interpreted (6,000 frames, gcc). Compiling a game takes up to 90 seconds and
+  1 GB of memory.
 - **HuCards**: up to 1 MB, the 384 KB layout, Street Fighter II's banks and
   Populous' RAM; with or without a copier's header, or with each byte's bits
   reversed. `.7z` and `.zip` files must be unpacked first.
