@@ -2,6 +2,7 @@
  * the Sega Retro wiki and Genesis Plus GX's behaviour, from memory
  * (docs/sources.md); checked by systems/genesis/tests/md_tests.c and the contact
  * sheet of the licensed set, not yet by public test ROMs. */
+#include <stdint.h>
 #include <string.h>
 
 #include "md.h"
@@ -178,12 +179,32 @@ void vdp_port_write(Md *m, uint32_t a, uint16_t v) {
 }
 
 /* ---- drawing ---- */
-/* A pixel as the layers give it: bit 7 priority, bits 5-4 palette, 3-0 colour (0: transparent). */
-static uint8_t tile_px(const Vdp *d, uint16_t e, int x, int y) {
-    if (e & 0x0800) x ^= 7;
+/* A tile row's 8 pixels as decode_row gives them, kept while the next pixel
+ * is in the same row of the same name table entry. */
+typedef struct { uint32_t key; uint8_t px[8]; } Row;
+
+/* Row y of name table entry e (flips applied), x 0-7, from its 4 bytes. A
+ * pixel as the layers give it: bit 7 priority, bits 5-4 palette, 3-0 colour
+ * (0: transparent). */
+static void decode_row(const Vdp *d, uint16_t e, int y, uint8_t px[8]) {
     if (e & 0x1000) y ^= 7;
-    uint8_t b = d->vram[((e & 0x7FF) * 32 + y * 4 + (x >> 1)) & 0xFFFF];
-    return (uint8_t)((e >> 8 & 0x80) | (e >> 9 & 0x30) | (x & 1 ? b & 0xF : b >> 4));
+    uint32_t at = (e & 0x7FFu) * 32 + (uint32_t)y * 4;
+    uint8_t high = (uint8_t)((e >> 8 & 0x80) | (e >> 9 & 0x30));
+    for (int k = 0; k < 4; k++) {
+        uint8_t b = d->vram[(at + (uint32_t)k) & 0xFFFF];
+        int x = e & 0x0800 ? 7 - 2 * k : 2 * k, step = e & 0x0800 ? -1 : 1;
+        px[x] = (uint8_t)(high | b >> 4);
+        px[x + step] = (uint8_t)(high | (b & 0xF));
+    }
+}
+
+static const uint8_t *tile_row(const Vdp *d, Row *r, uint16_t e, int y) {
+    uint32_t key = (uint32_t)e << 3 | (uint32_t)y;
+    if (r->key != key) {
+        r->key = key;
+        decode_row(d, e, y, r->px);
+    }
+    return r->px;
 }
 
 static int cells(int code) { return code == 3 ? 128 : code == 1 ? 64 : 32; }  /* 2 is not valid: 32 */
@@ -194,11 +215,17 @@ static void plane(const Md *m, int line, int b, uint8_t *out, int w) {
     uint32_t nt = b ? (uint32_t)(R(4) & 7) << 13 : (uint32_t)(R(2) & 0x38) << 10;
     int hl = (R(11) & 3) == 0 ? 0 : (R(11) & 3) == 2 ? line & ~7 : (R(11) & 3) == 3 ? line : line & 7;
     int hs = vram16(d, ((uint32_t)(R(13) & 0x3F) << 10) + (uint32_t)hl * 4 + (uint32_t)b * 2) & 0x3FF;
-    for (int x = 0; x < w; x++) {
+    for (int x = 0; x < w;) {  /* a run of pixels from one tile row */
         /* per 2-cell column of the screen. shortcut: the partly shown column of a fine scroll is not special */
         int vs = d->vsram[R(11) & 4 ? (x >> 4) * 2 + b : b] & 0x3FF;
         int px = (x - hs) & (pw * 8 - 1), py = (line + vs) & (ph * 8 - 1);
-        out[x] = tile_px(d, vram16(d, nt + (uint32_t)((py >> 3) * pw + (px >> 3)) * 2), px & 7, py & 7);
+        uint8_t row[8];
+        decode_row(d, vram16(d, nt + (uint32_t)((py >> 3) * pw + (px >> 3)) * 2), py & 7, row);
+        int n = 8 - (px & 7);
+        if (R(11) & 4 && n > 16 - (x & 15)) n = 16 - (x & 15);  /* the next column's scroll */
+        if (n > w - x) n = w - x;
+        memcpy(out + x, row + (px & 7), (size_t)n);
+        x += n;
     }
 }
 
@@ -208,9 +235,10 @@ static void window(const Md *m, int line, uint8_t *a, int w) {
     int all = R(18) & 0x80 ? line >= wv : line < wv;
     uint32_t nt = h40(m) ? (uint32_t)(R(3) & 0x3C) << 10 : (uint32_t)(R(3) & 0x3E) << 10;
     int ww = h40(m) ? 64 : 32;
+    Row r = {UINT32_MAX, {0}};
     for (int x = 0; x < w; x++)
         if (all || (R(17) & 0x80 ? x >= wh : x < wh))
-            a[x] = tile_px(d, vram16(d, nt + (uint32_t)((line >> 3) * ww + (x >> 3)) * 2), x & 7, line & 7);
+            a[x] = tile_row(d, &r, vram16(d, nt + (uint32_t)((line >> 3) * ww + (x >> 3)) * 2), line & 7)[x & 7];
 }
 
 static void sprites(Md *m, int line, uint8_t *out, int w) {
@@ -231,12 +259,13 @@ static void sprites(Md *m, int line, uint8_t *out, int w) {
             else shown = 1;
             int row = line - y;
             if (attr & 0x1000) row = hc * 8 - 1 - row;
+            Row r = {UINT32_MAX, {0}};
             for (int i = 0; i < wc * 8; i++) {
                 if (dots-- <= 0) { d->spr_status |= 0x40; return; }
                 int col = attr & 0x0800 ? wc * 8 - 1 - i : i, sx = x - 128 + i;
                 if (masked || sx < 0 || sx >= w) continue;
                 uint16_t t = (uint16_t)((attr & 0xF800) | ((attr + (col >> 3) * hc + (row >> 3)) & 0x7FF));
-                uint8_t p = tile_px(d, t & 0xE7FF, col & 7, row & 7);  /* flips already applied */
+                uint8_t p = tile_row(d, &r, t & 0xE7FF, row & 7)[col & 7];  /* flips already applied */
                 if (!(p & 0xF)) continue;
                 if (out[sx] & 0xF) d->spr_status |= 0x20;  /* the first sprite in the list stays in front */
                 else out[sx] = p;
@@ -248,7 +277,7 @@ static void sprites(Md *m, int line, uint8_t *out, int w) {
 }
 
 /* shortcut: a linear DAC; the console's levels are not evenly spaced */
-static uint32_t rgb(uint16_t c, int shade) {  /* shade 0 shadow, 1 normal, 2 highlight */
+static uint32_t level_rgb(uint16_t c, int shade) {  /* shade 0 shadow, 1 normal, 2 highlight */
     uint32_t out = 0;
     for (int i = 0; i < 3; i++) {
         unsigned v = c >> (1 + 4 * i) & 7;
@@ -256,6 +285,15 @@ static uint32_t rgb(uint16_t c, int shade) {  /* shade 0 shadow, 1 normal, 2 hig
         out |= v << (16 - 8 * i);
     }
     return out;
+}
+
+static uint32_t rgb(uint16_t c, int shade) {
+    static uint32_t table[3][512];  /* level_rgb of each 9-bit colour, worked out once */
+    if (!table[1][511])
+        for (int s = 0; s < 3; s++)
+            for (unsigned i = 0; i < 512; i++)
+                table[s][i] = level_rgb((uint16_t)((i & 7) << 1 | (i >> 3 & 7) << 5 | (i >> 6) << 9), s);
+    return table[shade][(c >> 1 & 7) | (c >> 5 & 7) << 3 | (c >> 9 & 7) << 6];
 }
 
 static void draw_line(Md *m, int line) {
@@ -273,6 +311,18 @@ static void draw_line(Md *m, int line) {
     window(m, line, a, w);
     sprites(m, line, s, w);
     int sh = R(12) & 8;
+    if (!sh) {  /* no shadow or highlight: this line's 64 colours, looked up once */
+        uint32_t color[64];
+        for (int i = 0; i < 64; i++) color[i] = rgb(d->cram[i], 1);
+        for (int x = 0; x < w; x++) {
+            uint8_t A = a[x], B = b[x], S = s[x];
+            uint8_t top = S & 0xF && S & 0x80 ? S : A & 0xF && A & 0x80 ? A : B & 0xF && B & 0x80 ? B
+                        : S & 0xF ? S : A & 0xF ? A : B & 0xF ? B : bg;
+            if (x < 8 && (R(0) & 0x20)) top = bg;  /* the left column blanked */
+            out[x] = color[top & 0x3F];
+        }
+        return;
+    }
     for (int x = 0; x < w; x++) {
         uint8_t A = a[x], B = b[x], S = s[x];
         int op = sh && (S & 0x3E) == 0x3E ? S & 0x3F : 0;  /* palette 3, colours 14 and 15: highlight, shadow */

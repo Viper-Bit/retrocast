@@ -5,6 +5,21 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-02 · Speed
+- **What changed**: the planes are drawn a run of pixels at a time, each
+  tile row decoded once from its 4 bytes (it was read again for every
+  pixel, with its name table entry); window and sprite rows are kept
+  while the next pixel is in the same one; colours come from a table of
+  the 512 colours in each shade, and a line without shadow or highlight
+  looks up its 64 once.
+- **Same output**: 300 random games of the folder ran 1,500 frames on
+  `main` and on this change, every frame and the whole sound hashed: all
+  300 are the same.
+- **Speed**: the median game runs 1.61 times as fast. Sonic 2 from 11.9
+  to 19.1 times real time, Streets of Rage 2 from 12.4 to 20.2; drawing
+  went from 60% of the time to 35%, the rest is mostly the 68000 and Z80.
+- **Not checked**: MSVC, the window.
+
 ## 2026-11-23 · 68000 MOVE.L address errors (C2)
 - **SingleStepTests m68000** (`cpu/m68k/m68k_tests.c`, the same pinned
   corpus as below): MOVE.l now passes 2,500 of 2,500, and no other family
