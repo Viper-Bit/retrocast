@@ -1,6 +1,6 @@
 # Build and test the systems a change touches (tools/ci_systems.py: a
 # system's own folders and its CPU's (cpu/<cpu>/) select it, shared code
-# selects every system, docs none), each with GCC, Clang and MSVC,
+# selects every system, docs none), each with GCC, Clang, MSVC and MinGW-w64 GCC,
 # warnings as errors. Test data (public test ROMs, nestest, SingleStepTests
 # 2A03, sm83, z80, m68000 and huc6280) is fetched once per version of tests/fetch_test_roms.py and
 # kept in the Actions cache; it is never committed. No game ROMs: the tests of recompiled
@@ -107,11 +107,12 @@ jobs:
       fail-fast: false
       matrix:
         system: ${{ fromJSON(needs.changes.outputs.systems) }}
-        cc: [gcc, clang, cl]
+        cc: [gcc, clang, cl, mingw]
         include:
           - {cc: gcc, os: ubuntu-latest}
           - {cc: clang, os: ubuntu-latest}
           - {cc: cl, os: windows-latest}
+          - {cc: mingw, os: windows-latest}   # GCC on Windows: the only one that checks the _WIN32 code with GCC's warnings
     runs-on: ${{ matrix.os }}
     env:
       RETROCAST_STRICT: "1"   # a program the build should have made fails the tests, not skips them
@@ -137,8 +138,26 @@ jobs:
           sudo apt-get update && sudo apt-get install -y ninja-build
           cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DFRONTEND=OFF -DWERROR=ON -DTESTS=ON -DSYSTEMS=${{ matrix.system }}
           cmake --build build
+      - name: MinGW-w64 GCC (Windows)
+        if: matrix.cc == 'mingw'
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
+      - name: Configure and build (Windows, MinGW-w64 GCC)
+        if: matrix.cc == 'mingw'
+        shell: pwsh
+        # its bin on PATH for the steps after too: the tests run the programs, which need its runtime DLLs
+        run: |
+          $bin = "${{ steps.msys2.outputs.msys2-location }}/ucrt64/bin"
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          $env:PATH = "$bin;$env:PATH"
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DFRONTEND=OFF -DWERROR=ON -DTESTS=ON -DSYSTEMS=${{ matrix.system }}
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build build
       - name: Configure and build (Windows, MSVC)
-        if: runner.os == 'Windows'
+        if: matrix.cc == 'cl'
         shell: cmd
         # MSVC environment from Visual Studio itself (vswhere ships with it)
         run: |
