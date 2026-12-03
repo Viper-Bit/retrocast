@@ -1,3 +1,5 @@
+<img src="core/frontend/icon/retrocast-256.png" alt="" width="96" align="right">
+
 # retrocast
 
 [![ci](https://github.com/Viper-Bit/retrocast/actions/workflows/ci.yml/badge.svg)](https://github.com/Viper-Bit/retrocast/actions/workflows/ci.yml)

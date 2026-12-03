@@ -424,6 +424,15 @@ int main(int argc, char **argv) {
         SDL_Log("window: %s", SDL_GetError());
         return 1;
     }
+    {   /* the title bar's and taskbar's icon (core/frontend/icon, embedded by CMakeLists.txt) */
+        extern const unsigned char window_icon[];
+        extern const unsigned window_icon_size;
+        SDL_Surface *icon = SDL_LoadPNG_IO(SDL_IOFromConstMem(window_icon, window_icon_size), true);
+        if (icon) {
+            SDL_SetWindowIcon(win, icon);
+            SDL_DestroySurface(icon);
+        }
+    }
     /* vsync, so scrolling does not tear; the pacing below (60.1 Hz, PAL 50 Hz)
      * still sets the speed. Not on displays slower than the game: waiting for
      * them would slow it down.

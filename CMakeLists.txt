@@ -52,14 +52,23 @@ if(FRONTEND)
     # A game window (no console window on Windows) for the systems listed
     # (core/frontend/system.h: each systems/<sys>/frontend.c exports
     # <sys>_system; system_list is written here).
-    # The menu's font (core/frontend/font, tools/gen/menu_font.py) as a C array
-    set(menu_font ${CMAKE_SOURCE_DIR}/core/frontend/font/Roboto-Menu.ttf)
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${menu_font})
-    file(READ ${menu_font} hex HEX)
-    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," hex "${hex}")
-    string(REGEX REPLACE "((0x..,){32})" "\\1\n" hex "${hex}")
-    file(CONFIGURE OUTPUT ${GEN_DIR}/menu_font.c
-         CONTENT "const unsigned char menu_font[] = {\n${hex}};\n")
+    # The menu's font (core/frontend/font, tools/gen/menu_font.py) and the
+    # window's icon (core/frontend/icon, tools/gen/icon.py) as C arrays
+    function(embed_file path name)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${path})
+        file(READ ${path} hex HEX)
+        file(SIZE ${path} size)
+        string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," hex "${hex}")
+        string(REGEX REPLACE "((0x..,){32})" "\\1\n" hex "${hex}")
+        file(CONFIGURE OUTPUT ${GEN_DIR}/${name}.c
+             CONTENT "const unsigned char ${name}[] = {\n${hex}};\nconst unsigned ${name}_size = ${size};\n")
+    endfunction()
+    embed_file(${CMAKE_SOURCE_DIR}/core/frontend/font/Roboto-Menu.ttf menu_font)
+    embed_file(${CMAKE_SOURCE_DIR}/core/frontend/icon/retrocast-64.png window_icon)
+    if(WIN32)
+        enable_language(RC)  # the programs' icon in Explorer and the taskbar
+        set(program_icon ${CMAKE_SOURCE_DIR}/core/frontend/icon/retrocast.rc)
+    endif()
     function(frontend_window target)
         set(list ${GEN_DIR}/system_list_${target}.c)
         set(text "#include \"system.h\"
@@ -75,7 +84,7 @@ if(FRONTEND)
         file(CONFIGURE OUTPUT ${list} CONTENT "${text}")
         add_executable(${target} WIN32 ${CMAKE_SOURCE_DIR}/core/frontend/sdl3_main.c
             ${CMAKE_SOURCE_DIR}/core/frontend/settings.c ${CMAKE_SOURCE_DIR}/core/frontend/tv_frame.c
-            ${CMAKE_SOURCE_DIR}/core/frontend/menu.c ${GEN_DIR}/menu_font.c ${list})
+            ${CMAKE_SOURCE_DIR}/core/frontend/menu.c ${GEN_DIR}/menu_font.c ${GEN_DIR}/window_icon.c ${program_icon} ${list})
         target_include_directories(${target} PRIVATE ${CMAKE_SOURCE_DIR}/core/frontend)
         target_compile_definitions(${target} PRIVATE APP_NAME="${target}")
         target_link_libraries(${target} PRIVATE core SDL3::SDL3-static)

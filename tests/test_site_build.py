@@ -46,6 +46,10 @@ class SiteBuild(unittest.TestCase):
         self.assertIn("NES / Famicom", home)
         self.assertIn("1 of 1 play", home)
         self.assertIn("0 of 1 play", home)
+        self.assertIn('href="favicon.svg"', home)
+        self.assertIn('href="../favicon.svg"', self.read("cps1", "index.html"))
+        for f in ("favicon.svg", "favicon.png"):
+            self.assertTrue(os.path.exists(os.path.join(self.out, f)), f)
         for s in ("cps1", "nes"):
             self.assertTrue(os.path.exists(os.path.join(self.out, s, "index.html")))
             self.assertEqual(json.loads(self.read("data", s + ".json"))["system"], s)
