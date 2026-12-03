@@ -1,5 +1,35 @@
 # Atari 5200 P3 verification
 
+## GTIA writes and font fetches within a line
+
+A line was drawn whole at cycle 8, with GTIA's registers and the font as they
+were then: a write later in the line counted from the next one. Two artifacts
+came of it. Rescue on Fractalus!: one row at the top of the dashboard in a
+colour the display list interrupt changes around it. Pitfall!: blue dots along
+the top of the trees: its interrupt sets CHBASE on cycle 11 of the trees' first
+line, after our fetch; on the chip the font bytes of that line come from cycle
+21 on (Altirra Hardware Reference Manual 4.14), so the line is the trees'.
+
+Now `a52_antic_line` (cycle 8) prepares the line and `a52_antic_draw` draws it
+as the beam goes: up to a GTIA write's pixel before it lands (Table 18: colours
+from colour clock 2c-1, PRIOR 2c, sprite images 2c+1, positions and sizes 2c+3)
+and to the end at the line's end. A character line's font bytes are fetched at
+their cycles (3 after each name), before a write to CHBASE or CHACTL and as the
+beam reaches them. Save states are version 5.
+
+- **`atari5200_machine`**: a colour written on cycle 66 shows from pixel 198
+  (fails with the colour delay changed); a CHBASE written on cycle 11 is the
+  line's font (fails with the font fetched at cycle 8).
+- **Fractalus**: the teal row gone. **Pitfall!**: the first row of the trees
+  only the trees' colours; against MAME 99.3% of pixels (98.6%). Pole Position
+  and Fractalus as before; Decathlon's band under the crowd one row nearer
+  MAME's.
+- **The 181 cartridges**, against main: 4 jams and 1 blank on both; 65 last
+  frames differ.
+- **Not checked**: Pitfall!'s third scene (a dot above the scorpion that hurts
+  Harry, seen by hand): sprite positions written within a line now land at
+  their pixel, which may be it; by hand in the window.
+
 ## The keypad scan as POKEY's
 
 Pitfall! would not start: it reads KBCODE and waits for $19 while SKSTAT says

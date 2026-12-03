@@ -25,9 +25,11 @@ static void video_setup(unsigned instruction) {
     machine.gtia.reg[0x18] = 0x32;
 }
 
-static unsigned video_line(unsigned row) {
-    return a52_antic_line(&machine.video, &machine.gtia, A52_FIRST_LINE + row,
-                          video_read, machine.ram, 15, &machine.cpu.nmi);
+static unsigned video_line(unsigned row) { /* the line's fetches, then all of its pixels */
+    unsigned clocks = a52_antic_line(&machine.video, &machine.gtia, A52_FIRST_LINE + row,
+                                     video_read, machine.ram, 15, &machine.cpu.nmi);
+    a52_antic_draw(&machine.video, &machine.gtia, video_read, machine.ram, A52_WIDTH);
+    return clocks;
 }
 
 static int mode3_descenders(void) {
@@ -203,6 +205,36 @@ static int special_modes(void) {
     return 0;
 }
 
+/* A colour written in the middle of a line shows from its colour clock on
+ * (Altirra Hardware Reference Manual, Table 18: a write on cycle c from 2c-1). */
+static int midline_colour(void) {
+    CHECK(a52_init(&machine, rom, 8192, bios, sizeof bios) == 0);
+    machine.gtia.reg[0x1a] = 0x10;
+    (void)a52_antic_line(&machine.video, &machine.gtia, A52_FIRST_LINE, video_read, machine.ram, 15, &machine.cpu.nmi);
+    memset(machine.steal, 0, sizeof machine.steal);
+    machine.cpu.bus_pending = 0, machine.wsync = 0, machine.line = A52_FIRST_LINE, machine.cycle = 65;
+    cpu_write(&machine.cpu, 0xc01a, 0x44); /* lands on cycle 66: colour clock 131, pixel (131 - 32) * 2 */
+    a52_antic_draw(&machine.video, &machine.gtia, video_read, machine.ram, A52_WIDTH);
+    CHECK(machine.video.frame[0][197] == 0x10 && machine.video.frame[0][198] == 0x44);
+    CHECK(machine.video.frame[0][0] == 0x10 && machine.video.frame[0][A52_WIDTH - 1] == 0x44);
+    return 0;
+}
+
+/* A character line's font bytes come from cycle 21 on (normal width): a CHBASE
+ * written after the line starts (cycle 8) but before them is the line's. */
+static int late_chbase(void) {
+    video_setup(2);
+    machine.ram[0x300] = 1;                         /* character 1 */
+    machine.ram[0x400 + 8] = 0x00;                  /* its row 0 in the font at $0400 */
+    machine.ram[0x800 + 8] = 0xff;                  /* and at $0800 */
+    (void)a52_antic_line(&machine.video, &machine.gtia, A52_FIRST_LINE, video_read, machine.ram, 15, &machine.cpu.nmi);
+    a52_antic_fetch(&machine.video, video_read, machine.ram, 11); /* cycle 11: none fetched yet */
+    machine.video.reg[9] = 8;
+    a52_antic_draw(&machine.video, &machine.gtia, video_read, machine.ram, A52_WIDTH);
+    CHECK(machine.video.frame[0][32] == 0x3e);      /* lit: the new font's */
+    return 0;
+}
+
 /* Rows 8 and 9 of a glyph in modes 2 and 3 show nothing, but for mode 3's descenders. */
 static int blank_rows(void) {
     for (unsigned mode = 2; mode <= 3; ++mode) {
@@ -308,6 +340,8 @@ int main(void) {
     regressions |= dma_halts_writes();
     regressions |= recompiler_fetch_guards();
     regressions |= dma_cycles();
+    regressions |= midline_colour();
+    regressions |= late_chbase();
     if (regressions) return 1;
     CHECK(a52_init(&machine, rom, 8192, NULL, 0) != 0);
     CHECK(a52_init(&machine, rom, 8193, bios, sizeof bios) != 0);
