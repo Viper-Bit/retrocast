@@ -1,5 +1,17 @@
 # Atari 7800 verification log
 
+## Headerless dumps
+
+No-Intro's 7800 set is headerless `.bin`, which scored 10 (below the 30 a
+file needs) and was refused. A dump whose last page has the bytes the BIOS
+checks for 7800 mode ($FFF8 = $FF, $FFF9 = $47-$F7 by 16) now scores 60, in
+`detect.c` and `cmake/detect_system.cmake`. `system_detect` over the set: 119
+of 124 games found (before: none); Double Dragon (both), Rampage, the High
+Score Cartridge and the Pole Position II beta don't carry those bytes and
+still need `.a78`. The 848 2600 dumps detect as before (804 as 2600, 44
+refused; none taken for a 7800). `tests/test_detect.py` (all systems) passes
+with a headerless case and one signed below $4000.
+
 ## A7800's palettes
 
 The colours are now A7800's (the 7800 community's reference build of MAME's

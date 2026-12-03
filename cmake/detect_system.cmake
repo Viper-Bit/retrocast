@@ -266,13 +266,19 @@ function(detect_system file out)
             endif()
         endif()
     endif()
-    # Atari 7800: the A78 header; without one, whole 4 KB pages, .a78 decides
+    # Atari 7800: the A78 header; without one, whole 4 KB pages: 60 with the
+    # BIOS's 7800-mode bytes ($FFF8 = $FF, $FFF9 = $47-$F7 by 16), else .a78 decides
     if(size GREATER_EQUAL 128 AND head MATCHES "^..415441524937383030")
         set(a78 100)
     elseif(size GREATER 0 AND size LESS_EQUAL 4194304)
         math(EXPR rest "${size} % 4096")
         if(rest EQUAL 0)
             set(a78 10)
+            math(EXPR at "${size} - 8")
+            file(READ "${file}" sig OFFSET ${at} LIMIT 2 HEX)
+            if(sig MATCHES "^ff[4-9a-f]7$")
+                set(a78 60)
+            endif()
         endif()
     endif()
     # Atari 5200: a CART header with a 5200 mapper; without one, a cartridge
