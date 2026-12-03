@@ -15,6 +15,18 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-04 · NES and Game Boy docs on the template
+- Their READMEs follow `docs/templates.md`; settings are tables.
+- The roadmaps' milestone write-ups (M0-M11 and the speed passes; G1-G6)
+  moved word for word to `docs/milestones.md`; the roadmaps are now
+  *Remaining*, built only from the open items those write-ups and the
+  READMEs state, then *Done*, one row per milestone.
+- The NES mapper table moved from the README to `docs/compatibility.md`.
+  The release notes' links follow it (`nes/docs/compatibility.md`,
+  `gb/README.md#known-gaps`).
+- No link points to a removed anchor. `test_docs_facts` and
+  `test_release_docs` pass.
+
 ## 2026-12-04 · Atari 5200, Atari 7800, Master System, Genesis docs on the template
 - Their READMEs and roadmaps follow `docs/templates.md`: a status table,
   then Playing, Controls and settings, Recompiling, Known gaps, Docs; the
