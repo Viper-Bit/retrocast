@@ -126,6 +126,8 @@ CASES = [  # file name, bytes, expected id (None: refused)
     ("game.sms", pce(banks=4), "sms"),
     ("signed.bin", a78(), "a78"),
     ("raw.a78", bytes(4096), "a78"),
+    ("headerless.bin", bytes(16384 - 8) + bytes([0xff, 0xc7]) + bytes(6), "a78"),  # No-Intro's 7800 dumps
+    ("not7800.bin", bytes(16384 - 8) + bytes([0xff, 0x37]) + bytes(6), None),  # signed from $3000: no
     ("banked.a78", bytes(131072), "a78"),
     ("odd.a78", bytes(4095), None),
     ("raw.a52", bytes(4096), "a52"),
