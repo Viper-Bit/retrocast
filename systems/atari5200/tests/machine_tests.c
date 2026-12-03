@@ -281,6 +281,39 @@ static int input(void) {
     CHECK(cpu_read(&machine.cpu, 0xd400) == 0x5a);
     CHECK(cpu_read(&machine.cpu, 0xe808) == 0 && cpu_read(&machine.cpu, 0xe80f) == 0xff);
     CHECK(cpu_read(&machine.cpu, 0xc010) == 1);
+    /* VCOUNT takes the next line's value from cycle 111, $83 for that one cycle of the last line. */
+    memset(machine.steal, 0, sizeof machine.steal);
+    machine.wsync = 0, machine.line = 11, machine.cycle = 110; /* the read takes cycle 110 */
+    CHECK(cpu_read(&machine.cpu, 0xd40b) == 5);
+    machine.line = 11, machine.cycle = 111;
+    CHECK(cpu_read(&machine.cpu, 0xd40b) == 6);
+    machine.line = A52_LINES - 1, machine.cycle = 111;
+    CHECK(cpu_read(&machine.cpu, 0xd40b) == 0x83);
+    machine.line = A52_LINES - 1, machine.cycle = 112;
+    CHECK(cpu_read(&machine.cpu, 0xd40b) == 0);
+    /* POTGO starts the scan: a POT counts up a line until its stick, ALLPOT has the bits still counting. */
+    {
+        A52Pad pot_pads[4] = {{3, 200, 0, 0, 0}, {3, 3, 0, 0, 0}, {3, 3, 0, 0, 0}, {3, 3, 0, 0, 0}};
+        a52_input(&machine, pot_pads);
+        machine.line = 20, machine.cycle = 0;
+        cpu_write(&machine.cpu, 0xe80f, 3); /* the scan's clock runs */
+        cpu_write(&machine.cpu, 0xe80b, 0);
+        for (int lines = 0; lines < 5; ++lines) {
+            unsigned before = machine.line;
+            while (machine.line == before) (void)cpu_read(&machine.cpu, 0x10);
+        }
+        CHECK(cpu_read(&machine.cpu, 0xe800) == 3 && cpu_read(&machine.cpu, 0xe801) == 5);
+        CHECK(cpu_read(&machine.cpu, 0xe808) == 0x02); /* only POT1 (200) still counting */
+        for (int lines = 0; lines < 230; ++lines) {
+            unsigned before = machine.line;
+            while (machine.line == before) (void)cpu_read(&machine.cpu, 0x10);
+        }
+        CHECK(cpu_read(&machine.cpu, 0xe801) == 200 && cpu_read(&machine.cpu, 0xe808) == 0);
+        const A52Pad rest = {A52_POT_CENTER, A52_POT_CENTER, 0, 0, 0};
+        const A52Pad rest_pads[4] = {rest, rest, rest, rest};
+        a52_input(&machine, rest_pads);
+        machine.line = 0, machine.cycle = 0; /* a whole frame for the checks below */
+    }
     A52Pad pads[4] = {{A52_POT_MIN, A52_POT_MAX, 1, 0, 0x39}, {A52_POT_CENTER, A52_POT_CENTER, 0, 1, 0},
                       {A52_POT_CENTER, A52_POT_CENTER, 0, 0, 0}, {A52_POT_CENTER, A52_POT_CENTER, 0, 0, 0}};
     a52_input(&machine, pads);
