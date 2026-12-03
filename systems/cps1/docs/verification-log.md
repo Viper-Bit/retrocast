@@ -5,6 +5,13 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-04 · Docs on the template
+- README rewritten to the system template (status table, playing, controls, recompiling, known gaps); roadmap rewritten with *Remaining* in order of importance and *Done*.
+- Remaining holds only the open items the docs already stated; to be redone against MAME.
+- Every relative link in the README and roadmap checked to resolve to a file and heading.
+
+Docs: [README](../README.md), [roadmap](roadmap.md)
+
 ## 2026-12-02 · speed
 
 - **What changed**: scroll layers are drawn a tile row at a time (a table
