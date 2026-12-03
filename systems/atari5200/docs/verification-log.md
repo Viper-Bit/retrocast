@@ -1,5 +1,22 @@
 # Atari 5200 P3 verification
 
+## The floating bus and the sticks' power
+
+From the Altirra Hardware Reference Manual, 13.2 and 13.3: a read where nothing
+answers ($D000-D3FF, $D500-E7FF, $F000-F7FF and ANTIC's write-only registers)
+returns the last value on the bus, not $FF; and with CONSOL bit 2 clear the
+sticks have no power, so every POT reads 228.
+
+- **`atari5200_machine`**: POT reads 228 until CONSOL bit 2 is set, then the
+  stick; $D000, $F000 and $D400 read the byte read before them.
+- **All 181 cartridges**, 1,200 frames of scripted play against `main`: jams
+  from 4 to 2 (Atari PAM Diagnostics v2.0 and Gorf now run; Gorf's last frame
+  is still blank), the same one blank picture. 26 last frames differ, all in
+  attract or demo play (Centipede, Defender, Missile Command, Robotron 2084,
+  Xevious, Galaxian kiosk and prototypes); none looked broken.
+
+Not checked: these games played with a stick in the window.
+
 ## GTIA writes and font fetches within a line
 
 A line was drawn whole at cycle 8, with GTIA's registers and the font as they

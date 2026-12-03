@@ -273,7 +273,12 @@ static int input(void) {
     memset(cart, 0x02, sizeof cart); /* the CPU jams: only the machine runs */
     memset(bios, 0x02, sizeof bios);
     CHECK(a52_init(&machine, cart, sizeof cart, bios, sizeof bios) == 0);
+    CHECK(cpu_read(&machine.cpu, 0xe800) == 228); /* CONSOL bit 2 off: the sticks have no power */
+    cpu_write(&machine.cpu, 0xc01f, 4);
     CHECK(cpu_read(&machine.cpu, 0xe800) == A52_POT_CENTER && cpu_read(&machine.cpu, 0xe807) == A52_POT_CENTER);
+    machine.ram[0x10] = 0x5a; /* nothing drives the bus: the last value on it */
+    CHECK(cpu_read(&machine.cpu, 0x10) == 0x5a && cpu_read(&machine.cpu, 0xd000) == 0x5a && cpu_read(&machine.cpu, 0xf000) == 0x5a);
+    CHECK(cpu_read(&machine.cpu, 0xd400) == 0x5a);
     CHECK(cpu_read(&machine.cpu, 0xe808) == 0 && cpu_read(&machine.cpu, 0xe80f) == 0xff);
     CHECK(cpu_read(&machine.cpu, 0xc010) == 1);
     A52Pad pads[4] = {{A52_POT_MIN, A52_POT_MAX, 1, 0, 0x39}, {A52_POT_CENTER, A52_POT_CENTER, 0, 1, 0},
