@@ -32,8 +32,8 @@ A HuCard has no header, so it needs the `.pce` extension (or `--system pce`)
 to be recognised. `.7z` and `.zip` files must be unpacked first.
 
 `pce_headless game.pce 1200 last.ppm --play` runs 1,200 frames with scripted
-input and saves the last one. `tools/pce_boot.py` compares a folder of games
-with MAME; `tools/pce_diff.py` recompiles each and runs it in lockstep.
+input and saves the last one. `tools/reference/pce_boot.py` compares a folder of games
+with MAME; `tools/reference/pce_diff.py` recompiles each and runs it in lockstep.
 
 ## Controls and settings
 

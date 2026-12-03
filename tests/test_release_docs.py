@@ -1,6 +1,6 @@
 """The release's two texts name every program the archive holds: dist/README.txt
 (in the archive) and .github/release-notes.md (the release page). The list is
-tools/make_release.py's PROGRAMS, so a new headless program or recompiler
+tools/release/make_release.py's PROGRAMS, so a new headless program or recompiler
 there fails this test until both texts mention it."""
 import os
 import re
@@ -9,7 +9,7 @@ import unittest
 
 from tests.games import ROOT
 
-sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(ROOT, "tools", "release"))
 from make_release import NAMES, PROGRAMS, SYSTEMS  # noqa: E402
 
 

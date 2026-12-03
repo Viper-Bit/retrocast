@@ -46,7 +46,7 @@ build/retrocast path/to/game.md
 | `cpu_speed` | `100` to `400`: the 68000 in percent of its 7.67 MHz. Above 100, less slowdown; a game timed to the CPU may run wrong |
 
 `genesis_headless game.md` runs without a window (`GENESIS_CPU_SPEED` sets
-the CPU speed); `tools/genesis_sheet.py` makes a contact sheet of many games.
+the CPU speed); `tools/reference/genesis_sheet.py` makes a contact sheet of many games.
 
 ## Recompiling
 

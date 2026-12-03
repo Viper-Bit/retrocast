@@ -1,6 +1,6 @@
 """Build the static site (GitHub Pages) from site/, its data and the thumbnails.
 
-python tools/site_build.py OUT [--images DIR]
+python tools/release/site_build.py OUT [--images DIR]
 
 Templates + the game lists and thumbnails (DIR/data/<system>.json and DIR/<system>/, from the release asset
 site-images.zip, unpacked to DIR) + the latest release's file names.
@@ -10,7 +10,7 @@ import argparse, html, json, os, re, shutil, subprocess, sys
 from string import Template
 
 REPO = "Viper-Bit/retrocast"
-SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
+SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "site")
 RELEASES = f"https://github.com/{REPO}/releases"
 ASSET = re.compile(r"^retrocast-.+-(windows|linux|macos)-(x64|arm64)\.(zip|tar\.gz)$")
 OS = {"windows": "win", "linux": "linux", "macos": "mac"}

@@ -6,12 +6,12 @@ import zipfile
 import zlib
 from pathlib import Path
 
-from tools.cps2_rom_audit import TABLE, audit, read_table
+from tools.arcade.cps2_rom_audit import TABLE, audit, read_table
 
 
 class TestCps2RomAudit(unittest.TestCase):
     def test_mame_diff_reports_region_and_crc(self):
-        tool = TABLE.parents[3] / "tools" / "cps2_mame_diff.py"
+        tool = TABLE.parents[3] / "tools" / "arcade" / "cps2_mame_diff.py"
         with tempfile.TemporaryDirectory() as temp:
             changed = Path(temp) / "games.c"
             changed.write_text(TABLE.read_text(encoding="utf-8").replace(

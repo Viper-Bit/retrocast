@@ -1,4 +1,4 @@
--- MAME autoboot script for tools/a5200_mame.py: player 1's input from the
+-- MAME autoboot script for tools/reference/a5200_mame.py: player 1's input from the
 -- script A5200_SCRIPT (the format atari5200_headless --script reads), and a
 -- snapshot NNNNN.png (in the snapshot directory) after each "snap" frame;
 -- exits after the last.

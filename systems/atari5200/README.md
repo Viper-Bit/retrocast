@@ -77,5 +77,5 @@ The [roadmap](docs/roadmap.md) lists everything left, in order.
 | [roadmap.md](docs/roadmap.md) | What remains, most important first; what is done |
 | [verification-log.md](docs/verification-log.md) | What was checked, how, and the result |
 
-Comparing with a reference: `tools/a5200_altirra.py` (Altirra, the reference)
-and `tools/a5200_mame.py` (MAME) run a game in both and compare pictures.
+Comparing with a reference: `tools/reference/a5200_altirra.py` (Altirra, the reference)
+and `tools/reference/a5200_mame.py` (MAME) run a game in both and compare pictures.

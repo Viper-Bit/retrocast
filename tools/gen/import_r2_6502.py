@@ -6,7 +6,7 @@ its own list for the unofficial opcodes, then a fallback to the 65816 table
 We replay that logic here and store, per opcode: mnemonic, mode, size.
 
 The JSON is committed so tests do not need a radare2 checkout.
-Usage: python tools/import_r2_6502.py C:/projects/radare2
+Usage: python tools/gen/import_r2_6502.py C:/projects/radare2
 """
 import json
 import os
@@ -64,10 +64,10 @@ def main(r2_root):
                              "src": "6502" if op in six else "snes"}
     out = {
         "_source": "radare2 libr/arch/p/6502/6502dis.inc.c + libr/arch/p/snes/optable.h (M=X=1)",
-        "_license": "LGPL-3.0 (radare2); data extracted by tools/import_r2_6502.py",
+        "_license": "LGPL-3.0 (radare2); data extracted by tools/gen/import_r2_6502.py",
         "ops": rows,
     }
-    dst = os.path.join(os.path.dirname(__file__), "..", "tests", "nes", "data", "r2_6502.json")
+    dst = os.path.join(os.path.dirname(__file__), "..", "..", "tests", "nes", "data", "r2_6502.json")
     with open(dst, "w", newline="\n") as f:
         json.dump(out, f, indent=1, sort_keys=True)
     print("wrote", os.path.normpath(dst))

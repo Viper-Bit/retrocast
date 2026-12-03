@@ -782,7 +782,7 @@ Findings on the way:
 - test_ppu_read_buffer (CNROM) passes; cpu_dummy_reads (CNROM) prints
   "Passed" on screen (no $6000 signature; checked by screenshot).
   MMC1_A12 is an interactive visual test, not automated.
-- Game smoke test (`tools/smoke_games.py`, local collection, good dumps,
+- Game smoke test (`tools/reference/smoke_games.py`, local collection, good dumps,
   1,500 frames with Start presses): USA sample 32/32 and Europe sample 20/21
   boot and show content, checked on contact sheets (MMC3 IRQ splits in Power
   Blade, Kirby's Adventure, Mega Man 3 correct). The one blank is "3-in-1
@@ -843,7 +843,7 @@ What it took, in order:
   per cycle in both modes).
 
 ## 2026-11-15 · M5b: speed
-Benchmark: `python tools/bench.py ROM EXE...` (Battle City, 6,000 frames of
+Benchmark: `python tools/reference/bench.py ROM EXE...` (Battle City, 6,000 frames of
 `tests/play_script.py` seed 1, best of 3; single runs vary by ±20%).
 
 | Step | Interpreter | Recompiled |

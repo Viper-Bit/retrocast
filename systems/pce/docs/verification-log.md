@@ -21,7 +21,7 @@ Docs: [runtime/psg.c](../runtime/psg.c)
 ## 2026-12-01 · P8
 - Release: in the default `SYSTEMS`, the kit, the docs and the site.
 - `make_release.py` with MSVC built the programs, checked the kit by recompiling a HuCard made in the check, and packed the archive (before the CPU change below).
-- `tools/site_data.py` over the user's library (no upload) found 357 of 359 games booting; the two others (Busou Keiji - Cyber Cross, Maniac Pro Wres) hung, and run in MAME.
+- `tools/release/site_data.py` over the user's library (no upload) found 357 of 359 games booting; the two others (Busou Keiji - Cyber Cross, Maniac Pro Wres) hung, and run in MAME.
 - The P2-P3 sweep had missed them: it counted black pixels as matches.
 - `pce_boot.py` now also counts the pixels not black in both ("lit").
 - Both were traced instruction by instruction beside MAME.
@@ -103,7 +103,7 @@ Docs: [frontend.c](../frontend.c), [runtime/detect.c](../runtime/detect.c)
 
 ## 2026-12-01 · P4
 - `pcerecomp` makes C from the interpreter's own templates, keyed by the 8 KB ROM page and the address.
-- `tools/pce_diff.py` traced, recompiled and compiled all 411 HuCards of the P2-P3 sweep and ran each for 1,800 frames of scripted play with the interpreter beside it (gcc 15.2, `-O1`): no difference in any, the whole machine compared byte by byte after every frame (CPU, RAM, VRAM, picture, PSG and samples; pointers and the coverage counters left out).
+- `tools/reference/pce_diff.py` traced, recompiled and compiled all 411 HuCards of the P2-P3 sweep and ran each for 1,800 frames of scripted play with the interpreter beside it (gcc 15.2, `-O1`): no difference in any, the whole machine compared byte by byte after every frame (CPU, RAM, VRAM, picture, PSG and samples; pointers and the coverage counters left out).
 - Share of CPU cycles run recompiled, on the same play that was traced: median 99.999%, at least 99% in 372 games, at least 90% in 406; lowest Street Fighter II' (81.9%) and Andre Panza Kick Boxing (87.9%).
 - In Street Fighter II' no ROM code was interpreted: the rest is code in RAM, which is not recompiled.
 - The machine now runs only when a point of the line or the timer is due, or the I/O page is accessed, instead of on every CPU cycle.
@@ -119,11 +119,11 @@ Docs: [frontend.c](../frontend.c), [runtime/detect.c](../runtime/detect.c)
 - Not checked: hardware; code reached only by play the trace did not see (it runs in the interpreter);
 - `ROMS`, which needs P5's detector.
 
-Docs: [recomp](../recomp/), [tools/pce_diff.py](../../../tools/pce_diff.py)
+Docs: [recomp](../recomp/), [tools/reference/pce_diff.py](../../../tools/reference/pce_diff.py)
 
 ## 2026-12-01 · P2-P3 sweep
-- `tools/pce_boot.py` ran all 411 HuCards of the No-Intro folder (the Wii U Virtual Console copies left out), unpacked from their `.7z`, to frame 1200 in `pce_headless` and in MAME 0.289 (`pce`, or `tg16` for US dumps;
-- `tools/pce_mame_snap.lua`), and compared the pictures (MAME's columns 4, 3 or 2 to ours by the dot clock, the best offset, an edge MAME clips allowed up to 5% of the width; a pixel matches within 12 of MAME's per channel, as MAME's 3-to-8-bit colour levels differ; shares counted before rounding).
+- `tools/reference/pce_boot.py` ran all 411 HuCards of the No-Intro folder (the Wii U Virtual Console copies left out), unpacked from their `.7z`, to frame 1200 in `pce_headless` and in MAME 0.289 (`pce`, or `tg16` for US dumps;
+- `tools/reference/pce_mame_snap.lua`), and compared the pictures (MAME's columns 4, 3 or 2 to ours by the dot clock, the best offset, an edge MAME clips allowed up to 5% of the width; a pixel matches within 12 of MAME's per channel, as MAME's 3-to-8-bit colour levels differ; shares counted before rounding).
 - Result:
 - 326 frames match every compared pixel, 408 at least 95%, all 411 at least 90% (corrected in P8: two of them were a black picture, hung, against a dark one).
 - Under 95%:
@@ -154,7 +154,7 @@ Docs: [recomp](../recomp/), [tools/pce_diff.py](../../../tools/pce_diff.py)
 - CLI taking effect at once, as MAME does, lowered the matches (379 at 95%, from 398), so CLI keeps the one-instruction delay.
 - `test_pce_boot` and `pce_machine_test` check the comparison, the mask write and the counter's latch; the PC Engine tests, the CPU corpus and its self-check pass.
 
-Docs: [tools/pce_boot.py](../../../tools/pce_boot.py)
+Docs: [tools/reference/pce_boot.py](../../../tools/reference/pce_boot.py)
 
 ## 2026-12-01 · P3
 - The PSG follows MAME 0.289's `c6280` and was compared with MAME's own build in two ways.

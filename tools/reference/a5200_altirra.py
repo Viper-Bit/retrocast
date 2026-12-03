@@ -1,7 +1,7 @@
 """One Atari 5200 game in Altirra and in ours, compared at the script's snap
 frames: RAM byte for byte and the picture.
 
-    python tools/a5200_altirra.py GAME.a52 SCRIPT OUT --bios 5200.rom --headless PATH [--altirra DIR]
+    python tools/reference/a5200_altirra.py GAME.a52 SCRIPT OUT --bios 5200.rom --headless PATH [--altirra DIR]
 
 Windows only (Altirra is a Windows program). DIR (default .tools/altirra, the
 gitignored tools folder) holds Altirra64.exe; --bios is copied to
@@ -31,7 +31,7 @@ import time
 from ctypes import wintypes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TWO_CHIP_SOURCE = os.path.join(HERE, "..", "systems", "atari5200", "runtime", "cart.c")
+TWO_CHIP_SOURCE = os.path.join(HERE, "..", "..", "systems", "atari5200", "runtime", "cart.c")
 
 
 def car(data, two_chip):
@@ -163,7 +163,7 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--bios", required=True)
     ap.add_argument("--headless", required=True)
-    ap.add_argument("--altirra", default=os.path.join(HERE, "..", ".tools", "altirra"))
+    ap.add_argument("--altirra", default=os.path.join(HERE, "..", "..", ".tools", "altirra"))
     a = ap.parse_args()
     import numpy as np
     import zlib

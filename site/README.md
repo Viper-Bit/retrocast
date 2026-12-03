@@ -15,13 +15,13 @@ A change to `site/` reaches the site with the next release, or run the workflow.
 
 ## Refreshing a system's list (where the games are)
 
-    python tools/site_data.py cps1 "D:/roms/CAPCOM - Play System I"
-    python tools/site_data.py cps2 "<ROM-FOLDER>"
-    python tools/site_data.py neogeo "<ROM-FOLDER>"
-    python tools/site_data.py pce "<ROM-FOLDER>"
-    python tools/site_data.py atari7800 "<ROM-FOLDER>"
-    python tools/site_data.py atari5200 "<ROM-FOLDER>"    (the BIOS in it, also as a .7z)
-    python tools/site_data.py mastersystem "D:/roms/Sega - Master System - Mark III" --upload
+    python tools/release/site_data.py cps1 "D:/roms/CAPCOM - Play System I"
+    python tools/release/site_data.py cps2 "<ROM-FOLDER>"
+    python tools/release/site_data.py neogeo "<ROM-FOLDER>"
+    python tools/release/site_data.py pce "<ROM-FOLDER>"
+    python tools/release/site_data.py atari7800 "<ROM-FOLDER>"
+    python tools/release/site_data.py atari5200 "<ROM-FOLDER>"    (the BIOS in it, also as a .7z)
+    python tools/release/site_data.py mastersystem "D:/roms/Sega - Master System - Mark III" --upload
 
 It runs every game in the system's headless program (`build/`), writes
 `site-images/data/<system>.json` and the thumbnails into `site-images/<system>/`
@@ -34,7 +34,7 @@ an exception. Nothing to commit.
 
 ## Building it locally
 
-    python tools/site_build.py _site --images site-images
+    python tools/release/site_build.py _site --images site-images
     python -m http.server -d _site
 
 The download menu lists the latest release's files, read from GitHub (`gh`).

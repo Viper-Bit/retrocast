@@ -83,7 +83,7 @@ Python until M8a.
 - **Exit:** met.
 
 M5b, speed:
-- [x] `tools/bench.py`: best of 3 runs (desktop timings vary ±20%).
+- [x] `tools/reference/bench.py`: best of 3 runs (desktop timings vary ±20%).
 - [x] Lazy PPU catch-up (`nes.c`): dots are counted and run in batches when
   the CPU touches the PPU, OAM DMA runs, or vblank (NMI) is due.
 - [x] `ppu_run`: skips vblank lines in one step; sprite line buffer
@@ -126,7 +126,7 @@ recompiled and interpreted runs matched in `--diff` ([log](verification-log.md))
   reported to the cart (A12). Mapper writes catch up the PPU first
   (mid-frame bank switches); PRG fast-path pages follow the bank tables.
   Battery saves (`ROM.sav`). mmc3_test_2 5/6 (6 = rev A, pending);
-  `tools/smoke_games.py` boots a sample per mapper (52/53).
+  `tools/reference/smoke_games.py` boots a sample per mapper (52/53).
 - [x] M7b, the recompiler: code compiled per (PRG bank, window unit: 8 KB
   for MMC3, 16 KB for MMC1/UxROM, 32 KB for AxROM/Color Dreams/GxROM),
   looked up by the bank mapped at run time; a block returns after a store
@@ -201,7 +201,7 @@ M8c, open items:
   build recompiles what was interpreted (setting `record_misses`).
 - [x] `EMBED_ROM=OFF`: programs without the ROM inside.
 - [x] DMA rework, apu_reset harness fix, straddling instructions, CI file.
-- [x] Release archives with a kit (`tools/make_release.py`, a workflow on
+- [x] Release archives with a kit (`tools/release/make_release.py`, a workflow on
   tags `v*`).
 - [x] Frontend: colour emphasis, overscan (top/bottom and sides), pixel
   aspect, sprite limit, an emulator thread (window moves and gamepad

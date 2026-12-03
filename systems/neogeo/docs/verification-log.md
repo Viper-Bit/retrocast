@@ -61,8 +61,8 @@ Docs: [Status](../README.md#status)
 Docs: [Recompiling](../README.md#recompiling)
 
 ## 2026-11-30 · AES P3
-- MAME 0.289's `aes` driver (the cartridge from its `neogeo` software list, no memory card) took a snapshot of frame 1184 of each set in the list, through `tools/neogeo_mame_snap.lua`.
-- `tools/neogeo_boot.py --aes` compared ours.
+- MAME 0.289's `aes` driver (the cartridge from its `neogeo` software list, no memory card) took a snapshot of frame 1184 of each set in the list, through `tools/arcade/neogeo_mame_snap.lua`.
+- `tools/arcade/neogeo_boot.py --aes` compared ours.
 - 274 of our sets are in the list;
 - MAME could not run `roboarmya` (missing files).
 - The first run matched 253 frames pixel for pixel.
@@ -116,7 +116,7 @@ Docs: [Running](../README.md#playing)
 - A root build with default settings (MSVC) built `retrocast`, `neogeo_headless` and `neogeorecomp`.
 - `retrocast mslug.zip` opened the set as Neo Geo, and `ssf2.zip` still opened as CPS-2.
 - The release kit check recompiles a two-vector code image with `neogeorecomp`, which made 4 blocks.
-- `tools/site_data.py neogeo` probed all 282 game sets (278 boot, 4 do not: the three undumped and `mvstemp`) and groups them under 161 parents.
+- `tools/release/site_data.py neogeo` probed all 282 game sets (278 boot, 4 do not: the three undumped and `mvstemp`) and groups them under 161 parents.
 - `test_release_docs`, `test_docs_facts`, `test_build_contract`, `test_ci_systems`, `test_site_data` and `test_site_build` pass.
 
 Docs: [Status](../README.md#status)
@@ -194,8 +194,8 @@ Docs: [Recompiling](../README.md#recompiling)
 Docs: [Compatibility](compatibility.md)
 
 ## 2026-11-29 · P5
-- `tools/neogeo_boot.py` ran all 282 game sets for 1184 frames (20 emulated seconds) with gcc's `neogeo_headless`.
-- MAME 0.289 took a snapshot of each set at frame 1184 through `tools/neogeo_mame_snap.lua`.
+- `tools/arcade/neogeo_boot.py` ran all 282 game sets for 1184 frames (20 emulated seconds) with gcc's `neogeo_headless`.
+- MAME 0.289 took a snapshot of each set at frame 1184 through `tools/arcade/neogeo_mame_snap.lua`.
 - 278 sets showed boot progress.
 - 3 stop at loading on chips MAME lists as undumped (`dragonsh`, `lbowling`, `trally`).
 - `mvstemp` stays black, and MAME marks it not working.

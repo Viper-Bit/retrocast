@@ -33,7 +33,7 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
 - Not checked: PAL games by eye.
 
 ## 2026-12-03 · Stella 7.0's colours, and a Stella harness
-- `tools/a2600_stella.py` runs a game in Stella 7.0 (its debugger's
+- `tools/reference/a2600_stella.py` runs a game in Stella 7.0 (its debugger's
   `autoexec.script`: `frame #N`, a RAM dump and a snapshot) and in
   `atari2600_headless` (`A26_RAM` logs the RAM after every frame), with Stella's
   power-on RAM and registers not randomised, and compares RAM and picture.

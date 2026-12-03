@@ -1,4 +1,4 @@
-# Build and test the systems a change touches (tools/ci_systems.py: a
+# Build and test the systems a change touches (tools/release/ci_systems.py: a
 # system's own folders and its CPU's (cpu/<cpu>/) select it, shared code
 # selects every system, docs none), each with GCC, Clang, MSVC and MinGW-w64 GCC,
 # warnings as errors. Test data (public test ROMs, nestest, SingleStepTests
@@ -26,7 +26,7 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
-          python3 tools/ci_systems.py "$BASE" "$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT"
+          python3 tools/release/ci_systems.py "$BASE" "$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT"
           python3 -m unittest tests.test_ci_systems tests.test_build_contract
 
   data:

@@ -11,7 +11,7 @@ This file adds what an agent working in this repo needs on top.
 | `core/` | the frontend (`retrocast`), shared audio chips, ZIP, input logs |
 | `systems/<x>/` | one system: `runtime/`, `frontend.c`, `recomp/`, `tests/`, `docs/` |
 | `tests/` | Python tests, by system |
-| `tools/` | scripts: reference harnesses, MAME tables, site, release |
+| `tools/` | scripts by kind: `arcade/`, `reference/`, `release/`, `gen/` ([index](tools/README.md)) |
 | `site/` | the website templates |
 
 [docs/architecture.md](docs/architecture.md) explains the pipeline.
@@ -26,8 +26,8 @@ This file adds what an agent working in this repo needs on top.
 - **Reproduce with recordings:** `retrocast game --record f.rcin` and
   `<x>_headless game --replay f.rcin --frames N --ppm out.ppm` replay a
   player's session exactly.
-- **Compare with the reference** before guessing: `tools/a2600_stella.py`,
-  `tools/a5200_altirra.py`, the MAME Lua scripts. Diff RAM and pictures
+- **Compare with the reference** before guessing: `tools/reference/a2600_stella.py`,
+  `tools/reference/a5200_altirra.py`, the MAME Lua scripts. Diff RAM and pictures
   frame by frame; find the first frame that differs.
 - **Temporary tracing:** put debug prints behind an environment variable,
   and remove them before committing (`git diff` should show none).

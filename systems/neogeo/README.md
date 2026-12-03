@@ -43,7 +43,7 @@ prints each region's size and CRC.
 ### Auditing a folder
 
 ```
-python tools/neogeo_rom_audit.py FOLDER [--verify] [--set mslug ...]
+python tools/arcade/neogeo_rom_audit.py FOLDER [--verify] [--set mslug ...]
 ```
 
 It counts complete, incomplete and absent sets, lists each incomplete set's
@@ -52,7 +52,7 @@ missing chips and where else they were found, reports which BIOS options
 sets. A set is complete when its own chips and its default BIOS are there.
 `--verify` checks every member's CRC.
 
-Regenerate the table with `python tools/neogeo_table.py path/to/neogeo.cpp mame0289`.
+Regenerate the table with `python tools/arcade/neogeo_table.py path/to/neogeo.cpp mame0289`.
 
 ### The AES
 
@@ -75,7 +75,7 @@ window title ends in `(SET - AES)`.
 | `NEOGEO_YMLOG` | records every YM2610 write, for replaying through another implementation |
 | `NEOGEO_MODE=aes` | runs on the AES; `NEOGEO_CARD=PATH` inserts a memory card |
 
-`python tools/neogeo_boot.py` runs every set and writes the compatibility
+`python tools/arcade/neogeo_boot.py` runs every set and writes the compatibility
 list; `--mame` compares the last frame with MAME's, `--aes` runs on the AES.
 
 ## Controls and settings

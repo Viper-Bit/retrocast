@@ -1,7 +1,7 @@
 """One Atari 2600 game in Stella and in ours, compared at given frames: RAM
 byte for byte and the picture.
 
-    python tools/a2600_stella.py GAME.a26 OUT --frames 60,300 --headless PATH [--stella DIR]
+    python tools/reference/a2600_stella.py GAME.a26 OUT --frames 60,300 --headless PATH [--stella DIR]
 
 Windows only as written (Stella's Windows build). DIR (default
 .tools/stella/bin/Stella-7.0c, the gitignored tools folder) holds Stella.exe;
@@ -24,7 +24,7 @@ import subprocess
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_STELLA = os.path.join(HERE, "..", ".tools", "stella", "bin", "Stella-7.0c")
+DEFAULT_STELLA = os.path.join(HERE, "..", "..", ".tools", "stella", "bin", "Stella-7.0c")
 
 
 def stella(rom, frames, out, folder, timeout=60):

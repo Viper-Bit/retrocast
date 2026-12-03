@@ -1,7 +1,7 @@
 """One Atari 5200 game in MAME's a5200 and in ours, driven by the same input
 script, compared at the script's snap frames.
 
-    python tools/a5200_mame.py GAME.a52 SCRIPT OUT --bios 5200.rom --headless PATH --mame DIR
+    python tools/reference/a5200_mame.py GAME.a52 SCRIPT OUT --bios 5200.rom --headless PATH --mame DIR
 
 SCRIPT: player 1's input (atari5200_headless --script: "FRAME LENGTH INPUT
 [VALUE]" lines and "snap F ..."). OUT gets ours/, mame/ (the snapshots),

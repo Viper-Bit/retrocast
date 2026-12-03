@@ -2,7 +2,7 @@
 # and its recompiler (nes, nes_headless, nesrecomp; gb, gb_headless,
 # gbrecomp; genesis, genesis_headless, genesisrecomp; atari2600,
 # atari2600_headless, atari2600recomp) and the recompile kit (prebuilt
-# SDL3), one per platform (tools/make_release.py).
+# SDL3), one per platform (tools/release/make_release.py).
 # A pushed tag v* builds them and creates a draft GitHub Release to review
 # and publish; a manual run (Actions tab) or a push to a release/** branch
 # only uploads them as artifacts (a test run before tagging).
@@ -47,7 +47,7 @@ jobs:
         shell: bash
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then v="$GITHUB_REF_NAME"; else v="dev-${GITHUB_SHA::7}"; fi
-          python tools/make_release.py --name "retrocast-$v-${{ matrix.name }}" --out out/dist
+          python tools/release/make_release.py --name "retrocast-$v-${{ matrix.name }}" --out out/dist
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}

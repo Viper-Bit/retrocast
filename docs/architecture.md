@@ -49,7 +49,7 @@ retrocast/
 ```
 A new system is a new folder in `systems/`, beside the others, with the same parts.
 A new CPU is a new folder in `cpu/` (see [cpu/README.md](../cpu/README.md)).
-`tools/ci_systems.py` has the table of which systems use each CPU, so a
+`tools/release/ci_systems.py` has the table of which systems use each CPU, so a
 change under `cpu/6502/` tests the NES. Code moves to `core/` once a
 second system needs it.
 
@@ -227,7 +227,7 @@ all of them are:
    that saves, loads and runs on to the same frame.
 3. **Build contract**: the system uses only the shared build settings, as
    listed below.
-4. **Release**: in the default `SYSTEMS`, `tools/ci_systems.py`, the release
+4. **Release**: in the default `SYSTEMS`, `tools/release/ci_systems.py`, the release
    kit, the docs and the site's compatibility data.
 
 The build contract:

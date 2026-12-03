@@ -1,7 +1,7 @@
 """Generates systems/cps1/runtime/games.c from MAME 0.289's cps1.cpp and
 cps1_v.cpp (tag mame0289: src/mame/capcom/), which are not in this repository.
 
-    python3 tools/cps1_gen_games.py MAME_DIR OUT_GAMES_C [--left OUT_MD]
+    python3 tools/arcade/cps1_gen_games.py MAME_DIR OUT_GAMES_C [--left OUT_MD]
 
 --left writes the markdown rows of the sets left out, with the reason (the
 table of systems/cps1/docs/unsupported.md).

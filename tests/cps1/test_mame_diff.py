@@ -1,5 +1,5 @@
-"""tools/cps1_mame_diff.py: what changed between two CPS-1 game tables (games.c
-as tools/cps1_gen_games.py writes it), as the scheduled MAME check reports
+"""tools/arcade/cps1_mame_diff.py: what changed between two CPS-1 game tables (games.c
+as tools/arcade/cps1_gen_games.py writes it), as the scheduled MAME check reports
 it. The table against itself: no change; one set removed, one chip's CRC
 changed, one set retitled: each named."""
 import os
@@ -9,7 +9,7 @@ import unittest
 
 from tests.games import ROOT
 
-sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(ROOT, "tools", "arcade"))
 from cps1_mame_diff import diff  # noqa: E402
 
 GAMES_C = os.path.join(ROOT, "systems", "cps1", "runtime", "games.c")

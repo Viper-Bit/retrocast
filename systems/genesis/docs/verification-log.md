@@ -122,7 +122,7 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
   frames (one every line, 0-224), the 68000 resuming after STOP, the
   status' FIFO and PAL bits. They check the code against the facts it was
   written from, not against a console.
-- **Contact sheets** (`tools/genesis_sheet.py`, 1,200 frames, Start
+- **Contact sheets** (`tools/reference/genesis_sheet.py`, 1,200 frames, Start
   pressed now and then; every 40th and every 37th game of the licensed
   set; and 13 picked for shadow/highlight, the window and line scrolling:
   Sonic 2 and 3, Gunstar Heroes, Vectorman, Castlevania Bloodlines,

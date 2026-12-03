@@ -5,7 +5,7 @@ import unittest
 import zlib
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "arcade"))
 from neogeo_boot import read_png, read_ppm  # noqa: E402
 
 

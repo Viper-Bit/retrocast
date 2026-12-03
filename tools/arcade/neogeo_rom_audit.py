@@ -6,7 +6,7 @@ from pathlib import Path
 
 from cps2_rom_audit import audit, read_table
 
-TABLE = Path(__file__).resolve().parents[1] / "systems/neogeo/runtime/games.c"
+TABLE = Path(__file__).resolve().parents[2] / "systems/neogeo/runtime/games.c"
 BIOS_SETS = ("neogeo", "aes")
 
 

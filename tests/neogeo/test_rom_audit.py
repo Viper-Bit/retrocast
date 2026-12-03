@@ -5,7 +5,7 @@ import zipfile
 import zlib
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "arcade"))
 from cps2_rom_audit import audit, read_table  # noqa: E402
 from mame_table import generate, render  # noqa: E402
 from neogeo_rom_audit import TABLE, bios_report  # noqa: E402

@@ -1,8 +1,8 @@
 """Names CPS-1 zips by MAME 0.289's sets (games.c) from their contents, and says
 what each set still needs. Zips are matched by CRC, whatever they are called.
 
-    python tools/cps1_fix.py DIR [DIR...]             the plan only: each zip's set, what it lacks
-    python tools/cps1_fix.py DIR [DIR...] --to OUT    copies them into OUT as SET.zip, then audits OUT
+    python tools/arcade/cps1_fix.py DIR [DIR...]             the plan only: each zip's set, what it lacks
+    python tools/arcade/cps1_fix.py DIR [DIR...] --to OUT    copies them into OUT as SET.zip, then audits OUT
     ... --to OUT --whole                               each copy holds every chip its game needs, a
                                                        clone's parent chips too (MAME's non-merged sets)
 
