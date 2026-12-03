@@ -13,6 +13,14 @@ typedef struct {
 } A52Antic;
 
 typedef uint8_t (*A52DmaRead)(void *bus, uint16_t address);
+/* The cycles of the line ANTIC takes from the CPU, as a52_antic_line will
+ * do them (called at the line's start, before it): steal[c] = 1 for cycle c.
+ * After the Altirra Hardware Reference Manual, 4.14 Scan line timing:
+ * missiles at 0, the display list at 1 (an address at 6 and 7), players at
+ * 2-5, playfield fetches at their rate from where the width (and scroll)
+ * puts them, never past 105, and nine refresh cycles from 25, every 4, a
+ * blocked one moved to the next free cycle (one at a time, the rest dropped). */
+void a52_antic_dma(const A52Antic *antic, unsigned line, A52DmaRead peek, void *bus, uint8_t steal[A52_CYCLES]);
 unsigned a52_antic_line(A52Antic *antic, A52Gtia *gtia, unsigned line, A52DmaRead read,
                         void *bus, uint8_t triggers, uint8_t *nmi);
 #endif

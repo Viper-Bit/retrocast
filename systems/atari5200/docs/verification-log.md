@@ -1,5 +1,43 @@
 # Atari 5200 P3 verification
 
+## ANTIC's DMA cycles where the chip takes them
+
+Pole Position stayed on its title, Start did nothing and its top panel was
+blank. Traced against MAME (`tools/a5200_mame.py`, the same input on both,
+RAM and instruction traces): the game's colour kernel (a display list
+interrupt that waits on WSYNC each line) lost lines, the next interrupt came
+inside it, the game was still busy at vertical blank with its critical flag
+set, so the BIOS left out its shadow colours and the game's tick: timers
+behind, no demo, the panel in the last colours. ANTIC's DMA was one block from
+cycle 8; on the console it is spread over the line, so a WSYNC write that
+lands before cycle 104 there landed after it here and waited a line more.
+
+Now `a52_antic_dma` plans each line's cycles from the Altirra Hardware
+Reference Manual (4.14 Scan line timing; the reference for the Atari 8-bit
+and 5200, not MAME, whose ANTIC is not cycle-exact): missiles at 0, the
+display list at 1 (an address at 6 and 7), players at 2-5, playfield at its
+rate from 10/18/26 (characters, data 3 cycles after each name) or 12/20/28
+(bitmaps) by width and scroll, never past 105, and nine refresh cycles from
+25 every 4, a blocked one moved to the next free cycle. The CPU waits only on
+those cycles. Save states are version 3.
+
+- **`atari5200_machine`**: a blank line takes the nine refreshes at 25-57; a
+  normal mode 2 line's first scan line the instruction, 40 names, 40 data and
+  one refresh (at 98); its next lines 40 data and nine refreshes; a wide line
+  nothing after 106. Seen to fail with the refresh rule changed.
+- **Against MAME** (pictures): Pole Position's demo and panel now as MAME's
+  (mean difference 7 from 70); Pitfall! 98% of pixels, Rescue on Fractalus!
+  99%, The Activision Decathlon 89%.
+- **The 181 No-Intro cartridges**, 1,200 frames of scripted play, against
+  main: no new jam (4, from 5: Dig Dug's 1983-04-07 beta runs on), the same
+  blank one; 128 last frames differ, 16 looked at: the same scenes, the games
+  further on.
+- **Recompiled**: the CI fixture's lockstep passes, 83% of cycles recompiled
+  (a block may now start on one of ANTIC's cycles: its read waits as the
+  interpreter's does).
+- **Not checked**: the library recompiled in lockstep; Pitfall!'s bottom
+  Activision row (MAME draws it, ours not) and Decathlon's jumping logo.
+
 ## Running the headless machine
 
 Configure with `-DSYSTEMS=atari5200 -DFRONTEND=OFF -DTESTS=ON` and build

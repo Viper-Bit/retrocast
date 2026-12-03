@@ -118,11 +118,46 @@ static int dma_halts_writes(void) {
     CHECK(a52_init(&machine, rom, 8192, bios, sizeof bios) == 0);
     machine.cpu.bus_pending = 0;
     machine.cycle = 20;
-    machine.dma = 3;
+    memset(machine.steal, 0, sizeof machine.steal);
+    machine.steal[20] = machine.steal[21] = machine.steal[22] = 1; /* three of ANTIC's cycles */
     machine.wsync = 1;
     cpu_write(&machine.cpu, 0x10, 0x42);
     CHECK(machine.cycle == 24);
-    CHECK(machine.dma == 0 && machine.wsync == 1 && machine.ram[0x10] == 0x42);
+    CHECK(machine.wsync == 1 && machine.ram[0x10] == 0x42);
+    return 0;
+}
+
+static uint8_t mode2(void *bus, uint16_t address) { (void)bus, (void)address; return 0x02; }
+
+/* The cycles ANTIC takes, as the Altirra Hardware Reference Manual's 4.14 has them. */
+static int dma_cycles(void) {
+    A52Antic a;
+    uint8_t steal[A52_CYCLES];
+    unsigned count = 0;
+    memset(&a, 0, sizeof a);
+    a52_antic_dma(&a, 0, mode2, NULL, steal); /* vertical blank: refresh only, 25 to 57 */
+    for (unsigned c = 0; c < A52_CYCLES; ++c) count += steal[c];
+    CHECK(count == 9 && steal[25] && steal[57] && !steal[24] && !steal[61]);
+    /* A normal-width mode 2 line's first scan line: the instruction at 1, names
+     * from 18 to 96 and data from 21 to 99, every 2 cycles; one refresh deferred
+     * to the first free cycle, 98, and the rest dropped. */
+    a.reg[0] = 0x22, a.remaining = 0, a.waiting = 0;
+    a52_antic_dma(&a, 40, mode2, NULL, steal);
+    count = 0;
+    for (unsigned c = 0; c < A52_CYCLES; ++c) count += steal[c];
+    CHECK(steal[1] && steal[18] && steal[21] && steal[96] && steal[99] && steal[98] && !steal[100] && !steal[19]);
+    CHECK(count == 1 + 40 + 40 + 1);
+    /* Its next scan lines: data only, the refreshes in between. */
+    a.instruction = 0x02, a.remaining = 7;
+    a52_antic_dma(&a, 41, mode2, NULL, steal);
+    count = 0;
+    for (unsigned c = 0; c < A52_CYCLES; ++c) count += steal[c];
+    CHECK(count == 40 + 9 && !steal[1] && !steal[18] && steal[21]);
+    /* Wide: playfield stops at 105; the deferred refresh is pushed to 106. */
+    a.reg[0] = 0x23, a.remaining = 0;
+    a52_antic_dma(&a, 40, mode2, NULL, steal);
+    CHECK(steal[105] && steal[106]);
+    for (unsigned c = 107; c < A52_CYCLES; ++c) CHECK(!steal[c]);
     return 0;
 }
 
@@ -139,9 +174,6 @@ static int recompiler_fetch_guards(void) {
     }
     machine.cycle = 8;
     CHECK(a52_block_ready(&machine, 0x4000));
-    machine.dma = 1;
-    CHECK(!a52_block_ready(&machine, 0x4000));
-    machine.dma = 0;
     machine.wsync = 1;
     CHECK(!a52_block_ready(&machine, 0x4000));
 
@@ -232,7 +264,8 @@ static int input(void) {
     cpu_write(&machine.cpu, 0xe80e, 0);
     cpu_write(&machine.cpu, 0xe80e, POKEY_IRQ_KEY);
     machine.scanned_key = 0;
-    machine.line = 64, machine.cycle = 113, machine.dma = 0, machine.wsync = 0;
+    machine.line = 64, machine.cycle = 113, machine.wsync = 0;
+    memset(machine.steal, 0, sizeof machine.steal);
     (void)cpu_read(&machine.cpu, 0x10);
     CHECK(!machine.cpu.irq && machine.cpu.bus_budget == 0);
     (void)cpu_read(&machine.cpu, 0x10);
@@ -258,6 +291,7 @@ int main(void) {
     regressions |= vertical_scroll_edges();
     regressions |= dma_halts_writes();
     regressions |= recompiler_fetch_guards();
+    regressions |= dma_cycles();
     if (regressions) return 1;
     CHECK(a52_init(&machine, rom, 8192, NULL, 0) != 0);
     CHECK(a52_init(&machine, rom, 8193, bios, sizeof bios) != 0);

@@ -18,7 +18,9 @@ cartridge, `atari5200_headless` runs one without a window, and
   without a difference, a median of 75% of their cycles recompiled. No faster
   than the interpreter (about 40 times real time).
 - **Picture and sound**: ANTIC and GTIA, a line at a time, so a change within a
-  line shows on the next; POKEY. NTSC, in MAME's colors.
+  line shows on the next; POKEY. ANTIC takes the CPU's cycles where the real
+  one does (the Altirra Hardware Reference Manual's scan line timing): its
+  fetches spread over the line, not in one block. NTSC, in MAME's colors.
 - **Saves**: save states (F2, F4).
 - **Not yet**: the trackball, players 3 and 4.
 

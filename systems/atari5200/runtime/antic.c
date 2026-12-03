@@ -117,6 +117,51 @@ static uint8_t pixel_color(const A52Gtia *g, unsigned mode, unsigned pixel, unsi
     return g->reg[0x15 + *field] & 0xfe;
 }
 
+void a52_antic_dma(const A52Antic *a, unsigned line, A52DmaRead peek, void *bus, uint8_t steal[A52_CYCLES]) {
+    for (unsigned c = 0; c < A52_CYCLES; ++c) steal[c] = 0;
+    if (line >= A52_FIRST_LINE && line < A52_FIRST_LINE + A52_HEIGHT) {
+        const int first = line == A52_FIRST_LINE; /* a52_antic_line starts the frame's list here */
+        const unsigned remaining = first ? 0 : a->remaining, waiting = first ? 0 : a->waiting;
+        if (a->reg[0] & 12) steal[0] = 1;                                     /* missiles */
+        if (a->reg[0] & 8) steal[2] = steal[3] = steal[4] = steal[5] = 1;     /* players */
+        const int dma = (a->reg[0] & 32) != 0, new_mode = dma && !remaining && !waiting;
+        const uint8_t ins = new_mode ? peek(bus, a->list) : a->instruction;
+        const unsigned mode = dma && (new_mode || !waiting) ? ins & 15u : 0;
+        if (new_mode) {
+            steal[1] = 1;
+            if (mode == 1 || (mode >= 2 && (ins & 0x40))) steal[6] = steal[7] = 1;
+        } else if (mode == 1 && remaining) {
+            steal[6] = steal[7] = 1;
+        }
+        unsigned width = a->reg[0] & 3;
+        if (mode >= 2 && width) {
+            const int scroll = (ins & 16) != 0;
+            if (scroll && width < 3) ++width; /* the fetch window widens */
+            static const uint8_t window[] = {0, 64, 80, 96}, names[] = {0, 26, 18, 10}, mapped[] = {0, 28, 20, 12};
+            const unsigned rate = mode <= 5 || mode >= 13 ? 2 : mode <= 7 || mode >= 10 ? 4 : 8;
+            const unsigned delay = scroll ? (a->reg[4] & 14) / 2 : 0, character = mode <= 7;
+            const unsigned start = (character ? names[width] : mapped[width]) + delay;
+            for (unsigned c = start; c < start + window[width]; c += rate) {
+                if (new_mode && c <= 105) steal[c] = 1;                        /* names, or the bitmap */
+                if (character && c + 3 <= 105) steal[c + 3] = 1;               /* the characters' data, every line */
+            }
+        }
+    }
+    int pending = 0; /* a refresh waiting for a free cycle */
+    for (unsigned c = 25, refresh = 0; c < A52_CYCLES; ++c) {
+        const int slot = refresh < 9 && c == 25 + 4 * refresh;
+        if (slot) ++refresh;
+        if (steal[c]) {
+            if (slot) pending = 1; /* a second blocked one in a row is dropped */
+            continue;
+        }
+        if (slot || pending) {
+            steal[c] = 1;
+            if (!slot) pending = 0;
+        }
+    }
+}
+
 unsigned a52_antic_line(A52Antic *a, A52Gtia *g, unsigned line, A52DmaRead read,
                         void *bus, uint8_t triggers, uint8_t *nmi) {
     unsigned clocks = 9; /* DRAM refresh. */

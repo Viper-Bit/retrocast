@@ -16,6 +16,8 @@ int a52_cart_init(A52Cart *cart, const uint8_t *rom, size_t size);
 /* The 2 KB page at address as it is now, or NULL if it is not all plain ROM without hotspots. */
 const uint8_t *a52_cart_page(const A52Cart *cart, uint16_t address);
 uint8_t a52_cart_read(A52Cart *cart, uint16_t address);
+/* The byte at address as it is now, switching no bank (ANTIC's look ahead). */
+uint8_t a52_cart_peek(const A52Cart *cart, uint16_t address);
 void a52_cart_select(A52Cart *cart, uint16_t address);
 /* Identity of the 4 KiB executable page containing address. */
 unsigned a52_code_bank(const A52Cart *cart, uint16_t address);
