@@ -1,42 +1,72 @@
 # Atari 7800
 
-The Atari 7800 part of [retrocast](../../README.md): `retrocast` plays a
-cartridge, `atari7800_headless` runs one without a window, and
-`atari7800recomp` recompiles one (through `-DROMS`, see the
-[root README](../../docs/recompiling.md)).
+`retrocast game.a78` plays a 7800 cartridge. `atari7800_headless` runs one
+without a window, for tests. `atari7800recomp` turns one into a native
+program ([recompiling](../../docs/recompiling.md)).
 
 ## Status
-- **Cartridges**: up to 48 KB, SuperGame up to 4 MB (also 144 KB, with RAM or
-  POKEY at $4000), Absolute and Activision, with an A78 header (v1 to v4) or
-  without one, by size and CRC. 121 of the 124 in the No-Intro set show a
-  picture. Not yet: banked RAM and the other boards of the v4 header, and the
-  high score cartridge's own menu. Name a dump without a header `.a78`.
-- **Recompiled**: the code reached by a trace of scripted play and by your own
-  play (`NAME.misses`); `--diff` compares the machine with the interpreter after
-  every block and frame. All 124 cartridges ran 900 frames without a difference,
-  a median of 99.8% of their cycles recompiled. No faster than the interpreter
-  (50 to 70 times real time), as the picture and the sound take most of the time.
-- **Picture and sound**: MARIA, a line at a time, in MAME's colors; the TIA and
-  up to two POKEYs. NTSC and PAL. No BIOS is needed.
-- **Saves**: save states (F2, F4).
-- **Not yet**: light guns, paddles, keypads, the high score cartridge; its 2600
-  mode (`retrocast` plays 2600 games as such).
 
-## Controls and settings
-Button 1 = B (keyboard Z), button 2 = A (X), Reset = Start (Enter), Select,
-Pause = X or Y (S or A). Two players. `atari7800.ini` next to `retrocast`:
-`region = auto` (the header, else "(Europe)" in the file name), `ntsc` or `pal`;
-`left_difficulty` and `right_difficulty` = `a` or `b`.
+| Part | State | Notes |
+|---|---|---|
+| CPU (6502C) | ✅ works | the shared 6502 core |
+| Cartridges | 🟡 partial | up to 48 KB, SuperGame up to 4 MB, Absolute, Activision; with or without an A78 header; 121 of 124 No-Intro dumps show a picture. No banked RAM or other v4 boards |
+| Picture (MARIA) | ✅ works | a line at a time, A7800's palette |
+| Sound (TIA, POKEY) | 🟡 partial | up to two POKEYs; no two-tone mode or serial I/O |
+| Controllers | 🟡 partial | two-button joysticks, two players; no light gun, paddles or keypads |
+| TV standards | ✅ works | NTSC and PAL |
+| Save states | ✅ works | F2, F4 |
+| Recompiler | ✅ works | all 124 cartridges match the interpreter for 900 frames |
 
-## Playing and testing
+No BIOS is needed. The 7800's 2600 mode isn't emulated: `retrocast` plays
+2600 games as a 2600.
+
+## Playing
+
 ```
-cmake -S . -B build -DSYSTEMS=atari7800 -DTESTS=ON
+cmake -S . -B build -DSYSTEMS=atari7800
 cmake --build build --config Release
 build/retrocast path/to/game.a78
-build/atari7800_headless path/to/game.a78 --frames 900 --play --ppm last.ppm
-ctest --test-dir build -C Release -R ^atari7800_
 ```
 
+A dump without a header is recognised by its contents; name it `.a78` if
+it isn't.
+
+## Controls and settings
+
+| 7800 | Pad | Keyboard |
+|---|---|---|
+| Joystick | D-pad | arrow keys |
+| Button 1, 2 | B, A | Z, X |
+| Reset | Start | Enter |
+| Select | Select | Right Shift |
+| Pause | X or Y | S or A |
+
+`atari7800.ini`:
+
+| Key | Values |
+|---|---|
+| `region` | `auto` (the header, else "(Europe)" in the name), `ntsc`, `pal` |
+| `left_difficulty`, `right_difficulty` | `a`, `b` |
+
+`atari7800_headless game.a78` takes `--frames N`, `--play` and `--ppm FILE`.
+
+## Recompiling
+
+See the [root guide](../../docs/recompiling.md). For the 7800: your own play
+adds code too (`NAME.misses`), and `--diff` compares the whole machine after
+every block and frame. Recompiled games run no faster than the interpreter
+(50 to 70 times real time): picture and sound take most of the time.
+
+## Known gaps
+
+- Light gun games (Alien Brigade, Barnyard Blaster, Meltdown) can't be played.
+- The high score cartridge isn't there.
+
+The [roadmap](docs/roadmap.md) lists everything left, in order.
+
 ## Docs
-- [docs/roadmap.md](docs/roadmap.md): what is open
-- [docs/verification-log.md](docs/verification-log.md): what was checked, and how
+
+| File | Content |
+|---|---|
+| [roadmap.md](docs/roadmap.md) | What remains, most important first; what is done |
+| [verification-log.md](docs/verification-log.md) | What was checked, how, and the result |

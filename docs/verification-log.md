@@ -15,6 +15,21 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-04 · Atari 5200, Atari 7800, Master System, Genesis docs on the template
+- Their READMEs and roadmaps follow `docs/templates.md`: a status table,
+  then Playing, Controls and settings, Recompiling, Known gaps, Docs; the
+  roadmaps are *Remaining*, ordered by importance, then *Done*.
+- The 5200 and 7800 logs had no dates and were partly oldest first. Each
+  entry now carries the date of the commit that added its heading, and they
+  are sorted newest first. The bodies are unchanged: the sorted lines of
+  each file, headings left out, are the same as before.
+- The 5200 roadmap listed analog sticks as open (done 2026-12-03); its
+  *Remaining* now starts with the Pitfall!, Pole Position and flicker
+  differences found by hand. The Genesis roadmap's hardware facts moved
+  to `systems/genesis/docs/hardware.md`.
+- No link points to an anchor the rewrite removed. `test_docs_facts` and
+  `test_release_docs` pass.
+
 ## 2026-12-04 · The root README, split
 - The README went from 260 lines to 116: what it is, a systems table with
   short cells (what plays, what doesn't yet), download, quick start, how it

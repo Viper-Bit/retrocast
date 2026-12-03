@@ -1,60 +1,76 @@
 # Sega Master System / Mark III and Game Gear
 
-The Master System and Game Gear part of [retrocast](../../README.md): `retrocast` plays a
-raw `.sms` or `.gg`, `sms_headless` runs one without a window, and `smsrecomp`
-recompiles one (through `-DROMS`, see the
-[root README](../../docs/recompiling.md)).
+`retrocast game.sms` (or `game.gg`) plays a Master System or Game Gear
+cartridge. `sms_headless` runs one without a window, for tests. `smsrecomp`
+turns one into a native program ([recompiling](../../docs/recompiling.md)).
 
 ## Status
-- **CPU**: the shared Z80 (`cpu/z80`), which passes every SingleStepTests
-  z80 file; this system links its own copy (`sms_` prefix) so it and the
-  Genesis fit in one program.
-- **Recompiled**: the code reached by a trace of scripted play and by your
-  own play (`NAME.misses`), as C basic blocks; `--diff` compares every
-  frame with the interpreter. Ten games ran 3,000 frames without a
-  difference, 68-99.9% of their cycles recompiled; no faster than the
-  interpreter, since drawing the picture costs far more than the Z80.
-- **Cartridges**: Sega's mapper with cartridge RAM (kept in `game.sms.sav`),
-  Codemasters' mapper; raw `.sms`, with or without a 512-byte copier
-  header. Known Korean releases select the $A000 or MSX mapper by ROM CRC.
-  MSX cartridges run in the interpreter. No BIOS needed.
-- **Picture**: the VDP's mode 4 at 192 lines: scrolling and its locks,
-  flipped tiles, priority, 8x8, 8x16 and zoomed sprites, eight a line,
-  frame and line interrupts; the TMS9918's Graphics I and II with their
-  sprites (the Korean MSX ports). Not yet: text and multicolour modes, the
-  SMS2's 224- and 240-line modes, palette changes within a frame.
-- **Sound**: the PSG, 44,100 Hz mono. Not yet: the FM sound unit.
-- **Games**: of every 5th game in the No-Intro set, 124 of 137 reach a
-  title screen or play ([verification log](docs/verification-log.md)).
-- **Game Gear**: a mode of the same machine, chosen by the header's region
-  (5-7) or, without a header, a `.gg` name; a Master System cartridge runs
-  in Master System mode, as on the console. The 160x144 LCD, the 12-bit
-  palette, Start on port $00 (no Pause), 60 Hz only. Not yet: stereo (port
-  $06 is ignored; the sound is mono).
-- **Detection**: the "TMR SEGA" header with a Master System region (or Game
-  Gear's, as `gg`); a game without one needs the `.sms` or `.gg` extension
-  (or `--system sms` / `gg`).
 
-## Controls and settings
-Button 1 = B (keyboard Z), button 2 = A (keyboard X), the console's Pause
-button = Start (Enter), the Game Gear's Start button on a Game Gear; both
-pads. `mastersystem.ini` (`gamegear.ini` for the Game Gear) next to
-`retrocast`: `region = auto` (PAL when the file name has `(Europe)`), `ntsc`
-or `pal`; the Game Gear is always 60 Hz.
+| Part | State | Notes |
+|---|---|---|
+| CPU (Z80) | ✅ works | the shared Z80; passes every SingleStepTests file |
+| Cartridges | ✅ works | Sega and Codemasters mappers, cartridge RAM, copier headers; Korean $A000 and MSX mappers by CRC |
+| Picture (VDP) | 🟡 partial | mode 4 at 192 lines, TMS9918 Graphics I and II; no text or multicolour modes, no 224/240-line modes, no mid-frame palette changes |
+| Sound (PSG) | 🟡 partial | 44,100 Hz mono; no FM sound unit |
+| Game Gear | 🟡 partial | 160x144 LCD, 12-bit palette; mono only |
+| Games | 🟡 partial | of every 5th No-Intro game, 124 of 137 reach a title screen or play |
+| Save states | ✅ works | F2, F4; cartridge RAM in `game.sms.sav` |
+| Recompiler | ✅ works | 10 games match the interpreter for 3,000 frames |
 
-## Playing and testing
+No BIOS is needed.
+
+## Playing
+
 ```
-cmake -S . -B build -DSYSTEMS=mastersystem -DTESTS=ON
+cmake -S . -B build -DSYSTEMS=mastersystem
 cmake --build build --config Release
 build/retrocast path/to/game.sms
-build/sms_headless path/to/game.sms --frames 600 --play --ppm last.ppm --wav sound.wav
-python -m unittest discover -s tests/mastersystem -t .
 ```
-The boot test plays four games from `roms/Sega - Master System - Mark III`
-(or `MASTER_SYSTEM_ROMS_DIR`; .7z files, read with 7z on the PATH) and is
-skipped without them; likewise four Game Gear games from
-`roms/Sega - Game Gear` (or `GAME_GEAR_ROMS_DIR`).
+
+A cartridge is recognised by its "TMR SEGA" header; one without a header
+needs the `.sms` or `.gg` extension, or `--system sms` / `gg`. A Game Gear
+cartridge is told apart by its header's region (or the `.gg` name); a
+Master System cartridge runs in Master System mode, as on the console.
+
+## Controls and settings
+
+| Console | Pad | Keyboard |
+|---|---|---|
+| D-pad | D-pad | arrow keys |
+| Button 1, 2 | B, A | Z, X |
+| Pause (Master System), Start (Game Gear) | Start | Enter |
+
+`mastersystem.ini` (`gamegear.ini` for the Game Gear):
+
+| Key | Values |
+|---|---|
+| `region` | `auto` (PAL when the name has "(Europe)"), `ntsc`, `pal`; the Game Gear is always 60 Hz |
+
+`sms_headless game.sms` takes `--frames N`, `--play`, `--ppm FILE`,
+`--wav FILE`, `--diff`, `--misses` and `--coverage`.
+
+## Recompiling
+
+See the [root guide](../../docs/recompiling.md). For the Master System: your
+own play adds code too (`NAME.misses`). Recompiled games run no faster than
+the interpreter: drawing the picture costs far more than the Z80.
+
+## Known gaps
+
+- Games using the FM sound unit play its PSG music only.
+- The Game Gear's stereo is mono.
+- The light phaser and paddles aren't there.
+
+The [roadmap](docs/roadmap.md) lists everything left, in order.
 
 ## Docs
-- [docs/roadmap.md](docs/roadmap.md): milestones S1-S4 and what is not modelled
-- [docs/verification-log.md](docs/verification-log.md): what was checked, and how
+
+| File | Content |
+|---|---|
+| [roadmap.md](docs/roadmap.md) | What remains, most important first; what is done |
+| [verification-log.md](docs/verification-log.md) | What was checked, how, and the result |
+
+Tests: `python -m unittest discover -s tests/mastersystem -t .`. The boot
+tests play four games from `roms/Sega - Master System - Mark III` (or
+`MASTER_SYSTEM_ROMS_DIR`) and four from `roms/Sega - Game Gear` (or
+`GAME_GEAR_ROMS_DIR`), and skip without them.
