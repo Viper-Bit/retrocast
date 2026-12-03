@@ -36,10 +36,11 @@ static int recompiler_pokey_overlay(void) {
 }
 
 static int palette(void) {
-    CHECK(a78_palette_color(0x0f, 0) == 0xffffff && a78_palette_color(0x0f, 1) == 0xffffff);
-    CHECK(a78_palette_color(0x10, 0) == 0x1a0700 && a78_palette_color(0x10, 1) == 0x001707);
+    /* A7800's NTSC "Hot" and PAL "Cool" tables, first and last entries of hue 0, 1 and 15. */
+    CHECK(a78_palette_color(0x0f, 0) == 0xefefef && a78_palette_color(0x0f, 1) == 0xefefef);
+    CHECK(a78_palette_color(0x10, 0) == 0x271500 && a78_palette_color(0x10, 1) == 0x0f2200);
     CHECK(a78_palette_color(0x11, 0) != a78_palette_color(0x10, 0)); /* MARIA has 16 luminances */
-    CHECK(a78_palette_color(0xff, 0) == 0xffff96 && a78_palette_color(0xff, 1) == 0xfcff8e);
+    CHECK(a78_palette_color(0xff, 0) == 0xffe89b && a78_palette_color(0xff, 1) == 0xf4fe93);
     return 0;
 }
 
