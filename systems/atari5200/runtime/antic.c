@@ -44,8 +44,7 @@ static void instruction(A52Antic *a, A52DmaRead read, void *bus, unsigned *clock
     a->scrolling = (uint8_t)scroll;
 }
 
-static uint8_t glyph(const A52Antic *a, A52DmaRead read, void *bus, unsigned mode, uint8_t ch) {
-    unsigned row = a->row;
+static uint8_t glyph(const A52Antic *a, A52DmaRead read, void *bus, unsigned mode, unsigned row, uint8_t ch) {
     if (mode == 5 || mode == 7) row >>= 1;
     if (mode <= 3) {
         int descender = (ch & 0x60) == 0x60;
@@ -165,6 +164,7 @@ void a52_antic_dma(const A52Antic *a, unsigned line, A52DmaRead peek, void *bus,
 unsigned a52_antic_line(A52Antic *a, A52Gtia *g, unsigned line, A52DmaRead read,
                         void *bus, uint8_t triggers, uint8_t *nmi) {
     unsigned clocks = 9; /* DRAM refresh. */
+    a->row_on = 0;
     if (line == 248) signal(a, 0x40, nmi);
     if (line < A52_FIRST_LINE || line >= A52_FIRST_LINE + A52_HEIGHT) return clocks;
     if (line == A52_FIRST_LINE) {
@@ -178,37 +178,66 @@ unsigned a52_antic_line(A52Antic *a, A52Gtia *g, unsigned line, A52DmaRead read,
     unsigned mode = dma && !a->waiting ? a->instruction & 15 : 0;
     if (mode == 1 && !new_mode && a->remaining)
         a->list = address(a, read, bus, &clocks);
-    int hires = mode == 2 || mode == 3 || mode == 15;
-    unsigned special = hires ? g->reg[0x1b] >> 6 : 0;
-    unsigned bit_count = special ? 4 : bits[mode];
     unsigned width = a->reg[0] & 3;
     unsigned visible = width ? 256 + (width - 1) * 64 : 0;
     unsigned shift = (a->instruction & 16) ? 2 * (a->reg[4] & 15) : 0;
     unsigned span = visible && (a->instruction & 16) && width < 3 ? visible + 64 : visible;
     unsigned count = mode >= 2 ? span / pixels[mode] : 0;
-    uint8_t letters[48] = {0};
     if (count) {
         if (new_mode) {
             for (unsigned i = 0; i < count; ++i)
                 a->data[i] = read(bus, wrapped(a->screen, i, 0xfff));
             clocks += count;
         }
-        if (mode < 8) {
-            for (unsigned i = 0; i < count; ++i)
-                letters[i] = glyph(a, read, bus, mode, a->data[i]);
-            clocks += count;
+        if (mode < 8) clocks += count; /* the font bytes: fetched at their cycles (a52_antic_fetch) */
+    }
+    /* the pixels are drawn as the beam goes (a52_antic_draw) */
+    a->row_on = 1, a->row_mode = (uint8_t)mode, a->row_count = (uint8_t)count, a->row_y = (uint8_t)(line - A52_FIRST_LINE);
+    a->row_visible = visible, a->drawn = 0;
+    a->row_start = (A52_WIDTH - visible) / 2 + shift - (span - visible) / 2; /* the first cell, or before the left edge */
+    a->row_font_row = a->row, a->row_glyphs = 0;
+    if (mode >= 2 && mode <= 7) {  /* where the font bytes come: as a52_antic_dma has the names, 3 cycles on */
+        static const uint8_t names[] = {0, 26, 18, 10};
+        const unsigned wide = (a->instruction & 16) && width < 3 ? width + 1 : width;
+        a->row_rate = mode <= 5 ? 2 : 4;
+        a->row_fetch = names[wide] + ((a->instruction & 16) ? (a->reg[4] & 14) / 2 : 0) + 3;
+    } else {
+        a->row_glyphs = (uint8_t)count; /* bitmaps: nothing to fetch */
+    }
+    if (dma && a->remaining && !a->waiting) {
+        a->row = (uint8_t)((a->row + 1) & 15);
+        if (--a->remaining == 0) {
+            if (mode >= 2) a->screen = wrapped(a->screen, count, 0xfff);
+            if (a->instruction & 128) signal(a, 0x80, nmi);
         }
     }
+    return clocks;
+}
+
+void a52_antic_fetch(A52Antic *a, A52DmaRead read, void *bus, unsigned cycle) {
+    if (!a->row_on) return;
+    for (; a->row_glyphs < a->row_count && a->row_fetch + a->row_glyphs * a->row_rate < cycle; ++a->row_glyphs)
+        a->letters[a->row_glyphs] = glyph(a, read, bus, a->row_mode, a->row_font_row, a->data[a->row_glyphs]);
+}
+
+void a52_antic_draw(A52Antic *a, A52Gtia *g, A52DmaRead read, void *bus, unsigned to) {
+    if (!a->row_on || to <= a->drawn) return;
+    if (to > A52_WIDTH) to = A52_WIDTH;
+    a52_antic_fetch(a, read, bus, to >= A52_WIDTH ? ~0u : 16 + (to + 3) / 4); /* the bytes the beam has reached */
+    const unsigned mode = a->row_mode, count = a->row_count, visible = a->row_visible, start = a->row_start;
+    const uint8_t *letters = a->letters;
+    int hires = mode == 2 || mode == 3 || mode == 15;
+    unsigned special = hires ? g->reg[0x1b] >> 6 : 0;
+    unsigned bit_count = special ? 4 : bits[mode];
     unsigned left = (A52_WIDTH - visible) / 2;
     uint8_t objects[A52_WIDTH / 2];
     a52_gtia_objects(g, objects);
-    uint8_t *out = a->frame[line - A52_FIRST_LINE];
+    uint8_t *out = a->frame[a->row_y];
     uint8_t back = g->reg[0x1a] & 0xfe, color = back;
     unsigned field = 0, last = ~0u;
     int hires_on = 0;
-    unsigned start = left + shift - (span - visible) / 2; /* where the first cell starts, or before the left edge */
     unsigned dots = mode >= 2 ? pixels[mode] * bit_count / 8 : 1; /* a cell: the dots of one color */
-    for (unsigned x = 0; x < A52_WIDTH; ++x) {
+    for (unsigned x = a->drawn; x < to; ++x) {
         if (count && x >= left && x < left + visible && (int)(x - start) >= 0) {
             unsigned cell = (x - start) / dots;
             if (cell != last) {
@@ -229,12 +258,5 @@ unsigned a52_antic_line(A52Antic *a, A52Gtia *g, unsigned line, A52DmaRead read,
         /* The left edge of a 384-pixel playfield is color clock $20. */
         out[x] = objects[x / 2] ? a52_gtia_pixel(g, objects[x / 2], field, color, hires_on) : color;
     }
-    if (dma && a->remaining && !a->waiting) {
-        a->row = (uint8_t)((a->row + 1) & 15);
-        if (--a->remaining == 0) {
-            if (mode >= 2) a->screen = wrapped(a->screen, count, 0xfff);
-            if (a->instruction & 128) signal(a, 0x80, nmi);
-        }
-    }
-    return clocks;
+    a->drawn = to;
 }

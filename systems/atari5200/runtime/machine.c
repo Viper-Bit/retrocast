@@ -133,6 +133,7 @@ static void run(A52Machine *m, unsigned cycles) {
         m->cycle += step;
         cycles -= step;
         if (m->cycle == A52_CYCLES) {
+            a52_antic_draw(&m->video, &m->gtia, memory, m, A52_WIDTH); /* the rest of the line */
             m->cycle = 0;
             scan_keys(m);
             if (++m->line == A52_LINES) {
@@ -211,9 +212,20 @@ void cpu_write(Cpu *cpu, uint16_t addr, uint8_t value) {
     cpu->open_bus = value;
     if (addr < 0x4000) m->ram[addr] = value;
     else if (addr < 0xc000) a52_cart_select(&m->cart, addr);
-    else if ((addr & 0xf000) == 0xc000) a52_gtia_write(&m->gtia, addr, value);
+    else if ((addr & 0xf000) == 0xc000) {
+        /* GTIA takes a write from a colour clock on (the Altirra Hardware
+         * Reference Manual, Table 18): colours 2c-1, PRIOR 2c, sprite images
+         * 2c+1, positions and sizes 2c+3; pixel x is (colour clock - $20) * 2.
+         * The line is drawn with the old value up to there. */
+        unsigned reg = addr & 31;
+        int late = reg >= 0x12 && reg <= 0x1a ? -1 : reg == 0x1b ? 0 : reg >= 0x0d && reg <= 0x11 ? 1 : reg <= 0x0c ? 3 : -1;
+        int x = (2 * (int)m->cycle + late - 0x20) * 2;
+        if (m->cycle > DMA_CYCLE && x > 0) a52_antic_draw(&m->video, &m->gtia, memory, m, (unsigned)x);
+        a52_gtia_write(&m->gtia, addr, value);
+    }
     else if ((addr & 0xff00) == 0xd400) {
         unsigned reg = addr & 15;
+        if ((reg == 1 || reg == 9) && m->cycle > DMA_CYCLE) a52_antic_fetch(&m->video, memory, m, m->cycle); /* CHACTL, CHBASE: the font bytes before */
         /* A cycle-104 write misses the current line's release at 105. */
         if (reg == 10) m->wsync = m->cycle == 104 ? 2 : 1;
         else if (reg == 15) m->video.status = 0;
@@ -329,3 +341,4 @@ int a52_diff_frame(A52Machine *m, A52Machine *reference) {
 void a52_frame(A52Machine *m) {
     (void)a52_diff_frame(m, NULL);
 }
+

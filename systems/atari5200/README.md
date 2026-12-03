@@ -17,8 +17,9 @@ cartridge, `atari5200_headless` runs one without a window, and
   interpreter after every block and frame. All 181 cartridges ran 900 frames
   without a difference, a median of 75% of their cycles recompiled. No faster
   than the interpreter (about 40 times real time).
-- **Picture and sound**: ANTIC and GTIA, a line at a time, so a change within a
-  line shows on the next; POKEY. ANTIC takes the CPU's cycles where the real
+- **Picture and sound**: ANTIC and GTIA; POKEY. A write to GTIA within a line
+  shows from its colour clock on, a character line's font bytes are read at
+  their own cycles (so a CHBASE change early in the line is the line's). ANTIC takes the CPU's cycles where the real
   one does (the Altirra Hardware Reference Manual's scan line timing): its
   fetches spread over the line, not in one block. NTSC, in MAME's colors.
 - **Saves**: save states (F2, F4).
