@@ -15,6 +15,14 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## The ROM before or after the options
+
+`retrocast --system a78 game.bin` printed the usage: the ROM was only taken
+from the first argument. Now it is the first argument that isn't an option or
+an option's value. With the 7800 build: `--system a78 game.bin --frames 30`
+and `game.bin --system a78 --frames 30` both run 30 frames; `--frames 30
+--system a78` alone still prints the usage.
+
 ## 2026-12-03 · Atari 5200: the analog stick
 - **What**: `InputFrame.stick`, each player's left stick (-127..127, a
   dead zone of 12); the window fills it when the game reads it

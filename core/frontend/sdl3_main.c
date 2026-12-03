@@ -366,14 +366,16 @@ static const char *state(Emu *u, int load, char *text, size_t size) {
 }
 
 int main(int argc, char **argv) {
-    const char *rom_path = argc > 1 && argv[1][0] != '-' ? argv[1] : NULL;
+    const char *rom_path = NULL; /* the first argument that isn't an option or its value, before or after them */
     long max_frames = 0;
     const char *record = NULL, *replay = NULL, *wanted = NULL;
-    for (int i = rom_path ? 2 : 1; i + 1 < argc; i++) {
-        if (!strcmp(argv[i], "--frames")) max_frames = atol(argv[++i]);
-        else if (!strcmp(argv[i], "--record")) record = argv[++i];
-        else if (!strcmp(argv[i], "--replay")) replay = argv[++i];
-        else if (!strcmp(argv[i], "--system")) wanted = argv[++i];
+    for (int i = 1; i < argc; i++) {
+        int value = i + 1 < argc;
+        if (value && !strcmp(argv[i], "--frames")) max_frames = atol(argv[++i]);
+        else if (value && !strcmp(argv[i], "--record")) record = argv[++i];
+        else if (value && !strcmp(argv[i], "--replay")) replay = argv[++i];
+        else if (value && !strcmp(argv[i], "--system")) wanted = argv[++i];
+        else if (!rom_path && argv[i][0] != '-') rom_path = argv[i];
     }
     char err[1024];
     if (!(sys = pick_system(rom_path, wanted, err, sizeof err))) return rom_path ? fail("%s", err) : (SDL_Log("%s", err), 2);
