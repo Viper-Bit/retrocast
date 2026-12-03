@@ -249,21 +249,37 @@ static int input(void) {
     a52_input(&machine, pads);
     CHECK(cpu_read(&machine.cpu, 0xe800) == A52_POT_MIN && cpu_read(&machine.cpu, 0xe801) == A52_POT_MAX);
     CHECK(cpu_read(&machine.cpu, 0xc010) == 0 && cpu_read(&machine.cpu, 0xc011) == 1);
+    /* The keypad, as the Altirra Hardware Reference Manual has POKEY's scan. With
+     * debounce on (SKCTL 3) a 5200 key's four codes look like four keys: never
+     * reported. */
     cpu_write(&machine.cpu, 0xe80f, 3);
     cpu_write(&machine.cpu, 0xe80e, POKEY_IRQ_KEY | POKEY_IRQ_BREAK);
     cpu_write(&machine.cpu, 0xc01f, 4); /* the first controller's keypad */
     a52_frame(&machine);
     CHECK(machine.sample_count > 700);
-    CHECK(cpu_read(&machine.cpu, 0xe809) == 0x39 && cpu_read(&machine.cpu, 0xe80f) == 0xfb);
-    CHECK((cpu_read(&machine.cpu, 0xe80e) & 0xc0) == 0x80 && machine.cpu.irq);
-    cpu_write(&machine.cpu, 0xe80e, 0);
-    cpu_write(&machine.cpu, 0xe80e, POKEY_IRQ_KEY | POKEY_IRQ_BREAK);
-    a52_frame(&machine); /* held: no second interrupt */
-    CHECK((cpu_read(&machine.cpu, 0xe80e) & 0xc0) == 0xc0);
-    /* A key seen at a line's end interrupts from the next cycle on. */
+    CHECK(cpu_read(&machine.cpu, 0xe80f) == 0xff && (cpu_read(&machine.cpu, 0xe80e) & 0x40));
+    /* Debounce off (SKCTL 2): Start ($18-$1B, $38-$3B) reads $19 and $39 by
+     * turns, and interrupts again while held; down for two lines of 32. */
+    cpu_write(&machine.cpu, 0xe80f, 2);
+    int seen19 = 0, seen39 = 0, other = 0, irqs = 0, down = 0, up = 0;
+    for (unsigned line = 0; line < 3 * A52_LINES; ++line) {
+        cpu_write(&machine.cpu, 0xe80e, 0);
+        cpu_write(&machine.cpu, 0xe80e, POKEY_IRQ_KEY);
+        unsigned before = machine.line;
+        while (machine.line == before) (void)cpu_read(&machine.cpu, 0x10);
+        const uint8_t code = cpu_read(&machine.cpu, 0xe809);
+        if (seen19 || seen39) other |= code != 0x19 && code != 0x39; /* before the first: power-on's */
+        seen19 |= code == 0x19, seen39 |= code == 0x39;
+        irqs += !(cpu_read(&machine.cpu, 0xe80e) & 0x40);
+        cpu_read(&machine.cpu, 0xe80f) & 4 ? ++up : ++down;
+    }
+    CHECK(seen19 && seen39 && !other);
+    CHECK(irqs >= 3 * A52_LINES / 32 - 2 && irqs <= 3 * A52_LINES / 32 + 2);
+    CHECK(down >= 3 * A52_LINES / 16 - 4 && down <= 3 * A52_LINES / 16 + 4 && up > down);
+    /* A key reported at a line's end interrupts from the next cycle on. */
     cpu_write(&machine.cpu, 0xe80e, 0);
     cpu_write(&machine.cpu, 0xe80e, POKEY_IRQ_KEY);
-    machine.scanned_key = 0;
+    machine.scan = 0x19, machine.key_state = 1;
     machine.line = 64, machine.cycle = 113, machine.wsync = 0;
     memset(machine.steal, 0, sizeof machine.steal);
     (void)cpu_read(&machine.cpu, 0x10);

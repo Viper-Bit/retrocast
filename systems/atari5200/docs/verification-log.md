@@ -1,5 +1,28 @@
 # Atari 5200 P3 verification
 
+## The keypad scan as POKEY's
+
+Pitfall! would not start: it reads KBCODE and waits for $19 while SKSTAT says
+no key is down. MAME's Start read $19; ours always $39, and SKSTAT said down
+for as long as the key was held. The Altirra Hardware Reference Manual (5, Scan
+algorithm; 13, Keypad): POKEY checks one code a line; a 5200 key drives KBCODE
+bits 1-4 and, the K0 and K5 lines not wired, is down at four codes (Start
+$18, $19, $38, $39); with debounce off, as the 5200 needs, the state machine
+reports the second of each pair ($19, then $39 32 lines later), down for two
+lines, then up. Now the scan is that state machine (counter, state, compare),
+a code a line, the scan off (SKCTL bit 1) holding it; with debounce on a 5200
+key is never reported. Save states are version 4.
+
+- **`atari5200_machine`**: with debounce on, nothing; off, over three frames
+  KBCODE only $19 and $39, an interrupt every 32 lines, down 2 lines of 16.
+- **Pitfall!**: Start held 30 frames: the game reads $39, then $19, and starts
+  (its Activision row at the bottom appears: it is drawn only in play, not a
+  missing picture). Held 10 frames it may read only $39, as on the console.
+- **The 181 cartridges**, 1,200 frames of scripted play, against main: 4 jams
+  and 1 blank on both; 78 last frames differ (the keys held as POKEY reports
+  them).
+- **Not checked**: by hand in the window.
+
 ## ANTIC's DMA cycles where the chip takes them
 
 Pole Position stayed on its title, Start did nothing and its top panel was

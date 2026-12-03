@@ -24,7 +24,8 @@ typedef struct {
     uint8_t steal[A52_CYCLES]; /* this line's cycles ANTIC takes (a52_antic_dma) */
     uint8_t wsync, triggers;
     uint8_t mapped[2]; /* the banks the CPU's page map shows */
-    uint8_t scanned_key, scanned_fire2; /* the keyboard scan's last result */
+    uint8_t scanned_fire2;              /* the upper button at the last scan (the break interrupt) */
+    uint8_t scan, key_state, key_compare; /* POKEY's keyboard scan: counter, state (0-3), compare register */
     A52Pad pads[4];
     unsigned sample_phase, sample_sum, sample_clocks, sample_count;
     float samples[A52_AUDIO_MAX];

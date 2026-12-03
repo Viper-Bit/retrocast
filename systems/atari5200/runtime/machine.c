@@ -13,18 +13,51 @@ static uint8_t memory(void *bus, uint16_t address) {
     return 0xff;
 }
 
-/* POKEY's keyboard scan takes 64 lines. GTIA's CONSOL picks the controller
- * whose keypad and lower fire button it sees. */
+/* POKEY's keyboard scan: one code a line, its state machine as the Altirra
+ * Hardware Reference Manual (5, Scan algorithm) gives it. GTIA's CONSOL picks
+ * the controller. A keypad key drives KBCODE bits 1-4; the K0 and K5 lines are
+ * not wired (13, Keypad), so it is down at four codes (Start: $18, $19, $38,
+ * $39). With debounce off (SKCTL bit 0), as the 5200 needs, the compare always
+ * passes: $18 starts a press, $19 is reported (KBCODE, the interrupt, SKSTAT
+ * bit 2 down), $1A and $1B release it; the same at $38-$3B. So a held key
+ * reads $19 and $39 by turns and is down for two lines of 32 (Pitfall! waits
+ * for $19 with SKSTAT up). The upper button is Shift/Control (KBCODE bits 6-7,
+ * SKSTAT bit 3) and Break (its interrupt). Scan off (SKCTL bit 1): state 0. */
 static void scan_keys(A52Machine *m) {
     const A52Pad *pad = &m->pads[m->gtia.reg[0x1f] & 3];
-    m->pokey.skstat = (uint8_t)((pad->key ? 4 : 0) | (pad->fire2 ? 8 : 0));
-    if (pad->key && pad->key != m->scanned_key) {
-        m->pokey.key = (uint8_t)~pad->key;
-        pokey_raise(&m->pokey, POKEY_IRQ_KEY);
-    }
+    const uint8_t code = m->scan;
+    m->pokey.skstat = (uint8_t)((m->pokey.skstat & ~8) | (pad->fire2 ? 8 : 0));
     if (pad->fire2 && !m->scanned_fire2) pokey_raise(&m->pokey, POKEY_IRQ_BREAK);
-    m->scanned_key = pad->key;
     m->scanned_fire2 = pad->fire2;
+    if (!(m->pokey.skctl & 2)) {
+        m->scan = 0, m->key_state = 0;
+        m->pokey.skstat &= (uint8_t)~4;
+        return;
+    }
+    m->scan = (uint8_t)((code + 1) & 63);
+    const int down = pad->key && !((code ^ pad->key) & 0x1e);
+    const int match = !(m->pokey.skctl & 1) || code == m->key_compare;
+    switch (m->key_state) {
+    case 0:
+        if (down) m->key_compare = code, m->key_state = 1;
+        break;
+    case 1:
+        if (match && down) {
+            m->pokey.key = (uint8_t)~(code | (pad->fire2 ? 0xc0 : 0));
+            m->pokey.skstat |= 4;
+            pokey_raise(&m->pokey, POKEY_IRQ_KEY);
+            m->key_state = 3;
+        } else if (match || down) {
+            m->key_state = 0;
+        }
+        break;
+    case 3:
+        if (match && !down) m->key_state = 2;
+        break;
+    default:
+        if (match && !down) m->pokey.skstat &= (uint8_t)~4, m->key_state = 0;
+        break;
+    }
 }
 
 /* The lazy clock: accesses to plain memory only count their cycles
@@ -101,7 +134,7 @@ static void run(A52Machine *m, unsigned cycles) {
         cycles -= step;
         if (m->cycle == A52_CYCLES) {
             m->cycle = 0;
-            if (!(m->line & 63)) scan_keys(m);
+            scan_keys(m);
             if (++m->line == A52_LINES) {
                 m->line = 0;
                 ++m->frames;
