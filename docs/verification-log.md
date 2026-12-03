@@ -15,6 +15,16 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-04 · The icon
+- Brace Pad: curly braces around a gamepad, navy and red on a cream rounded tile, so it reads on light and dark backgrounds. The 16-pixel version is drawn by hand on a pixel grid (`GRID` in `tools/gen/icon.py`); 32 to 256 pixels come from `core/frontend/icon/retrocast.svg`.
+- `tools/gen/icon.py` drew the SVG in headless Edge and wrote `retrocast.ico` (16, 32, 48, 64, 256), `retrocast-64.png` and `retrocast-256.png`. It checks that the ICO has the five sizes and that its 16-pixel picture is `GRID` exactly.
+- Every size was looked at on light and dark backgrounds, the 16-pixel one also enlarged.
+- `retrocast` built with MinGW GCC (windres for `retrocast.rc`). The icon Windows shows for `retrocast.exe` (`ExtractAssociatedIcon`) is the new one. A running window, playing `nestest.nes`, returned the new icon for `WM_GETICON`.
+- The site build copies the icon as `favicon.svg` and `favicon.png`, and both page templates link it; `test_site_build` checks both.
+- Not checked: an MSVC build's resource, Linux and macOS windows (the same SDL call), the deployed site.
+
+Docs: [tools/README.md](../tools/README.md)
+
 ## 2026-12-04 · CI: one job per compiler
 - The build-and-test matrix is one job per compiler. Each job builds every selected system in one build, then tests each system in its own log group.
 - Full run on the PR (every system): 7.5 minutes wall time, the same as before (#196), and 20.6 runner-minutes against 53. The jobs took: gcc 5.2, clang 2.8, cl 4.0, mingw 5.7 minutes.

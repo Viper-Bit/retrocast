@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="retrocast">
+  <rect width="128" height="128" rx="28" fill="#fbf3e4"/>
+  <g transform="translate(64 64) scale(.8) translate(-64 -67.5)">
+  <g fill="#251b78">
+    <path d="M43 18v12h-2c-7 0-12 5-12 13v6c0 7-3 12-9 15 6 3 9 8 9 15v6c0 7 4 12 11 12h2c3-4 7-6 13-6h18c6 0 10 2 13 6h2c7 0 11-5 11-12v-6c0-7 3-12 9-15-6-3-9-8-9-15v-6c0-8-5-13-12-13h-2V18h6c13 0 22 9 22 22v8c0 6 3 10 10 10v12c-7 0-10 4-10 10v8c0 13-9 22-22 22h-6c-4 0-6-2-8-6-1-2-3-3-6-3H57c-3 0-5 1-6 3-2 4-4 6-8 6h-6c-13 0-22-9-22-22v-8c0-6-3-10-10-10V58c7 0 10-4 10-10v-8c0-13 9-22 22-22z"/>
+    <rect x="32" y="58" width="30" height="12" rx="2"/>
+    <rect x="41" y="49" width="12" height="30" rx="2"/>
+  </g>
+  <g fill="#f34124">
+    <circle cx="74" cy="70" r="7"/>
+    <circle cx="88" cy="58" r="7"/>
+  </g>
+  </g>
+</svg>

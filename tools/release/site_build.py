@@ -67,6 +67,9 @@ def build(out_dir, data_dir=None, images_dir=None, release=None, fetch=True):
     os.makedirs(out_dir)
     for f in ("style.css", "app.js"):
         shutil.copy(os.path.join(SITE, f), out_dir)
+    icon = os.path.join(SITE, "..", "core", "frontend", "icon")  # tools/gen/icon.py
+    shutil.copy(os.path.join(icon, "retrocast.svg"), os.path.join(out_dir, "favicon.svg"))
+    shutil.copy(os.path.join(icon, "retrocast-64.png"), os.path.join(out_dir, "favicon.png"))
     common = {"builds": builds(release), "tag": release["tag"] if release else "", "releases": RELEASES}
 
     cards, wall, total = [], [], 0
