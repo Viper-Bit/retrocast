@@ -45,7 +45,7 @@ calls, so every system with the same CPU uses the same code.
    `huc6280_read`, `huc6280_write` and `huc6280_idle` (physical addresses,
    after the MPRs) for the HuC6280. The CPU's header declares them.
 
-`tools/ci_systems.py` has the same table, so a change under a CPU's folder
+`tools/release/ci_systems.py` has the same table, so a change under a CPU's folder
 makes CI test the systems that use it.
 
 ## Several CPUs and systems in one program

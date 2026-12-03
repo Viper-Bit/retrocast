@@ -1,5 +1,5 @@
 /* MAME ROM sets: chips found in ZIPs by size and CRC and wired into regions.
- * The tables come from tools/mame_table.py. */
+ * The tables come from tools/arcade/mame_table.py. */
 #ifndef ROMSET_H
 #define ROMSET_H
 
