@@ -1,0 +1,49 @@
+# Notes for AI coding agents
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first: its rules apply to you too.
+This file adds what an agent working in this repo needs on top.
+
+## Layout
+
+| Folder | Holds |
+|---|---|
+| `cpu/` | CPU cores and their recompilers, shared between systems |
+| `core/` | the frontend (`retrocast`), shared audio chips, ZIP, input logs |
+| `systems/<x>/` | one system: `runtime/`, `frontend.c`, `recomp/`, `tests/`, `docs/` |
+| `tests/` | Python tests, by system |
+| `tools/` | scripts: reference harnesses, MAME tables, site, release |
+| `site/` | the website templates |
+
+[docs/architecture.md](docs/architecture.md) explains the pipeline.
+
+## Working
+
+- **Build:** `cmake -S . -B build -DTESTS=ON -DSYSTEMS=<x>` and
+  `cmake --build build --config Release`. Build only the systems you touch.
+- **Test:** `NES_BUILD=build python -m unittest discover -s tests/<x> -t .`,
+  and the C tests (`build/<x>_*_tests`). A change to `cpu/` or `core/`
+  touches every system that uses it.
+- **Reproduce with recordings:** `retrocast game --record f.rcin` and
+  `<x>_headless game --replay f.rcin --frames N --ppm out.ppm` replay a
+  player's session exactly.
+- **Compare with the reference** before guessing: `tools/a2600_stella.py`,
+  `tools/a5200_altirra.py`, the MAME Lua scripts. Diff RAM and pictures
+  frame by frame; find the first frame that differs.
+- **Temporary tracing:** put debug prints behind an environment variable,
+  and remove them before committing (`git diff` should show none).
+
+## Don't
+
+- Don't write into ROM folders: copy a ROM to a scratch folder first.
+- Don't merge pull requests, push to `main`, or start the site workflow
+  unless the maintainer asks.
+- Don't put personal details (names, emails) in commits, issues or
+  requests to outside services.
+- Don't put test results in READMEs or roadmaps; they go in the
+  verification log.
+- Don't edit generated files (`build/gen/`, MAME-derived tables): change
+  their generator in `tools/`.
+
+## Reporting back
+
+Say what you checked and how, and end with what you didn't check.
