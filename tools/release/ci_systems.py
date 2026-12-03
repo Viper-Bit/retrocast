@@ -5,7 +5,8 @@
 
 A file under a system's folder (systems/nes/, tests/nes/) selects that system, one
 under a CPU's folder (cpu/6502/) the systems using that CPU (CPUS); docs
-(any .md, docs/, dist/, release notes and workflow) select nothing; anything
+(any .md, docs/, dist/, release notes and workflow) and the site (site/, its
+scripts and tests, run in CI's changes job) select nothing; anything
 else (core/, the root CMakeLists.txt, cmake/, shared tests and tools, the CI
 workflow) is shared and selects every system. No usable BASE (a new branch,
 a force push): every system.
@@ -16,7 +17,8 @@ import sys
 
 SYSTEMS = ["nes", "gb", "genesis", "atari2600", "atari7800", "atari5200", "mastersystem", "cps1", "pce"]  # CPS-2 runs in the CI data job
 CPUS = {"6502": ["nes", "atari2600", "atari7800", "atari5200"], "sm83": ["gb"], "m68k": ["genesis", "cps1"], "z80": ["genesis", "mastersystem", "cps1"], "huc6280": ["pce"]}  # cpu/<name>/ -> systems (CMakeLists.txt CPU_<system>)
-DOCS = ("docs/", "dist/", ".github/release-notes.md", ".github/workflows/release.yml", "tools/release/make_release.py")
+DOCS = ("docs/", "dist/", ".github/release-notes.md", ".github/workflows/release.yml", "tools/release/make_release.py",
+        "site/", "tools/release/site_", "tests/test_site_", ".github/workflows/pages.yml")  # the site: its tests run in the changes job
 
 
 def systems_for(files):

@@ -15,6 +15,17 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-04 · The site on phones
+- At 720 px and narrower the header shows a ☰ menu holding the links and the light / dark switch, in place of the round theme button. The download button reads "Download", and "Downloads" where the visitor's system isn't known (phones, tablets): before, it read "All downloads" there and took two lines.
+- A system page's search bar sticks just under the header at its real height (measured in `app.js`), instead of 63 px, which slid it under a taller header. The search box takes the whole row on phones, and its 16 px text stops iPhones zooming in on it.
+- Below 380 px the logo shows only its square, so the ☰ stays on screen.
+- Checked: the site built from the `site-images` release, looked at in headless Edge in iframes 390 and 320 px wide: the home page, the menu open, a system page scrolled with the search bar under the header, and the header at 320 px. `test_site_build` and `test_site_data` pass.
+- The header's logo is the icon (`favicon.svg`), seen on both pages at 390 and 320 px.
+- Site-only changes no longer build and test every system. `ci_systems.py` had no rule for `site/`, so it took those files for shared code. Now `site/`, the site scripts, their tests and `pages.yml` select no system; `test_ci_systems` checks it. The site and docs tests, which need no build and never ran in CI, now run in the `changes` job, and pass locally against an empty build folder.
+- Not checked: a real phone, Safari.
+
+Docs: [site/](../site/)
+
 ## 2026-12-04 · The icon
 - Brace Pad: curly braces around a gamepad, navy and red on a cream rounded tile, so it reads on light and dark backgrounds. The 16-pixel version is drawn by hand on a pixel grid (`GRID` in `tools/gen/icon.py`); 32 to 256 pixels come from `core/frontend/icon/retrocast.svg`.
 - `tools/gen/icon.py` drew the SVG in headless Edge and wrote `retrocast.ico` (16, 32, 48, 64, 256), `retrocast-64.png` and `retrocast-256.png`. It checks that the ICO has the five sizes and that its 16-pixel picture is `GRID` exactly.

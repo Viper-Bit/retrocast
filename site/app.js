@@ -19,8 +19,8 @@ const OSNAME = {win: "Windows", linux: "Linux", mac: "macOS"};
 function dlButton(id) {
   const el = document.getElementById(id); if (!el) return;
   const os = myOS(), B = S.builds, b = B.find(x => x.os == os);
-  const main = b ? `<a class="btn primary" href="${esc(b.url)}" title="${esc(b.file)}">${OSI[b.os]} Download for ${OSNAME[b.os]}</a>`
-                 : `<a class="btn primary" href="${esc(S.releases)}">${DL_ICON} All downloads</a>`;
+  const main = b ? `<a class="btn primary" href="${esc(b.url)}" title="${esc(b.file)}">${OSI[b.os]} Download<span class="for"> for ${OSNAME[b.os]}</span></a>`
+                 : `<a class="btn primary" href="${esc(S.releases)}">${DL_ICON} Downloads</a>`;
   const items = B.map(x => `<a class="${x === b ? "cur" : ""}" href="${esc(x.url)}">${OSI[x.os]}<span>${OSNAME[x.os]} <span class="arch">(${esc(x.arch)})</span><small>${esc(x.file)}${x.os == "linux" ? " · glibc 2.35+" : ""}</small></span></a>`).join("");
   el.innerHTML = main + `<button class="btn primary caret" aria-label="All builds" aria-haspopup="true"><span>▾</span></button>
    <div class="menu">${B.length ? `<div class="hd">${esc(S.tag)} · all builds</div>` : ""}${items}<a href="${esc(S.releases)}"><span class="hd" style="padding:0">${B.length ? "Older releases" : "Releases"} on GitHub ↗</span></a></div>`;
@@ -30,13 +30,23 @@ const closeMenus = () => document.querySelectorAll(".dl.open").forEach(d => d.cl
 document.addEventListener("click", closeMenus);
 document.addEventListener("keydown", e => { if (e.key == "Escape") closeMenus(); });
 
-/* theme, remembered */
+/* theme, remembered: the round button, or the item in the phone menu */
 const themeBtn = $("#theme"), setIcon = () => themeBtn.textContent = document.documentElement.dataset.theme == "light" ? "☀" : "☾";
 setIcon();
-themeBtn.addEventListener("click", () => {
+document.querySelectorAll("[data-theme-toggle]").forEach(b => b.addEventListener("click", () => {
   const h = document.documentElement; h.dataset.theme = h.dataset.theme == "light" ? "dark" : "light"; setIcon();
   try { localStorage.setItem("theme", h.dataset.theme); } catch (e) {}
-});
+}));
+
+/* the phone menu: the links under the header */
+const head = document.querySelector("header"), burger = $("#burger");
+const setMenu = open => { head.classList.toggle("open", open); burger.setAttribute("aria-expanded", open); burger.textContent = open ? "✕" : "☰"; };
+burger.addEventListener("click", e => { e.stopPropagation(); setMenu(!head.classList.contains("open")); });
+document.addEventListener("click", e => { if (!e.target.closest("header nav")) setMenu(false); });
+document.querySelectorAll("header nav a").forEach(a => a.addEventListener("click", () => setMenu(false)));
+document.addEventListener("keydown", e => { if (e.key == "Escape") setMenu(false); });
+/* the search bar sticks just under the header, however tall it is */
+new ResizeObserver(() => document.documentElement.style.setProperty("--head", head.offsetHeight + "px")).observe(head);
 
 /* a bigger picture after the pointer rests on a game, never on touch screens */
 if (matchMedia("(hover:hover)").matches) {
