@@ -1,5 +1,30 @@
 # Atari 5200 P3 verification
 
+## VCOUNT's timing and POKEY's pot scan
+
+Found with the Altirra harness by comparing the CPU's state at every frame
+start from power-on in The Activision Decathlon, then line by line in the
+first frame that differed:
+- **VCOUNT** (HRM 4.10) takes the next line's value from cycle 111, and on the
+  last line reads $83 for that one cycle. Ours changed at cycle 0; the game
+  waits for VCOUNT = 0 and then sets up its interrupts, so the whole frame
+  ran a little off. The first difference moved from frame 29 to frame 36.
+- **The pot scan** (HRM 5.9): POTGO starts a counter that goes up a line to
+  228; a POT reads it until it reaches its stick, and ALLPOT has a bit for
+  each still counting. Ours had the values at once and ALLPOT always 0.
+  The counter steps at a line's end, not at the exact 15 kHz tick, and fast
+  scan (SKCTL bit 2) isn't modelled.
+- **The harness** now runs ours with players 2-4 unplugged (their sticks read
+  228), as Altirra starts. Its stick shadows ($11-$18) then match.
+
+`atari5200_machine` checks VCOUNT before and at cycle 111, on the last line,
+and a scan's counting POTs and ALLPOT; each check fails with its fix undone.
+All 181 cartridges against `main`: the same jams (2) and blank (1), 16 last
+frames differ. Harness: Missile Command and Super Breakout 100% of pixels,
+Pitfall! one RAM byte off. Decathlon still differs (89-90%): its CPU leaves
+Altirra's in frame 34, where Altirra's POTGO lands about 40 lines before ours
+(open). Save states are version 6.
+
 ## Altirra's palette
 
 The colours are now Altirra 4.40's "Default NTSC (XL)" palette, worked out

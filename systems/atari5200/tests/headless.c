@@ -44,12 +44,15 @@ static void play(A52Machine *m, unsigned long frame) {
  * A line: FRAME LENGTH INPUT [VALUE], from frame FRAME (0 is the first) for
  * LENGTH frames; INPUT is start, pause, reset, star, hash, 0-9, fire1, fire2,
  * or x / y with the stick's VALUE (0-228, 114 the centre). "snap F ...": the
- * frames whose picture --snaps writes (after F frames have run). '#' starts a comment. */
+ * frames whose picture --snaps writes (after F frames have run). "unplugged":
+ * players 2-4 have no controller, their sticks read 228 (Altirra's default).
+ * '#' starts a comment. */
 enum { SCRIPT_MAX = 512, SNAP_MAX = 64 };
 static struct { unsigned long at, length; int input, value; } script[SCRIPT_MAX];
 static int script_count, scripted;
 static unsigned long snaps[SNAP_MAX];
 static int snap_count;
+static int unplugged; /* "unplugged": every stick reads 228, as with no controller (Altirra's harness) */
 enum { IN_KEY, IN_FIRE1, IN_FIRE2, IN_X, IN_Y };
 
 static int script_load(const char *path) {
@@ -68,6 +71,10 @@ static int script_load(const char *path) {
         unsigned long at, length;
         int value = 0, used = 0;
         if (sscanf(line, " %15s", word) != 1) continue;
+        if (!strcmp(word, "unplugged")) {
+            unplugged = 1;
+            continue;
+        }
         if (!strcmp(word, "snap")) {
             char *p = line + strspn(line, " \t") + 4;
             while (sscanf(p, " %lu%n", &at, &used) == 1 && snap_count < SNAP_MAX) snaps[snap_count++] = at, p += used;
@@ -96,7 +103,8 @@ static int script_load(const char *path) {
 
 /* Player 1 at frame, from the script; the others idle. */
 static void script_play(A52Machine *m, unsigned long frame) {
-    A52Pad pad = {A52_POT_CENTER, A52_POT_CENTER, 0, 0, 0}, idle = pad;
+    const uint8_t rest = unplugged ? A52_POT_MAX : A52_POT_CENTER;
+    A52Pad pad = {A52_POT_CENTER, A52_POT_CENTER, 0, 0, 0}, idle = {rest, rest, 0, 0, 0};
     for (int i = 0; i < script_count; i++) {
         if (frame < script[i].at || frame >= script[i].at + script[i].length) continue;
         switch (script[i].input) {

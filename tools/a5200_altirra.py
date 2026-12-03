@@ -6,8 +6,8 @@ frames: RAM byte for byte and the picture.
 Windows only (Altirra is a Windows program). DIR (default .tools/altirra, the
 gitignored tools folder) holds Altirra64.exe; --bios is copied to
 DIR/firmware/5200.rom and each run gets fresh settings (settings()).
-Altirra's controllers are unplugged, so its POT shadows ($13-$18) read 228
-where ours read the centre.
+Altirra has controller 1 at rest and 2-4 unplugged, so ours run "unplugged"
+too (players 2-4 read 228): a game's stick code takes the same path and time.
 
 SCRIPT: "snap F ..." lines (atari5200_headless --script). Altirra cannot take
 our input lines, so a script with any is refused.
@@ -196,7 +196,10 @@ def main():
     cart = os.path.join(out, "game.car")
     open(cart, "wb").write(car(data, two_chip))
 
-    r = subprocess.run([a.headless, a.bios, a.game, str(max(snaps)), "--script", os.path.abspath(a.script),
+    script = os.path.join(out, "script.txt")  # ours with no controller either: Altirra's are unplugged
+    with open(script, "w") as fh:
+        fh.write("unplugged\n" + open(a.script).read())
+    r = subprocess.run([a.headless, a.bios, a.game, str(max(snaps)), "--script", script,
                         "--snaps", ours], capture_output=True, text=True)
     if r.returncode:
         raise SystemExit("ours: " + r.stdout + r.stderr)

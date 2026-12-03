@@ -25,6 +25,7 @@ typedef struct {
     uint8_t wsync, triggers;
     uint8_t mapped[2]; /* the banks the CPU's page map shows */
     uint8_t scanned_fire2;              /* the upper button at the last scan (the break interrupt) */
+    uint8_t pot_count;                  /* POKEY's pot scan counter: up a line from POTGO, 228 when done */
     uint8_t scan, key_state, key_compare; /* POKEY's keyboard scan: counter, state (0-3), compare register */
     A52Pad pads[4];
     unsigned sample_phase, sample_sum, sample_clocks, sample_count;

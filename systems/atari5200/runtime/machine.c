@@ -29,6 +29,8 @@ static void scan_keys(A52Machine *m) {
     m->pokey.skstat = (uint8_t)((m->pokey.skstat & ~8) | (pad->fire2 ? 8 : 0));
     if (pad->fire2 && !m->scanned_fire2) pokey_raise(&m->pokey, POKEY_IRQ_BREAK);
     m->scanned_fire2 = pad->fire2;
+    /* shortcut: the pot counter steps at a line's end, not at 81+114N cycles from the SKCTL write; fast scan (SKCTL bit 2) is not modelled */
+    if ((m->pokey.skctl & 3) && m->pot_count < 228) ++m->pot_count; /* frozen in initialization mode */
     if (!(m->pokey.skctl & 2)) {
         m->scan = 0, m->key_state = 0;
         m->pokey.skstat &= (uint8_t)~4;
@@ -89,7 +91,7 @@ static void sound(A52Machine *m, unsigned cycles) {
     m->cpu.irq = pokey_irq(&m->pokey) != 0;
 }
 
-enum { DMA_CYCLE = 8, WSYNC_CYCLE = 105 };
+enum { DMA_CYCLE = 8, WSYNC_CYCLE = 105, VCOUNT_CYCLE = 111 };
 
 /* ANTIC's look ahead at the display list: no bank switching. */
 static uint8_t peek(void *bus, uint16_t address) {
@@ -183,6 +185,26 @@ static void wait_for_bus(A52Machine *m, int reading) {
     }
 }
 
+static uint8_t pot_target(const A52Machine *m, unsigned pot) {
+    return m->gtia.reg[0x1f] & 4 ? (uint8_t)~m->pokey.pot[pot] : 228;
+}
+
+/* VCOUNT, the scan line over two: the next line's from cycle 111 (Altirra
+ * Hardware Reference Manual 4.10), and on the last line $83 for that one cycle
+ * before it wraps to 0. A game waiting on it (The Activision Decathlon) runs
+ * the rest of its frame from there. */
+static uint8_t vcount(const A52Machine *m) {
+    /* The cycle the read took: run() has moved one past it (Altirra's $82 there, not $83). */
+    unsigned line = m->line, cycle = m->cycle;
+    if (cycle) --cycle;
+    else line = (line + A52_LINES - 1) % A52_LINES, cycle = A52_CYCLES - 1;
+    if (cycle >= VCOUNT_CYCLE) {
+        ++line;
+        if (line == A52_LINES) line = cycle == VCOUNT_CYCLE ? A52_LINES : 0;
+    }
+    return (uint8_t)(line >> 1);
+}
+
 uint8_t cpu_read(Cpu *cpu, uint16_t addr) {
     A52Machine *m = cpu->bus;
     catch_up(m);
@@ -192,14 +214,23 @@ uint8_t cpu_read(Cpu *cpu, uint16_t addr) {
     if ((addr & 0xf000) == 0xc000) value = a52_gtia_read(&m->gtia, addr, m->triggers);
     else if ((addr & 0xff00) == 0xd400) {
         switch (addr & 15) {
-        case 11: value = (uint8_t)(m->line >> 1); break;
+        case 11: value = vcount(m); break;
         case 15: value = m->video.status | 0x1f; break;
         default: value = cpu->open_bus; break;
         }
     } else if ((addr & 0xf800) == 0xe800) {
         value = pokey_read(&m->pokey, addr);
-        /* CONSOL bit 2 powers the sticks; without it every POT reads 228 (Altirra HRM 13.3) */
-        if ((addr & 15) < 8 && !(m->gtia.reg[0x1f] & 4)) value = 228;
+        /* The pot scan (Altirra HRM 5.9): from POTGO a counter goes up a line to
+         * 228; a POT reads it until it reaches the stick's value, ALLPOT has the
+         * bit of each still counting. CONSOL bit 2 powers the sticks; without it
+         * every POT goes to 228 (13.3). */
+        if ((addr & 15) <= 8) {
+            unsigned bits = 0;
+            for (unsigned i = 0; i < 8; ++i)
+                if (m->pot_count < pot_target(m, i)) bits |= 1u << i;
+            if ((addr & 15) == 8) value = m->pot_count < 228 ? (uint8_t)bits : 0;
+            else value = bits >> (addr & 7) & 1 ? m->pot_count : pot_target(m, addr & 7);
+        }
     } else if (addr >= 0xc000 && addr < 0xf800) value = cpu->open_bus; /* nothing drives the bus here (HRM 13.2) */
     else value = memory(m, addr);
     remap(m);
@@ -239,6 +270,7 @@ void cpu_write(Cpu *cpu, uint16_t addr, uint8_t value) {
             if (reg == 3) m->video.list = (uint16_t)((m->video.list & 0x00ff) | ((unsigned)value << 8));
         }
     } else if ((addr & 0xf800) == 0xe800) {
+        if ((addr & 15) == 11) m->pot_count = 0; /* POTGO */
         pokey_write(&m->pokey, addr, value);
         m->cpu.irq = pokey_irq(&m->pokey) != 0;
     }
@@ -265,6 +297,7 @@ int a52_init(A52Machine *m, const uint8_t *rom, size_t size,
     m->cart = cart;
     m->bios = bios;
     m->gtia.trigger_latch = 15;
+    m->pot_count = 228; /* no scan until POTGO */
     const A52Pad idle = {A52_POT_CENTER, A52_POT_CENTER, 0, 0, 0};
     const A52Pad pads[4] = {idle, idle, idle, idle};
     a52_input(m, pads);
