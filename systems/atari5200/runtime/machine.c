@@ -194,9 +194,13 @@ uint8_t cpu_read(Cpu *cpu, uint16_t addr) {
         switch (addr & 15) {
         case 11: value = (uint8_t)(m->line >> 1); break;
         case 15: value = m->video.status | 0x1f; break;
-        default: value = 0xff; break;
+        default: value = cpu->open_bus; break;
         }
-    } else if ((addr & 0xf800) == 0xe800) value = pokey_read(&m->pokey, addr);
+    } else if ((addr & 0xf800) == 0xe800) {
+        value = pokey_read(&m->pokey, addr);
+        /* CONSOL bit 2 powers the sticks; without it every POT reads 228 (Altirra HRM 13.3) */
+        if ((addr & 15) < 8 && !(m->gtia.reg[0x1f] & 4)) value = 228;
+    } else if (addr >= 0xc000 && addr < 0xf800) value = cpu->open_bus; /* nothing drives the bus here (HRM 13.2) */
     else value = memory(m, addr);
     remap(m);
     set_budget(m);
