@@ -20,6 +20,8 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 - A system page's search bar sticks just under the header at its real height (measured in `app.js`), instead of 63 px, which slid it under a taller header. The search box takes the whole row on phones, and its 16 px text stops iPhones zooming in on it.
 - Below 380 px the logo shows only its square, so the ☰ stays on screen.
 - Checked: the site built from the `site-images` release, looked at in headless Edge in iframes 390 and 320 px wide: the home page, the menu open, a system page scrolled with the search bar under the header, and the header at 320 px. `test_site_build` and `test_site_data` pass.
+- The header's logo is the icon (`favicon.svg`), seen on both pages at 390 and 320 px.
+- Site-only changes no longer build and test every system. `ci_systems.py` had no rule for `site/`, so it took those files for shared code. Now `site/`, the site scripts, their tests and `pages.yml` select no system; `test_ci_systems` checks it. The site and docs tests, which need no build and never ran in CI, now run in the `changes` job, and pass locally against an empty build folder.
 - Not checked: a real phone, Safari.
 
 Docs: [site/](../site/)

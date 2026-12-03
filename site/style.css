@@ -5,7 +5,7 @@ body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 Inter,system
 a{color:inherit;text-decoration:none}
 header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:22px;padding:12px 28px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .logo{font-weight:800;font-size:20px;letter-spacing:.3px;display:flex;align-items:center;gap:9px}
-.logo i{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:inline-block;box-shadow:0 0 18px color-mix(in srgb,var(--accent) 55%,transparent)}
+.logo img{width:28px;height:28px;display:block}
 nav{display:flex;gap:18px;color:var(--dim);font-weight:600}
 nav a{position:relative;padding:4px 0;cursor:pointer}nav a:hover,nav a.on{color:var(--text)}
 nav a::after{content:"";position:absolute;left:0;bottom:-2px;height:2px;width:0;background:var(--accent);transition:width .25s}nav a:hover::after,nav a.on::after{width:100%}

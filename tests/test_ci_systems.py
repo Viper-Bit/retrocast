@@ -26,6 +26,10 @@ class TestCiSystems(unittest.TestCase):
     def test_docs_select_nothing(self):
         self.assertEqual(systems_for(["README.md", "systems/nes/README.md", "docs/roadmap.md", "dist/README.txt"]), [])
 
+    def test_site_selects_nothing(self):
+        self.assertEqual(systems_for(["site/style.css", "site/index.html", "tools/release/site_build.py",
+                                      "tests/test_site_data.py", ".github/workflows/pages.yml"]), [])
+
     def test_shared_code_selects_every_system(self):
         for f in ("core/frontend/sdl3_main.c", "CMakeLists.txt", "tests/fetch_test_roms.py", ".github/workflows/ci.yml"):
             self.assertEqual(systems_for([f, "systems/gb/runtime/gb.c"]), ["nes", "gb", "genesis", "atari2600", "atari7800", "atari5200", "mastersystem", "cps1", "pce"], f)
