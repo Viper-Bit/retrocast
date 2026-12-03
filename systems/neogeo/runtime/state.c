@@ -20,7 +20,7 @@ typedef struct {
 static StateHeader header(const NeoMachine *s)
 {
     StateHeader h = {.size = sizeof(NeoMachine)};
-    memcpy(h.magic, "NEOGST01", sizeof(h.magic));
+    memcpy(h.magic, "NEOGST02", sizeof(h.magic));
     snprintf(h.game, sizeof(h.game), "%s", s->game->id);
     return h;
 }

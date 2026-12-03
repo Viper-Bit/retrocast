@@ -3,13 +3,13 @@
  * synthetic sample data), its samples hashed and pinned. The hash was pinned
  * after the same program, written to LOG in neogeo_headless's NEOGEO_YMLOG
  * format, was replayed through MAME 0.289's ymfm: ADPCM-A, ADPCM-B and the SSG
- * matched it sample for sample, FM to a correlation of 0.9999
- * (systems/neogeo/docs/verification-log.md, P3). Exit 1 on a failure. */
+ * matched it sample for sample; FM too since the FM timing entry
+ * (systems/neogeo/docs/verification-log.md, P3 and FM timing). Exit 1 on a failure. */
 #include "ym2610.h"
 
 #include <stdio.h>
 
-#define YM2610_GOLDEN 0x2191b595u
+#define YM2610_GOLDEN 0x4f5f8b41u
 
 typedef struct { uint32_t sample; uint8_t port, reg, value; } Write;
 

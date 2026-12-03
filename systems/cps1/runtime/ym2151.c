@@ -122,13 +122,13 @@ static int channel(Opm *y, int c, int lfo_am, int lfo_pm) {
     if (ch->pms) base += ch->pms < 6 ? lfo_pm >> (6 - ch->pms) : lfo_pm * (1 << (ch->pms - 5));  /* 1/64 semitones */
     for (int i = 0; i < 4; i++) {
         FmOp *o = &ch->op[i];
+        fm_eg_step(o, kc5, y->eg_cnt, y->eg_sub == 0);
         int n = base + DT2[ch->dt2[i]];
         if (n < 0) n = 0;
         uint32_t inc = (INC[n % 768] << (n / 768)) >> 6;
         inc = (inc + (uint32_t)fm_detune(o->dt, kc5)) & 0xFFFFF;
         inc = o->mul ? inc * o->mul : inc >> 1;
         o->phase = (o->phase + inc) & 0xFFFFF;
-        if (y->eg_sub == 0) fm_eg_step(o, kc5, y->eg_cnt);
     }
     int am = ch->ams ? lfo_am << (ch->ams - 1) : 0;  /* up to 95.6 dB */
     int am4[4] = {ch->op[0].am ? am : 0, ch->op[1].am ? am : 0, ch->op[2].am ? am : 0, ch->op[3].am ? am : 0};
@@ -137,14 +137,14 @@ static int channel(Opm *y, int c, int lfo_am, int lfo_pm) {
         FmOp silent = n;
         silent.tl = 127, silent.att = 0x3FF;
         ch->op[3] = silent;
-        int out = fm_algorithm(ch->op, ch->con, ch->fb, ch->fb_out, am4, 32767);
+        int out = fm_algorithm(ch->op, ch->con, ch->fb, ch->fb_out, am4, 32767, 0);
         ch->op[3] = n;
         int att = n.att + (n.tl << 3) + am4[3];  /* the envelope, inverted, with no sine */
         int level = ((att > 0x3FF ? 0x3FF : att) ^ 0x3FF) << 1;
         out += y->noise_state ? -level : level;
         return out;
     }
-    return fm_algorithm(ch->op, ch->con, ch->fb, ch->fb_out, am4, 32767);
+    return fm_algorithm(ch->op, ch->con, ch->fb, ch->fb_out, am4, 32767, 0);
 }
 
 static void timers(Opm *y) {
