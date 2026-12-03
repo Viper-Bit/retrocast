@@ -47,8 +47,9 @@ and MSVC, warnings as errors.
 
 ### ROMs
 - Never commit a ROM, BIOS or game data, not even a test excerpt.
-- Never write into a ROM folder. Games save states and battery files next
-  to the ROM; run experiments on a copy in a scratch folder.
+- Never write into a ROM folder, `roms/` included. Games save states and
+  battery files next to the ROM; copy it to `scratch/` (git-ignored) and
+  run experiments there.
 - Load a set by what is inside it, not by file or ZIP names, and ask only
   for the chips the emulation reads.
 

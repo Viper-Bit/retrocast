@@ -34,7 +34,8 @@ This file adds what an agent working in this repo needs on top.
 
 ## Don't
 
-- Don't write into ROM folders: copy a ROM to a scratch folder first.
+- Don't write into ROM folders, `roms/` included: copy a ROM to
+  `scratch/` (git-ignored) and work there.
 - Don't merge pull requests, push to `main`, or start the site workflow
   unless the maintainer asks.
 - Don't put personal details (names, emails) in commits, issues or
