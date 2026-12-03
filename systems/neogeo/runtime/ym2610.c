@@ -12,6 +12,7 @@ void ym2610_reset(Ym2610 *y, const uint8_t *rom_a, size_t rom_a_size,
 {
     memset(y, 0, sizeof(*y));
     opn_reset(&y->fm);
+    y->fm.rshift = 1;  /* ymfm: OPNB is 13-bit, each carrier shifted before the sum */
     for (int c = 0; c < 6; ++c)
         y->adpcm_a_regs[0x08 + c] = 0xdf;
     y->adpcm_b_regs[0x0c] = y->adpcm_b_regs[0x0d] = 0xff;
@@ -341,7 +342,7 @@ void ym2610_sample_parts(Ym2610 *y, int32_t mix[2], int *ssg_out)
     mix[0] = mix[1] = 0;
     static const int channels[4] = {1, 2, 4, 5};  /* the OPN's channels 1 and 4 are not there */
     for (int i = 0; i < 4; ++i) {
-        int c = channels[i], v = fm[c] >> 1;
+        int c = channels[i], v = fm[c];
         if (y->fm.ch[c].pan & 2) mix[0] += v;
         if (y->fm.ch[c].pan & 1) mix[1] += v;
     }

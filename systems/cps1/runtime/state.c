@@ -1,4 +1,4 @@
-/* Save states (cps1.h): "CPS1ST02", the game's id (16 bytes), the size of
+/* Save states (cps1.h): "CPS1ST04", the game's id (16 bytes), the size of
  * Cps1, the CRC-32 of what follows, then Cps1 with its pointers cleared;
  * loading checks all four and reads into a copy, so a refused file (cut,
  * damaged, another game or version) leaves the machine as it was. */
@@ -7,7 +7,7 @@
 
 #include "cps1.h"
 
-static const char MAGIC[8] = {'C', 'P', 'S', '1', 'S', 'T', '0', '3'};
+static const char MAGIC[8] = {'C', 'P', 'S', '1', 'S', 'T', '0', '4'};
 
 int cps1_state_save(const Cps1 *s, const char *path) {
     static Cps1 copy;

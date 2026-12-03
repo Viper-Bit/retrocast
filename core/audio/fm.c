@@ -60,30 +60,37 @@ int fm_detune(int dt, int kc) {
     return dt & 4 ? -d : d;
 }
 
-void fm_key(FmOp *o, int on) {
-    if (on && !o->key) {
-        o->phase = 0;
-        o->state = FM_ATTACK;
-    } else if (!on && o->key) {
-        o->state = FM_RELEASE;
-    }
-    o->key = (uint8_t)on;
+void fm_key(FmOp *o, int on) { o->key = (uint8_t)on; }
+
+static int eg_rate(const FmOp *o, int kc) {
+    int rate = o->state == FM_ATTACK ? o->ar : o->state == FM_DECAY ? o->dr : o->state == FM_SUSTAIN ? o->sr : o->rr * 2 + 1;
+    int r = rate ? 2 * rate + (kc >> (3 - o->ks)) : 0;
+    return r > 63 ? 63 : r;
 }
 
-void fm_eg_step(FmOp *o, int kc, uint32_t cnt) {
+void fm_eg_step(FmOp *o, int kc, uint32_t cnt, int clock) {
+    /* the key is sampled once a sample (ymfm, Nuked): an off and on between two leave the note playing */
+    if (o->key != o->keyed) {
+        o->keyed = o->key;
+        if (o->key && o->state != FM_ATTACK) {
+            o->state = FM_ATTACK, o->phase = 0;
+            if (eg_rate(o, kc) >= 62) o->att = 0;  /* only here: 62 and 63 reached later leave the attack stuck */
+        } else if (!o->key) o->state = FM_RELEASE;
+    }
+    if (!clock) return;
     /* the state changes first: a decay already at the sustain level holds there */
     if (o->state == FM_ATTACK && o->att == 0) o->state = FM_DECAY;
     int sl = o->sl == 15 ? 0x3E0 : o->sl << 5;
     if (o->state == FM_DECAY && o->att >= sl) o->state = FM_SUSTAIN;
-    int rate = o->state == FM_ATTACK ? o->ar : o->state == FM_DECAY ? o->dr : o->state == FM_SUSTAIN ? o->sr : o->rr * 2 + 1;
-    int r = rate ? 2 * rate + (kc >> (3 - o->ks)) : 0;
-    if (r > 63) r = 63;
+    int r = eg_rate(o, kc);
     int shift = r < 48 ? 11 - (r >> 2) : 0;
-    if (!r || cnt & ((1u << shift) - 1)) return;
-    int inc = EG_INC[r < 48 ? r & 3 : (r - 44 < 16 ? r - 44 : 16)][cnt >> shift & 7];
+    if (r < 2 || cnt & ((1u << shift) - 1)) return;
+    /* below 8 the rows are not rate % 4: 2-5 take the first, 6 and 7 the third (ymfm's table, after Nuked) */
+    int row = r < 8 ? (r < 6 ? 0 : 2) : r < 48 ? r & 3 : (r - 44 < 16 ? r - 44 : 16);
+    int inc = EG_INC[row][cnt >> shift & 7];
     int att = o->att;
     if (o->state == FM_ATTACK) {
-        att = r >= 62 ? 0 : att + ((~att * inc) >> 4);
+        if (r < 62) att += (~att * inc) >> 4;
         if (att < 0) att = 0;
     } else {
         att += inc;
@@ -104,20 +111,20 @@ int fm_op_out(const FmOp *o, int mod, int am) {
     return p & 0x200 ? -v : v;
 }
 
-int fm_algorithm(FmOp op[4], int alg, int fb, int16_t fb_out[2], const int am[4], int clip) {
+int fm_algorithm(FmOp op[4], int alg, int fb, int16_t fb_out[2], const int am[4], int clip, int rshift) {
     int a1 = am[0], a2 = am[1], a3 = am[2], a4 = am[3];
     int f = fb ? (fb_out[0] + fb_out[1]) >> (10 - fb) : 0;
     int s1 = fm_op_out(&op[0], f, a1), s2, s3, out;
     fb_out[1] = fb_out[0], fb_out[0] = (int16_t)s1;
     switch (alg) {
-    case 0: s2 = fm_op_out(&op[1], s1 >> 1, a2); s3 = fm_op_out(&op[2], s2 >> 1, a3); out = fm_op_out(&op[3], s3 >> 1, a4); break;
-    case 1: s2 = fm_op_out(&op[1], 0, a2); s3 = fm_op_out(&op[2], (s1 + s2) >> 1, a3); out = fm_op_out(&op[3], s3 >> 1, a4); break;
-    case 2: s2 = fm_op_out(&op[1], 0, a2); s3 = fm_op_out(&op[2], s2 >> 1, a3); out = fm_op_out(&op[3], (s1 + s3) >> 1, a4); break;
-    case 3: s2 = fm_op_out(&op[1], s1 >> 1, a2); s3 = fm_op_out(&op[2], 0, a3); out = fm_op_out(&op[3], (s2 + s3) >> 1, a4); break;
-    case 4: s2 = fm_op_out(&op[1], s1 >> 1, a2); s3 = fm_op_out(&op[2], 0, a3); out = s2 + fm_op_out(&op[3], s3 >> 1, a4); break;
-    case 5: s2 = fm_op_out(&op[1], s1 >> 1, a2); s3 = fm_op_out(&op[2], s1 >> 1, a3); out = s2 + s3 + fm_op_out(&op[3], s1 >> 1, a4); break;
-    case 6: s2 = fm_op_out(&op[1], s1 >> 1, a2); s3 = fm_op_out(&op[2], 0, a3); out = s2 + s3 + fm_op_out(&op[3], 0, a4); break;
-    default: s2 = fm_op_out(&op[1], 0, a2); s3 = fm_op_out(&op[2], 0, a3); out = s1 + s2 + s3 + fm_op_out(&op[3], 0, a4); break;
+    case 0: s2 = fm_op_out(&op[1], s1 >> 1, a2); s3 = fm_op_out(&op[2], s2 >> 1, a3); out = fm_op_out(&op[3], s3 >> 1, a4) >> rshift; break;
+    case 1: s2 = fm_op_out(&op[1], 0, a2); s3 = fm_op_out(&op[2], (s1 + s2) >> 1, a3); out = fm_op_out(&op[3], s3 >> 1, a4) >> rshift; break;
+    case 2: s2 = fm_op_out(&op[1], 0, a2); s3 = fm_op_out(&op[2], s2 >> 1, a3); out = fm_op_out(&op[3], (s1 + s3) >> 1, a4) >> rshift; break;
+    case 3: s2 = fm_op_out(&op[1], s1 >> 1, a2); s3 = fm_op_out(&op[2], 0, a3); out = fm_op_out(&op[3], (s2 + s3) >> 1, a4) >> rshift; break;
+    case 4: s2 = fm_op_out(&op[1], s1 >> 1, a2); s3 = fm_op_out(&op[2], 0, a3); out = (s2 >> rshift) + (fm_op_out(&op[3], s3 >> 1, a4) >> rshift); break;
+    case 5: s2 = fm_op_out(&op[1], s1 >> 1, a2); s3 = fm_op_out(&op[2], s1 >> 1, a3); out = (s2 >> rshift) + (s3 >> rshift) + (fm_op_out(&op[3], s1 >> 1, a4) >> rshift); break;
+    case 6: s2 = fm_op_out(&op[1], s1 >> 1, a2); s3 = fm_op_out(&op[2], 0, a3); out = (s2 >> rshift) + (s3 >> rshift) + (fm_op_out(&op[3], 0, a4) >> rshift); break;
+    default: s2 = fm_op_out(&op[1], 0, a2); s3 = fm_op_out(&op[2], 0, a3); out = (s1 >> rshift) + (s2 >> rshift) + (s3 >> rshift) + (fm_op_out(&op[3], 0, a4) >> rshift); break;
     }
     return out > clip ? clip : out < -clip - 1 ? -clip - 1 : out;
 }
