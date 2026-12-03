@@ -58,7 +58,8 @@ static int player(const A26Tia *t, int n, int x) {
     unsigned mode = t->reg[4 + n] & 7;
     unsigned scale = mode == 5 ? 2 : mode == 7 ? 4 : 1;
     for (unsigned i = 0; i < copies[mode]; i++) {
-        unsigned delta = (unsigned)wrap(x - t->position[n] - (int)(i * separation[mode]));
+        /* a double or quad player starts a pixel later, by the NUSIZ in force now */
+        unsigned delta = (unsigned)wrap(x - t->position[n] - (scale > 1) - (int)(i * separation[mode]));
         if (delta >= 8 * scale) continue;
         unsigned bit = delta / scale;
         if (!(t->reg[0x0B + n] & 8)) bit = 7 - bit;
@@ -267,7 +268,6 @@ void a26_tia_write(void *ctx, uint16_t address, uint8_t value) {
         int beam = (int)t->x - t->rsync_skip - 68;
         unsigned object = reg - 0x10;
         int latency = object < 2 ? 5 : 4;
-        if (object < 2 && (t->reg[4 + object] & 5) == 5) latency++;
         if (beam < 0) t->position[object] = latency - 4;
         else if (t->hmove_blank && beam < 8)
             t->position[object] = 8 + latency - (beam < 5 ? 4 : 3);
@@ -276,7 +276,7 @@ void a26_tia_write(void *ctx, uint16_t address, uint8_t value) {
         unsigned n = reg - 0x28;
         unsigned mode = t->reg[4 + n] & 7;
         int scale = mode == 5 ? 2 : mode == 7 ? 4 : 1;
-        t->position[2 + n] = wrap(t->position[n] + 4 * scale);
+        t->position[2 + n] = wrap(t->position[n] + 4 * scale + (scale > 1));
     }
     else if (reg == 0x2C) memset(t->collision, 0, sizeof t->collision);
 }

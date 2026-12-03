@@ -5,6 +5,22 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-03 · Atari 2600: a double or quad player's extra pixel
+- A double- or quad-width player starts drawing 1 pixel later. We added that
+  pixel to the position at RESP, using the NUSIZ in force then. The chip adds it
+  while drawing, using the NUSIZ in force then.
+- River Raid sets RESP1 for its fuel gauge while NUSIZ1 is still double width,
+  then changes NUSIZ1 to normal. P1 landed 1 pixel right of where it belongs
+  and overlapped P0. The game read that gauge overlap as the plane hitting
+  something: phantom crashes, and a tank that kept filling.
+- A River Raid play recording (1239 frames) was fed to Stella 7.0 through its
+  debugger's joy0 and swchb commands. Before the fix, our gauge stayed full and
+  the plane exploded at frame 961; Stella's gauge was at half and the plane
+  lived. After the fix, frames 945 and 961 match Stella.
+- River Raid frame 900 without input: the ship deck that was 1 pixel left now
+  matches Stella. Only the helicopter rotor's animation phase differs (lines 25–26).
+- The 2600 runtime, bus and cartridge tests pass.
+
 ## 2026-12-03 · Atari 2600: Stella's window and pixel shape
 - The window was NTSC lines 37–228 (192) and PAL 45–272 (228), which cut off
   what games draw lower down, such as River Raid's Activision logo. It is now
