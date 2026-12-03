@@ -1,0 +1,93 @@
+# Contributing
+
+Thanks for helping. This page covers building with tests, how a change
+lands, and the rules every change follows.
+
+## Build with tests
+
+The Python tests need the test programs and the test ROMs' recompiles. A
+plain build leaves them out, so configure with `-DTESTS=ON`:
+
+```
+cmake -S . -B build -DTESTS=ON
+cmake --build build --config Release
+python tests/fetch_test_roms.py            # public test ROMs (the tests also fetch them on demand)
+python tests/fetch_test_roms.py --sst      # optional, ~1 GB: per-opcode CPU tests (--sst-sm83: Game Boy)
+python -m unittest discover -s tests -t .  # everything; one system: -s tests/gb
+```
+
+No Python packages are needed.
+
+| Setting | Effect |
+|---|---|
+| `NES_BUILD=<dir>` | the build folder the tests use (default `build`) |
+| `RETROCAST_STRICT=1` | a test whose program wasn't built fails instead of skipping |
+| `NES_SST_REQUIRED=1`, `GB_SST_REQUIRED=1` | missing SingleStepTests files fail instead of skipping |
+| `NES_GAMES_DIR=<dir>` | where tests look for game ROMs |
+
+Tests are grouped by system (`tests/nes/`, `tests/gb/`, ...), with shared
+helpers in `tests/`. Tests for recompiled games run only for the games the
+build was configured with.
+
+## How a change lands
+
+1. Branch from `main`.
+2. Make the change, with its test and its [verification log](#the-verification-log) entry.
+3. Open a pull request. Its title becomes a line in the release notes, so
+   write it for players: "Atari 2600: fix River Raid's phantom crashes",
+   not "tia.c: fix delta".
+4. CI must pass (`ci-ok`). A maintainer merges.
+
+CI (`.github/workflows/ci.yml`) builds and tests only the systems a change
+touches (`tools/ci_systems.py`): a change in `cpu/<x>/` tests the systems
+using that CPU, and shared code tests all of them. It builds with GCC, Clang
+and MSVC, warnings as errors.
+
+## Rules
+
+### ROMs
+- Never commit a ROM, BIOS or game data, not even a test excerpt.
+- Never write into a ROM folder, `roms/` included. Games save states and
+  battery files next to the ROM; copy it to `scratch/` (git-ignored) and
+  run experiments there.
+- Load a set by what is inside it, not by file or ZIP names, and ask only
+  for the chips the emulation reads.
+
+### Accuracy
+- Check against the best reference for the system, not one emulator for
+  everything:
+
+  | System | Reference |
+  |---|---|
+  | Atari 2600 | Stella |
+  | Atari 5200 | Altirra |
+  | Atari 7800 | A7800 |
+  | Arcade boards (CPS-1, CPS-2, Neo Geo) | MAME |
+  | FM sound chips | ymfm (MAME's) |
+  | Others | the system's best-known accurate emulator, or a hardware test ROM |
+
+- Downloaded reference tools go in `.tools/` (ignored by git).
+- Code ported from another project keeps its licence notice and is listed
+  in [docs/sources.md](docs/sources.md).
+
+### The verification log
+Every change adds one entry to its system's
+`docs/verification-log.md` (shared code: [docs/verification-log.md](docs/verification-log.md)),
+in the same pull request:
+
+```markdown
+## YYYY-MM-DD · <Title>
+- What changed.
+- How it was checked: the command, the reference and its version, the games.
+- The result, with numbers.
+- Not checked: what was left out.
+```
+
+Test results belong in the log, not in READMEs or roadmaps.
+
+### Docs
+- Each system's docs follow [docs/templates.md](docs/templates.md).
+- When work is done, its row leaves the roadmap's *Remaining* table in the
+  same pull request.
+- Save states: a change to what a state holds bumps that system's state
+  version.

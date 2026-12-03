@@ -15,6 +15,14 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-04 · CONTRIBUTING.md and AGENTS.md
+- The README's Contributing section moved to `CONTRIBUTING.md`, with the
+  rules that were only kept by habit: no ROMs in git or ROM folders, the
+  reference emulator per system, a log entry per change, PR titles as
+  release notes. `AGENTS.md` adds what an AI agent needs; `CLAUDE.md`
+  includes it.
+- `test_docs_facts` and `test_release_docs` pass.
+
 ## 2026-12-04 · Doc templates, the Atari 2600 first
 - `docs/templates.md` sets one shape for each system's README, roadmap,
   verification log and compatibility list. The Atari 2600's README and

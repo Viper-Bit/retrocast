@@ -206,30 +206,8 @@ Each system adds its own settings (its README); a few, like the Neo Geo's
   with a message; F5 resets, F4 loads a state.
 
 ## Contributing
-Changes are checked by the Python tests, which need the test programs and
-the test ROMs' recompiles: a plain build leaves them out (they would only
-slow down recompiling a game), so configure with `-DTESTS=ON`. Build
-Release, as above.
-```
-cmake -S . -B build -DTESTS=ON
-cmake --build build --config Release
-python tests/fetch_test_roms.py            # public test ROMs (also run by the tests on demand)
-python tests/fetch_test_roms.py --sst      # optional: ~1 GB, per-opcode CPU tests (--sst-sm83: Game Boy)
-python -m unittest discover -s tests -t .          # everything; one system: -s tests/gb
-```
-No Python packages needed. Tests are grouped by system (`tests/nes/`,
-`tests/gb/`; shared helpers in `tests/`). CPU tests need the C build;
-SingleStepTests files not downloaded are skipped (`NES_SST_REQUIRED=1`,
-`GB_SST_REQUIRED=1` make them fail instead), and so are tests whose program
-was not built (`RETROCAST_STRICT=1`: fail). Tests for recompiled games run
-for the games the build was configured with and are skipped otherwise.
-
-CI (`.github/workflows/ci.yml`) builds and tests only the systems a change
-touches, with `-DTESTS=ON` (`tools/ci_systems.py`: a change under a CPU's folder in `cpu/`
-tests the systems that use that CPU; shared code means all of them) with GCC,
-Clang and MSVC, warnings as errors, plus `retrocast` and the system
-detection (`tests/test_detect.py`); test data is
-kept in the Actions cache. The required check is `ci-ok`.
+See [CONTRIBUTING.md](CONTRIBUTING.md): building with tests, how a change
+lands, and the rules. AI coding agents: [AGENTS.md](AGENTS.md).
 
 ## Docs
 | File | Content |

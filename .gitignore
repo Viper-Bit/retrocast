@@ -1,5 +1,7 @@
 # ROMs are copyrighted: never commit them
 roms/
+# copies of ROMs and experiment output (the rule: never write in a ROM folder)
+/scratch/
 tests/roms/
 *.nes
 *.fds
