@@ -116,7 +116,7 @@ Docs: [README](../README.md), [roadmap](roadmap.md)
   out for a layout the loader cannot express (bootlegs' ROM_CONTINUE,
   ROM_LOAD32), listed in [unsupported](unsupported.md) with the
   Q-Sound, P8 and own-init sets.
-- **Audit** (`tools/cps1_audit.py` on the folder, after taking 37 zips from
+- **Audit** (`tools/arcade/cps1_audit.py` on the folder, after taking 37 zips from
   CPS-new): 112 sets whole (some in a zip named otherwise), 8 with chips
   missing (mostly a zip holding another revision than its name:
   `forgottn.zip` is `forgottnua`, `willow.zip` is `willowu`), 27 without

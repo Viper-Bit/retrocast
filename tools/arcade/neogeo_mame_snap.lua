@@ -1,4 +1,4 @@
--- MAME autoboot script for tools/neogeo_boot.py --mame: snapshots frame
+-- MAME autoboot script for tools/arcade/neogeo_boot.py --mame: snapshots frame
 -- NEOGEO_SNAP_FRAME (default 1184, the probe's 20 seconds) and exits.
 --   mame SET -rompath ROMS -snapshot_directory SNAPS -autoboot_script neogeo_mame_snap.lua
 --        -nvram_directory EMPTY/SET -video none -sound none -nothrottle -skip_gameinfo

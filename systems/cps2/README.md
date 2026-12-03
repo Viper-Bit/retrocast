@@ -35,9 +35,9 @@ apart, and put `qsound.zip` (`dl-1425.bin`) in the same folder.
 
 | Tool | Does |
 |---|---|
-| `python tools/cps2_rom_audit.py FOLDER --verify` | audits a folder (`--set ID`, repeatable, for some sets) |
-| `python tools/cps2_table.py path/to/cps2.cpp mame0289` | regenerates `runtime/games.c` from MAME |
-| `python tools/cps2_boot.py RUNNER FOLDER` | runs every set: the compatibility list |
+| `python tools/arcade/cps2_rom_audit.py FOLDER --verify` | audits a folder (`--set ID`, repeatable, for some sets) |
+| `python tools/arcade/cps2_table.py path/to/cps2.cpp mame0289` | regenerates `runtime/games.c` from MAME |
+| `python tools/arcade/cps2_boot.py RUNNER FOLDER` | runs every set: the compatibility list |
 
 A [monthly MAME check](../../.github/workflows/mame-cps2.yml) reports set and
 region changes against MAME's latest release.

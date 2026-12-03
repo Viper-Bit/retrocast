@@ -52,7 +52,7 @@ if(FRONTEND)
     # A game window (no console window on Windows) for the systems listed
     # (core/frontend/system.h: each systems/<sys>/frontend.c exports
     # <sys>_system; system_list is written here).
-    # The menu's font (core/frontend/font, tools/menu_font.py) as a C array
+    # The menu's font (core/frontend/font, tools/gen/menu_font.py) as a C array
     set(menu_font ${CMAKE_SOURCE_DIR}/core/frontend/font/Roboto-Menu.ttf)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${menu_font})
     file(READ ${menu_font} hex HEX)

@@ -1,6 +1,6 @@
 """Every HuCard in a folder recompiled and run in lockstep with the interpreter.
 
-    python tools/pce_diff.py FOLDER OUT --build DIR [--cc gcc] [--frames N] [--jobs N]
+    python tools/reference/pce_diff.py FOLDER OUT --build DIR [--cc gcc] [--frames N] [--jobs N]
 
 DIR is a gcc or clang build with SYSTEMS=pce. Each game is traced for N frames of
 scripted play (pce_headless --play --misses), recompiled (pcerecomp),
@@ -18,7 +18,7 @@ import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 EXE = ".exe" if os.name == "nt" else ""
 
 

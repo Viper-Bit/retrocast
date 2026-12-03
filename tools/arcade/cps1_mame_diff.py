@@ -1,9 +1,9 @@
 """What changed between two CPS-1 game tables (games.c as
-tools/cps1_gen_games.py writes it): sets added, removed, retitled, chips
+tools/arcade/cps1_gen_games.py writes it): sets added, removed, retitled, chips
 added, removed or with another CRC. Markdown lines, for the scheduled MAME
 check's issue (.github/workflows/mame-cps1.yml).
 
-    python tools/cps1_mame_diff.py OLD_GAMES_C NEW_GAMES_C
+    python tools/arcade/cps1_mame_diff.py OLD_GAMES_C NEW_GAMES_C
 """
 import os
 import sys

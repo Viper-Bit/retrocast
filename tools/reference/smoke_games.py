@@ -1,6 +1,6 @@
 """Boot-smoke test over a ROM collection (local only; ROMs are never committed).
 
-    python tools/smoke_games.py ROMDIR [--per-mapper 6] [--frames 1500] [--sheet out.png]
+    python tools/reference/smoke_games.py ROMDIR [--per-mapper 6] [--frames 1500] [--sheet out.png]
 
 Picks good dumps ("[!]") per mapper, runs each in nes_headless with Start
 presses, and reports: load errors, CPU jams, and whether the last frame has
@@ -18,7 +18,7 @@ import sys
 import tempfile
 import zlib
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 EXE = os.path.join(ROOT, "build", "nes_headless.exe" if os.name == "nt" else "nes_headless")
 PRESSES = ["--press", "240:08", "--press", "480:08", "--press", "720:08", "--press", "900:01",
            "--press", "1100:08"]

@@ -1,6 +1,6 @@
 import json, os, sys, tempfile, unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools", "release"))
 import site_build
 
 TITLE = 'Ghouls\'n <Ghosts> & "Pokémon"'

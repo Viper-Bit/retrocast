@@ -15,6 +15,14 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-04 · Tools in folders
+- The 29 scripts in `tools/` moved into `arcade/`, `reference/`, `release/` and `gen/`; scripts that import each other stay in one folder. Paths to the repository root inside each script gained one level.
+- Every reference in the repository (CI, docs, tests, scripts) was rewritten to the new paths; a search for `tools/<name>.py` outside the folders finds none (old plans in `docs/superpowers/` left as records).
+- The Python tests that use the tools pass: `test_docs_facts`, `test_release_docs`, `test_ci_systems`, `test_site_build`, `test_site_data` and the CPS-1, CPS-2, Neo Geo and PC Engine tool tests (46 tests).
+- Each script was started with `--help`: all import cleanly; four stop on their arguments or a missing test build, as before.
+
+Docs: [tools/README.md](../tools/README.md)
+
 ## 2026-12-04 · Old names and test folders
 - The `NES_*` CMake option aliases (from before the options lost their prefix) are gone; a fresh configure (`-DSYSTEMS=nes`) succeeds.
 - The test variables are now `RETROCAST_BUILD`, `RETROCAST_GAMES_DIR` and `RETROCAST_UPDATE_HASHES`. With `RETROCAST_BUILD=build-all`, `test_zip`, `test_detect`, `test_build_contract`, `test_ci_systems`, the docs tests, `tests.cps1.test_cps1` and `tests.pce.test_machine` pass: 40 tests, 18 skipped only for systems not in that build or ROMs not present.
@@ -238,7 +246,7 @@ and `game.bin --system a78 --frames 30` both run 30 frames; `--frames 30
   and exit cleanly; without a game, the usage line and exit code 2; a fresh
   `nes.ini` has the same lines as before (the NES keys now grouped after
   the general ones).
-- **Release kit**: `tools/make_release.py` (Windows x64) stages `core/` and
+- **Release kit**: `tools/release/make_release.py` (Windows x64) stages `core/` and
   `systems/nes/`; its kit check recompiles a generated ROM with the staged kit
   (window and headless program) and runs it: passes.
 - **Tests**: as before (the 3 nestest tests could not download their log).

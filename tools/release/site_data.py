@@ -1,6 +1,6 @@
 """The site's game data, from boot runs (local only: it needs the games).
 
-python tools/site_data.py SYSTEM FOLDER... [--frames N] [--images DIR] [--upload]
+python tools/release/site_data.py SYSTEM FOLDER... [--frames N] [--images DIR] [--upload]
 
 Runs every game of FOLDER in SYSTEM's headless program, sorts it into boots /
 partial / not yet, writes DIR/data/SYSTEM.json and a 256-wide
@@ -10,7 +10,7 @@ systems are kept from it), which the Pages workflow downloads. Needs Pillow; 7-Z
 """
 import argparse, concurrent.futures, datetime, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile, zlib
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 EXE = ".exe" if os.name == "nt" else ""
 SEVENZIP = shutil.which("7z") or r"C:\Program Files\7-Zip\7z.exe"
@@ -78,7 +78,7 @@ def group(names):
 
 def cps1_groups():
     """{title: [set ids]} from games.c: a parent and its clones, the parent first."""
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, os.path.join(ROOT, "tools", "arcade"))
     import cps1_audit
     t = cps1_audit.table()
     title = {gid: name for gid, name, *_ in t}
@@ -260,7 +260,7 @@ def cps2_site(folders, frames, images):
 
 
 def neogeo_site(folders, frames, images):
-    """Neo Geo sets by parent, each probed as tools/neogeo_boot.py does (MAME's
+    """Neo Geo sets by parent, each probed as tools/arcade/neogeo_boot.py does (MAME's
     default BIOS, from power-on); a booting version's last frame is the picture."""
     from cps2_rom_audit import read_table, stack
     from neogeo_boot import BIOS_SETS, probe
@@ -405,7 +405,7 @@ def upload(images):
     print("replacing", ", ".join(merged_zip(images, current, z)), "- other systems kept from the release")
     if subprocess.run(["gh", "release", "view", "site-images"], capture_output=True).returncode:
         subprocess.run(["gh", "release", "create", "site-images", "--latest=false", "--title", "Site images",
-                        "--notes", "Only the website's small title-screen pictures (no games). Updated by tools/site_data.py --upload."],
+                        "--notes", "Only the website's small title-screen pictures (no games). Updated by tools/release/site_data.py --upload."],
                        check=True)
     subprocess.run(["gh", "release", "upload", "site-images", z, "--clobber"], check=True)
     print("uploaded", z)

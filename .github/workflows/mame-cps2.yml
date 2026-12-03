@@ -22,8 +22,8 @@ jobs:
           echo "TAG=$tag" >> "$GITHUB_ENV"
           mkdir mame
           curl -fsSL "https://raw.githubusercontent.com/mamedev/mame/$tag/src/mame/capcom/cps2.cpp" -o mame/cps2.cpp
-          if python3 tools/cps2_table.py mame/cps2.cpp "$tag" --out new_games.c > gen.log 2>&1; then
-            python3 tools/cps2_mame_diff.py systems/cps2/runtime/games.c new_games.c > changes.md
+          if python3 tools/arcade/cps2_table.py mame/cps2.cpp "$tag" --out new_games.c > gen.log 2>&1; then
+            python3 tools/arcade/cps2_mame_diff.py systems/cps2/runtime/games.c new_games.c > changes.md
           else
             { echo "The generator failed on MAME's source:"; echo '```'; tail -20 gen.log; echo '```'; } > changes.md
           fi
@@ -37,7 +37,7 @@ jobs:
             echo
             cat changes.md
             echo
-            echo "Regenerate with \`python tools/cps2_table.py mame/cps2.cpp $TAG\` and rerun the CPS-2 audit and boot sweep."
+            echo "Regenerate with \`python tools/arcade/cps2_table.py mame/cps2.cpp $TAG\` and rerun the CPS-2 audit and boot sweep."
             echo
             echo "_Written by the scheduled MAME check (.github/workflows/mame-cps2.yml)._"
           } > body.md

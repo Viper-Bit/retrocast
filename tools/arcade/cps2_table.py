@@ -4,7 +4,7 @@ from pathlib import Path
 
 from mame_table import generate, main, render  # noqa: F401  (re-exported for callers)
 
-TABLE = Path(__file__).resolve().parents[1] / "systems" / "cps2" / "runtime" / "games.c"
+TABLE = Path(__file__).resolve().parents[2] / "systems" / "cps2" / "runtime" / "games.c"
 
 if __name__ == "__main__":
     main("cps2", "cps2.cpp", TABLE)

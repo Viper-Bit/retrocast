@@ -43,7 +43,7 @@ tried and gained nothing, so they are left out. States of older builds do not lo
 In the default `SYSTEMS`, the kit, the docs and the site. `make_release.py` with
 MSVC built SDL3 and every program, recompiled a cartridge made in the check with
 the staged kit, ran it with `--diff`, ran the headless program, and packed the
-archive. `tools/site_data.py` over the No-Intro folder (no upload): 68 of 70 games
+archive. `tools/release/site_data.py` over the No-Intro folder (no upload): 68 of 70 games
 boot. Pole Position II's beta is in the
 same entry as the release, which boots. The diagnostic cartridge counts as
 partial (two colors or fewer) and the development card as not yet. Not checked: the release build on Linux and macOS.

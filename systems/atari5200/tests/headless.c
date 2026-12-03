@@ -40,7 +40,7 @@ static void play(A52Machine *m, unsigned long frame) {
     a52_input(m, pads);
 }
 
-/* --script FILE: player 1's input as tools/a5200_mame.py gives MAME the same.
+/* --script FILE: player 1's input as tools/reference/a5200_mame.py gives MAME the same.
  * A line: FRAME LENGTH INPUT [VALUE], from frame FRAME (0 is the first) for
  * LENGTH frames; INPUT is start, pause, reset, star, hash, 0-9, fire1, fire2,
  * or x / y with the stick's VALUE (0-228, 114 the centre). "snap F ...": the

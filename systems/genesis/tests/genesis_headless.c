@@ -1,5 +1,5 @@
 /* Genesis without a window, for tests (tests/genesis/test_boot.py,
- * tools/genesis_sheet.py, tests/genesis/test_recomp.py); NAME_headless is
+ * tools/reference/genesis_sheet.py, tests/genesis/test_recomp.py); NAME_headless is
  * the same with a game's recompiled code.
  *   genesis_headless ROM [--frames N] [--boot] [--ppm FILE] [--wav FILE] [--press F:BUTTONS]...
  *                    [--misses FILE] [--diff] [--coverage]

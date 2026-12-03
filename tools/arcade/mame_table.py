@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 LOADS = {"ROM_LOAD": "LINEAR", "ROM_LOAD16_BYTE": "BYTE16", "ROM_LOAD16_WORD_SWAP": "SWAP16",
          "ROM_LOAD32_BYTE": "BYTE32", "ROM_LOAD32_WORD_SWAP": "SWAP32",
          "ROM_LOAD64_BYTE": "BYTE64", "ROM_LOAD64_WORD": "WORD64"}

@@ -39,7 +39,7 @@ build was configured with.
 4. CI must pass (`ci-ok`). A maintainer merges.
 
 CI (`.github/workflows/ci.yml`) builds and tests only the systems a change
-touches (`tools/ci_systems.py`): a change in `cpu/<x>/` tests the systems
+touches (`tools/release/ci_systems.py`): a change in `cpu/<x>/` tests the systems
 using that CPU, and shared code tests all of them. It builds with GCC, Clang
 and MSVC, warnings as errors.
 

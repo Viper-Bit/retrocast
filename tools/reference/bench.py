@@ -1,7 +1,7 @@
 """Speed benchmark: best of N runs of a scripted session (timings on a
 desktop vary by ±20% between runs, so the minimum is the useful number).
 
-    python tools/bench.py ROM EXE [EXE...] [--frames 6000] [--runs 3]
+    python tools/reference/bench.py ROM EXE [EXE...] [--frames 6000] [--runs 3]
 """
 import argparse
 import os

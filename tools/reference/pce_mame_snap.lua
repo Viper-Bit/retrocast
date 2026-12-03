@@ -1,4 +1,4 @@
--- MAME autoboot script for tools/pce_boot.py: snapshots frame PCE_SNAP_FRAME
+-- MAME autoboot script for tools/reference/pce_boot.py: snapshots frame PCE_SNAP_FRAME
 -- (default 1200) and exits.
 --   mame pce|tg16 -cart GAME.pce -snapshot_directory DIR -snapname s
 --        -autoboot_script pce_mame_snap.lua -video none -sound none -nothrottle

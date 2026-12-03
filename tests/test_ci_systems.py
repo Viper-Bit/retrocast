@@ -1,11 +1,11 @@
-"""tools/ci_systems.py: which systems a change selects for CI."""
+"""tools/release/ci_systems.py: which systems a change selects for CI."""
 import os
 import sys
 import unittest
 
 from tests.games import ROOT
 
-sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(ROOT, "tools", "release"))
 from ci_systems import systems_for  # noqa: E402
 
 

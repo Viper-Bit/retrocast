@@ -1,4 +1,4 @@
-"""tools/pce_boot.py's comparison: a picture against a MAME-like snapshot of it
+"""tools/reference/pce_boot.py's comparison: a picture against a MAME-like snapshot of it
 (each pixel 4 wide, a border, shifted lines, slightly different colours)."""
 import os
 import sys
@@ -6,7 +6,7 @@ import unittest
 
 from tests.games import ROOT
 
-sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(ROOT, "tools", "reference"))
 
 try:
     import numpy as np

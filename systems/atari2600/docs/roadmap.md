@@ -7,7 +7,7 @@ In order of importance: the first item is the next one to do.
 | # | What | Why it matters |
 |---|---|---|
 | 1 | Paddles (INPT0-3) | Breakout, Kaboom!, Warlords and other paddle games can't be played |
-| 2 | Compare many more games with Stella (`tools/a2600_stella.py`), with input | only 5 games were compared, and River Raid's crash bug was found only by playing |
+| 2 | Compare many more games with Stella (`tools/reference/a2600_stella.py`), with input | only 5 games were compared, and River Raid's crash bug was found only by playing |
 | 3 | DPC (Pitfall II) and the Starpath Supercharger | well-known games that don't load |
 | 4 | Remaining cartridge schemes: FE, 3E, F0, UA, CV, DPC+, CDF | each blocks a handful of games |
 | 5 | H.E.R.O.'s "POWER" O missing two pixels | a known TIA difference from Stella, not yet explained |

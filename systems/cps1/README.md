@@ -53,9 +53,9 @@ whatever its zip is called and whichever MAME release it was made for:
 
 | Tool | Does |
 |---|---|
-| `python tools/cps1_audit.py FOLDER` | lists which sets a folder holds whole, partly or not at all |
-| `python tools/cps1_fix.py DIR... --to OUT` | copies zips into OUT under MAME 0.289's names, adding the chips each lacked; `--whole` adds the parent's chips too |
-| `python tools/cps1_gen_games.py MAME_DIR runtime/games.c` | regenerates the game table from MAME's `cps1.cpp` and `cps1_v.cpp` |
+| `python tools/arcade/cps1_audit.py FOLDER` | lists which sets a folder holds whole, partly or not at all |
+| `python tools/arcade/cps1_fix.py DIR... --to OUT` | copies zips into OUT under MAME 0.289's names, adding the chips each lacked; `--whole` adds the parent's chips too |
+| `python tools/arcade/cps1_gen_games.py MAME_DIR runtime/games.c` | regenerates the game table from MAME's `cps1.cpp` and `cps1_v.cpp` |
 
 Once a month a GitHub Action regenerates the table from MAME's latest
 release and opens an issue when sets or chips changed

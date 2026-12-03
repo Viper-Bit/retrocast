@@ -7,7 +7,7 @@ import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path, PurePosixPath
 
-TABLE = Path(__file__).resolve().parents[1] / "systems/cps2/runtime/games.c"
+TABLE = Path(__file__).resolve().parents[2] / "systems/cps2/runtime/games.c"
 DSP = (0x6000, "d6cf5ef5")
 
 

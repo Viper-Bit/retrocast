@@ -4,14 +4,14 @@ A set's own chips are found by CRC in its zip; the rest in any zip of the
 folder (a split clone's parent's, or another version sharing them), as the loader does;
 a Q-Sound set also needs qsound.zip (the chip's ROM, dl-1425.bin) in the folder.
 
-    python tools/cps1_audit.py [FOLDER]        the lists, on the console
+    python tools/arcade/cps1_audit.py [FOLDER]        the lists, on the console
 """
 import os
 import re
 import sys
 import zipfile
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 GAMES_C = os.path.join(ROOT, "systems", "cps1", "runtime", "games.c")
 
 

@@ -1,7 +1,7 @@
 """Every HuCard in a folder against MAME: frame 1200 from pce_headless and from
 MAME's pce (tg16 for "(USA" names), and how much of the picture matches.
 
-    python tools/pce_boot.py FOLDER OUT --headless PATH --mame DIR [--frames N]
+    python tools/reference/pce_boot.py FOLDER OUT --headless PATH --mame DIR [--frames N]
 
 FOLDER holds .pce files (the library's .7z unpacked). OUT gets ours/, mame/
 and boot.csv: per game the share of pixels within 12 of MAME's per channel

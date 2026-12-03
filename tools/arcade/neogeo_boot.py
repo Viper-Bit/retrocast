@@ -1,6 +1,6 @@
 """Run a bounded headless boot probe for every Neo Geo game set and print
 compatibility.md. With --mame, compare the last frame with MAME's snapshot of
-the same frame (tools/neogeo_mame_snap.lua writes SNAPS/SET/0000.png, and
+the same frame (tools/arcade/neogeo_mame_snap.lua writes SNAPS/SET/0000.png, and
 the time MAME's calendar started from in SNAPS/SET/rtc.txt). With --aes, run
 the sets on the AES (NEOGEO_MODE=aes) and compare with MAME's aes driver, whose
 snapshots are SNAPS/SET/aes/0000.png:

@@ -40,7 +40,7 @@ and the other tests pass.
 
 ## 2026-12-03 · Altirra harness
 
-`tools/a5200_altirra.py` runs a game in Altirra 4.40 (the reference for the
+`tools/reference/a5200_altirra.py` runs a game in Altirra 4.40 (the reference for the
 5200, from `.tools/altirra`, which git ignores) and in ours with the same BIOS.
 Altirra's debugger runs to scan line 0 once per frame, where our frames end, and
 writes RAM; the picture comes from its window, point-filtered at 2x. Script:
@@ -130,7 +130,7 @@ key is never reported. Save states are version 4.
 ## 2026-12-03 · ANTIC's DMA cycles where the chip takes them
 
 Pole Position stayed on its title, Start did nothing and its top panel was
-blank. Traced against MAME (`tools/a5200_mame.py`, the same input on both,
+blank. Traced against MAME (`tools/reference/a5200_mame.py`, the same input on both,
 RAM and instruction traces): the game's colour kernel (a display list
 interrupt that waits on WSYNC each line) lost lines, the next interrupt came
 inside it, the game was still busy at vertical blank with its critical flag
@@ -185,7 +185,7 @@ States of older builds do not load.
 In the default `SYSTEMS`, the kit, the docs and the site. `make_release.py` with
 MSVC built SDL3 and every program, recompiled a cartridge made in the check with
 the staged kit, ran it with `--diff`, ran the headless program, and packed the
-archive. `tools/site_data.py` over the No-Intro folder (no upload): 105 of 107 games
+archive. `tools/release/site_data.py` over the No-Intro folder (no upload): 105 of 107 games
 boot. A.E. and Microgammon (prototypes)
 count as partial (two colors or fewer). Not checked: the release build on Linux and macOS.
 

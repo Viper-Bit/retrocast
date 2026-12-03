@@ -1,7 +1,7 @@
 """Make core/frontend/font/Roboto-Menu.ttf, the window menu's font: Roboto
 (SIL Open Font License, core/frontend/font/OFL.txt) at Medium weight, cut to
 the 95 printable ASCII characters (20 KB, not 488). Needs fontTools
-(pip install fonttools). Usage: python tools/menu_font.py ROBOTO_TTF
+(pip install fonttools). Usage: python tools/gen/menu_font.py ROBOTO_TTF
 where ROBOTO_TTF is Google Fonts' ofl/roboto/Roboto[wdth,wght].ttf."""
 import sys
 from pathlib import Path
@@ -10,7 +10,7 @@ from fontTools import subset
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
-OUT = Path(__file__).resolve().parent.parent / "core" / "frontend" / "font" / "Roboto-Menu.ttf"
+OUT = Path(__file__).resolve().parents[2] / "core" / "frontend" / "font" / "Roboto-Menu.ttf"
 
 
 def main():

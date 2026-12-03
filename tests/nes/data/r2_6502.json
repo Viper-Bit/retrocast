@@ -1,5 +1,5 @@
 {
- "_license": "LGPL-3.0 (radare2); data extracted by tools/import_r2_6502.py",
+ "_license": "LGPL-3.0 (radare2); data extracted by tools/gen/import_r2_6502.py",
  "_source": "radare2 libr/arch/p/6502/6502dis.inc.c + libr/arch/p/snes/optable.h (M=X=1)",
  "ops": {
   "00": {

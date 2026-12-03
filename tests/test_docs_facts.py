@@ -7,7 +7,7 @@ import unittest
 
 from tests.games import ROOT
 
-sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(ROOT, "tools", "arcade"))
 import cps1_audit  # noqa: E402
 
 
