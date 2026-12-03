@@ -89,7 +89,7 @@ test touches.
 
 ## A5 · Window program
 - [x] `atari2600` (SDL window, embedded ROM when recompiled) and
-  `atari2600_headless`; NTSC 192 lines at 60 Hz, PAL 228 lines at 50 Hz.
+  `atari2600_headless`; NTSC 228 lines at 60 Hz, PAL 274 lines at 50 Hz.
 - [x] Joystick on the arrows and X, reset and select on Enter and Right
   Shift, two gamepads, F5 reset, F2 save state, F4 load state; a state
   is checked against the ROM, the region and its ranges before it loads.

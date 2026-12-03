@@ -5,6 +5,17 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-03 · Atari 2600: Stella's window and pixel shape
+- The window was NTSC lines 37–228 (192) and PAL 45–272 (228), which cut off
+  what games draw lower down, such as River Raid's Activision logo. It is now
+  Stella 7.0's: NTSC 228 lines from line 23, PAL 274 from line 32 (FrameManager.hxx).
+- The pixel shape was 1.2 wide per line, which squeezed the picture sideways. It is
+  now Stella's tia.correct_aspect, which fits the window into 320×240 (4:3):
+  1.9 on NTSC, about 2.28 on PAL.
+- River Raid frame 300, cropped this way, shows the full logo in a 4:3
+  picture. The app ran River Raid for 120 frames.
+- Not checked: PAL games by eye.
+
 ## 2026-12-03 � Stella 7.0's colours, and a Stella harness
 - `tools/a2600_stella.py` runs a game in Stella 7.0 (its debugger's
   `autoexec.script`: `frame #N`, a RAM dump and a snapshot) and in

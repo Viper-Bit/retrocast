@@ -73,9 +73,9 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     if (embedded) snprintf(info->state_path, sizeof info->state_path, "%s%s.state", SDL_GetBasePath(), name);
     else snprintf(info->state_path, sizeof info->state_path, "%s.state", path);
     info->width = info->cols = A26_WIDTH;
-    info->height = info->lines = selected_pal ? 228 : 192;
+    info->height = info->lines = selected_pal ? 274 : 228; // Stella 7.0's window (FrameManager.hxx)
     info->fps = selected_pal ? 50.0 : 60.0;
-    info->aspect = 1.2;
+    info->aspect = 2.0 * info->height / 240;  // Stella's correct_aspect: the window fills 320x240 (4:3)
     info->sample_rate = 44100;
     info->channels = 1;
     return 0;
@@ -85,8 +85,8 @@ static void sys_reset(void) { (void)a26_init(&machine, rom, rom_size, mapper, se
 
 static int sys_frame(const InputFrame *input, uint32_t *rgb, float *samples, int max) {
     a26_frame(&machine, input);
-    unsigned top = selected_pal ? 45 : 37;
-    unsigned lines = selected_pal ? 228 : 192;
+    unsigned top = selected_pal ? 32 : 23;
+    unsigned lines = selected_pal ? 274 : 228;
     for (unsigned i = 0; i < A26_WIDTH * lines; i++) {
         uint8_t pixel = machine.tia.frame[top * A26_WIDTH + i];
         rgb[i] = (pixel & 1) ? 0 : a26_palette_color(pixel, selected_pal);
