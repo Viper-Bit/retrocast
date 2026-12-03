@@ -20,7 +20,8 @@ typedef struct {
     Pokey pokey;
     const uint8_t *bios;
     uint8_t ram[0x4000];
-    unsigned cycle, line, frames, dma;
+    unsigned cycle, line, frames;
+    uint8_t steal[A52_CYCLES]; /* this line's cycles ANTIC takes (a52_antic_dma) */
     uint8_t wsync, triggers;
     uint8_t mapped[2]; /* the banks the CPU's page map shows */
     uint8_t scanned_key, scanned_fire2; /* the keyboard scan's last result */
@@ -35,7 +36,7 @@ int a52_init(A52Machine *m, const uint8_t *rom, size_t size,
              const uint8_t *bios, size_t bios_size);
 static inline int a52_bank_fetch_ready(const A52Machine *m) {
     unsigned cycle = m->cycle + (unsigned)m->cpu.bus_pending; /* never past a point of the line */
-    return !m->dma && !m->wsync && (cycle < 2 || cycle >= 8);
+    return cycle < A52_CYCLES && !m->wsync && (cycle < 2 || cycle >= 8); /* ANTIC's cycles: the reads wait (cpu_read) */
 }
 
 /* The controllers, read from the next cycle on. */

@@ -104,6 +104,11 @@ static const uint8_t *a52_cart_at(const A52Cart *cart, uint16_t address) {
     return &cart->rom[address & (cart->size - 1)];
 }
 
+uint8_t a52_cart_peek(const A52Cart *cart, uint16_t address) {
+    const uint8_t *at = a52_cart_at(cart, address);
+    return at ? *at : 0xff;
+}
+
 uint8_t a52_cart_read(A52Cart *cart, uint16_t address) {
     a52_cart_select(cart, address);
     const uint8_t *at = a52_cart_at(cart, address);

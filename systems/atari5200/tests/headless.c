@@ -276,6 +276,9 @@ int main(int argc, char **argv) {
                 char path[1024];
                 snprintf(path, sizeof path, "%s/%05lu.ppm", snap_dir, i + 1);
                 failed |= write_ppm(&machine, path);
+                snprintf(path, sizeof path, "%s/%05lu.ram", snap_dir, i + 1);  /* the 16 KB of RAM, to find where MAME and ours part */
+                FILE *ram = fopen(path, "wb");
+                failed |= !ram || fwrite(machine.ram, sizeof machine.ram, 1, ram) != 1 || fclose(ram);
             }
         if (out && fwrite(machine.video.frame, sizeof machine.video.frame, 1, out) != 1) {
             perror(capture);

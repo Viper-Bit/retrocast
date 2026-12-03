@@ -47,10 +47,21 @@ if not a5200_registered then
     x:set_value(sx)
     y:set_value(sy)
   end
+  -- a script with no input lines leaves MAME's ports alone (setting them can count as input to the BIOS)
+  if #lines == 0 then set_inputs = function() end end
   set_inputs(0)
   emu.register_frame_done(function()
     local c = manager.machine.screens[":screen"]:frame_number() + 1
-    if snaps[c] then manager.machine.screens[":screen"]:snapshot(string.format("%05d.png", c)) end
+    if snaps[c] then
+      manager.machine.screens[":screen"]:snapshot(string.format("%05d.png", c))
+      -- the 16 KB of RAM beside it, as atari5200_headless --snaps writes ours
+      local space = manager.machine.devices[":maincpu"].spaces["program"]
+      local bytes = {}
+      for i = 0, 0x3fff do bytes[i + 1] = string.char(space:read_u8(i)) end
+      local dir = manager.options.entries["snapshot_directory"]:value()
+      local file = io.open(string.format("%s/%05d.ram", dir, c), "wb")
+      if file then file:write(table.concat(bytes)) file:close() end
+    end
     if c >= last then manager.machine:exit() return end
     set_inputs(c)
   end)

@@ -58,6 +58,18 @@ static void sound(A52Machine *m, unsigned cycles) {
 
 enum { DMA_CYCLE = 8, WSYNC_CYCLE = 105 };
 
+/* ANTIC's look ahead at the display list: no bank switching. */
+static uint8_t peek(void *bus, uint16_t address) {
+    const A52Machine *m = bus;
+    if (address < 0x4000) return m->ram[address];
+    if (address < 0xc000) return a52_cart_peek(&m->cart, address);
+    if (address >= 0xf800) return m->bios[address - 0xf800];
+    return 0xff;
+}
+
+/* The line's DMA cycles, at its start. */
+static void plan_line(A52Machine *m) { a52_antic_dma(&m->video, m->line, peek, m, m->steal); }
+
 /* The cycles to the next point of the line: its DMA, WSYNC's end, or its own. */
 static unsigned to_point(const A52Machine *m) {
     return (m->cycle < DMA_CYCLE ? DMA_CYCLE : m->cycle < WSYNC_CYCLE ? WSYNC_CYCLE : A52_CYCLES) - m->cycle;
@@ -94,12 +106,12 @@ static void run(A52Machine *m, unsigned cycles) {
                 m->line = 0;
                 ++m->frames;
             }
+            plan_line(m);
         }
         if (m->cycle == WSYNC_CYCLE && m->wsync) --m->wsync;
-        /* Schedule scanline DMA as one block. Overscan and refresh still clock POKEY. */
+        /* The line's fetches and picture; its DMA cycles were planned at its start. */
         if (m->cycle == DMA_CYCLE) {
-            m->dma += a52_antic_line(&m->video, &m->gtia, m->line, memory,
-                                     m, m->triggers, &m->cpu.nmi);
+            (void)a52_antic_line(&m->video, &m->gtia, m->line, memory, m, m->triggers, &m->cpu.nmi);
             remap(m);
         }
     }
@@ -113,9 +125,11 @@ static void catch_up(A52Machine *m) {
 /* DMA holds the CPU, WSYNC its reads, and a timer can interrupt between any
  * two cycles (the keyboard only at a line's end). */
 static void set_budget(A52Machine *m) {
-    int held = m->dma || m->wsync || (m->pokey.irq_enable & 7);
+    int held = m->steal[m->cycle] || m->wsync || (m->pokey.irq_enable & 7);
     if (m->cpu.irq != (pokey_irq(&m->pokey) != 0)) held = 1; /* just raised: the CPU sees it on the next cycle */
-    m->cpu.bus_budget = held ? 0 : (int32_t)to_point(m);
+    unsigned free = 0, point = to_point(m); /* the cycles before the next point or taken cycle */
+    while (free < point && !m->steal[m->cycle + free]) ++free;
+    m->cpu.bus_budget = held ? 0 : (int32_t)free;
 }
 
 void a52_resume(A52Machine *m) {
@@ -124,14 +138,14 @@ void a52_resume(A52Machine *m) {
     set_budget(m);
 }
 
+/* ANTIC's cycles hold the CPU, WSYNC its reads until 105 (and any of ANTIC's cycles there). */
 static void wait_for_bus(A52Machine *m, int reading) {
-    while (m->dma || (reading && m->wsync)) {
-        unsigned step = to_point(m);
-        if (m->dma) {
-            if (step > m->dma) step = m->dma;
-            m->dma -= step;
-        }
-        run(m, step);
+    for (;;) {
+        unsigned taken = 0;
+        while (m->cycle + taken < A52_CYCLES && m->steal[m->cycle + taken]) ++taken;
+        if (taken) run(m, taken);
+        else if (reading && m->wsync) run(m, to_point(m));
+        else return;
     }
 }
 
@@ -225,7 +239,6 @@ static unsigned step(A52Machine *m) {
     Cpu *cpu = &m->cpu;
     if (cpu->jammed) {
         catch_up(m);
-        if (m->dma) --m->dma;
         run(m, 1);
         set_budget(m);
         return 1;
