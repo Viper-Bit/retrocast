@@ -1,5 +1,23 @@
 # Atari 5200 P3 verification
 
+## Altirra harness
+
+`tools/a5200_altirra.py` runs a game in Altirra 4.40 (the reference for the
+5200, from `.tools/altirra`, which git ignores) and in ours with the same BIOS.
+Altirra's debugger runs to scan line 0 once per frame, where our frames end, and
+writes RAM; the picture comes from its window, point-filtered at 2x. Script:
+snap lines only; Altirra's controllers are unplugged (POT shadows $13-$18 read
+228 there).
+
+On `main`, at frames 300 and 600 (120 for Pitfall!), RAM matches except those
+shadows and a few stack bytes:
+- Pitfall! (120): 99.2% of pixels; the rest is one brick colour split in two.
+- Rescue on Fractalus! (300, 600): RAM equal, 100%.
+- Pole Position (300, 600): 99.1% and 99.7%.
+- The Activision Decathlon (300, 600): 90% and 89%. With the RAM the same,
+  Altirra shows the scoreboard's second line scrolling in, the bottom text at
+  another scroll position, other track colours and a strip at the crowd's left
+  edge; ours draws these differently (open).
 ## The floating bus and the sticks' power
 
 From the Altirra Hardware Reference Manual, 13.2 and 13.3: a read where nothing
