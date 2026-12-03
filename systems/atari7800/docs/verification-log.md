@@ -1,5 +1,14 @@
 # Atari 7800 verification log
 
+## A7800's palettes
+
+The colours are now A7800's (the 7800 community's reference build of MAME's
+driver), parsed from its source: NTSC "Hot" (Trebor's Pro Palettes v7, the
+luma calibrated on the CPS 7800 diagnostic cartridge) and PAL "Cool", its
+own table rather than the NTSC one shifted a hue. `atari7800_machine` checks
+the first and last entries of three hues in both; all 9 tests pass. Not
+checked: by eye in the window.
+
 ## P2 POKEY
 
 - MSVC Release with warnings as errors passed the cartridge, machine and POKEY CTest suites.
