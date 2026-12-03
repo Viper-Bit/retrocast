@@ -15,6 +15,14 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-04 · CI: one job per compiler
+- The build-and-test matrix is one job per compiler. Each job builds every selected system in one build, then tests each system in its own log group.
+- Full run on the PR (every system): 7.5 minutes wall time, the same as before (#196), and 20.6 runner-minutes against 53. The jobs took: gcc 5.2, clang 2.8, cl 4.0, mingw 5.7 minutes.
+- The tests that ran are the same as before, compared from the gcc logs of both runs. NES 105 (4 skipped), Game Boy 23, Genesis 7 (1), Atari 2600 13, Master System 4 (2), CPS-1 14 (10), PC Engine 11 (4), and ctest 5 for the 7800 and 4 for the 5200.
+- `test_ci_systems` checks the new job label: `all` for every system, otherwise the systems' names.
+
+Docs: [ci.yml](../.github/workflows/ci.yml)
+
 ## 2026-12-04 · Tools in folders
 - The 29 scripts in `tools/` moved into `arcade/`, `reference/`, `release/` and `gen/`; scripts that import each other stay in one folder. Paths to the repository root inside each script gained one level.
 - Every reference in the repository (CI, docs, tests, scripts) was rewritten to the new paths; a search for `tools/<name>.py` outside the folders finds none (old plans in `docs/superpowers/` left as records).
