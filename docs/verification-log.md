@@ -15,6 +15,23 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-03 · Atari 5200: the analog stick
+- **What**: `InputFrame.stick`, each player's left stick (-127..127, a
+  dead zone of 12); the window fills it when the game reads it
+  (`SysInfo.analog`, the 5200 only), and recordings keep it (version 4,
+  17 bytes a frame; versions 1-3 load as before). The 5200's pots follow
+  the stick in proportion (1, 114, 228 at the ends and the centre); the
+  D-pad and keys still give the ends.
+- **`input_log_test`** (new, CI): versions 2, 3 and 4 written and read back,
+  the sticks kept in 4 only.
+- **Builds**: every target with `-DWERROR=ON` (gcc 15.2); NES and Atari
+  2600 tests (their recordings) pass.
+- **Stick response** (`stick_response`, live): linear, squared (the default)
+  or cubed, the ends still reached; a pad's stick is short and the 5200's
+  long, so linear is too quick near the centre.
+- **Not checked**: the curves' feel in more games than Missile Command and
+  Kaboom!.
+
 ## 2026-12-02 · Controls tab P5: docs (#163)
 - **What**: README's Controls section as a short list (setting, gamepads
   by position, players, the settings file's names); `dist/README.txt` and

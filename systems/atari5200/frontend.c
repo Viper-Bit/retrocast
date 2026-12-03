@@ -14,8 +14,13 @@
 #endif
 
 static const SettingOption SETTINGS[] = {
+    {"stick_response", "Stick response", "1=Linear|2=Squared|3=Cubed", "2",
+     "How a gamepad's left stick moves the 5200's: linear, as far as it is pushed;\n"
+     "squared or cubed, finer near the centre (a pad's stick is short, the\n"
+     "5200's long), all the way at the end either way.", 1},
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
+static int stick_response = 2;
 
 /* KBCODEs of the keypad */
 enum { KEY_STAR = 0x27, KEY_HASH = 0x23, KEY_START = 0x39, KEY_PAUSE = 0x31, KEY_RESET = 0x29 };
@@ -49,7 +54,13 @@ static SDL_AtomicInt digit;
 static int digit_left;
 static uint8_t digit_key;
 
-static int sys_setting(const char *key, const char *value) { (void)key, (void)value; return 0; }
+static int sys_setting(const char *key, const char *value) {
+    if (SDL_strcmp(key, "stick_response")) return 0;
+    const int v = SDL_atoi(value);
+    if (v < 1 || v > 3) return 0;
+    stick_response = v;
+    return 1;
+}
 
 static int bios_crc(const uint8_t *d) {
     uint32_t crc = zip_crc32(d, sizeof bios);
@@ -134,6 +145,7 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     info->aspect = 6.0 / 7;
     info->sample_rate = A52_RATE;
     info->channels = 1;
+    info->analog = 1;  /* its stick: the pads' sticks, in proportion */
     return 0;
 }
 
@@ -142,12 +154,24 @@ static void sys_reset(void) {
     link_program(rom, rom_size);
 }
 
-static A52Pad pad_of(uint16_t in) {
+/* A stick's -127..127 as a pot, after the response curve (stick_response:
+ * v, v^2 or v^3 scaled back to 127): the centre and the ends as the D-pad gives them. */
+static uint8_t pot_of(int v) {
+    for (int i = 1, s = v; i < stick_response; i++) v = v * SDL_abs(s) / 127;
+    return (uint8_t)(v < 0 ? A52_POT_CENTER + v * (A52_POT_CENTER - A52_POT_MIN) / 127
+                           : A52_POT_CENTER + v * (A52_POT_MAX - A52_POT_CENTER) / 127);
+}
+
+/* The 5200's stick is analog: a pad's stick moves it in proportion; the
+ * D-pad (or keys) pushes it to the ends, as when no stick is off centre. */
+static A52Pad pad_of(uint16_t in, const int8_t stick[2]) {
     A52Pad p = {A52_POT_CENTER, A52_POT_CENTER, (in & PAD_A) != 0, (in & PAD_B) != 0, 0};
     if (in & PAD_LEFT) p.x = A52_POT_MIN;
     if (in & PAD_RIGHT) p.x = A52_POT_MAX;
     if (in & PAD_UP) p.y = A52_POT_MIN;
     if (in & PAD_DOWN) p.y = A52_POT_MAX;
+    if (stick[0]) p.x = pot_of(stick[0]);  /* the stick also sets the D-pad bits past halfway: its value wins */
+    if (stick[1]) p.y = pot_of(stick[1]);
     p.key = in & PAD_START ? KEY_START : in & PAD_SELECT ? KEY_PAUSE : in & PAD_L ? KEY_STAR : in & PAD_R ? KEY_HASH
           : in & (PAD_X | PAD_Y) ? KEY_RESET : 0;
     return p;
@@ -155,7 +179,8 @@ static A52Pad pad_of(uint16_t in) {
 
 static int sys_frame(const InputFrame *in, uint32_t *rgb, float *samples, int max) {
     A52Pad pads[4];
-    for (int i = 0; i < 4; i++) pads[i] = pad_of(i < 2 ? in->pad[i] : 0);
+    static const int8_t centred[2] = {0, 0};
+    for (int i = 0; i < 4; i++) pads[i] = pad_of(i < 2 ? in->pad[i] : 0, i < 2 ? in->stick[i] : centred);
     int pressed = SDL_SetAtomicInt(&digit, 0);
     if (pressed) digit_key = (uint8_t)pressed, digit_left = DIGIT_FRAMES;
     if (digit_left) digit_left--, pads[0].key = digit_key;

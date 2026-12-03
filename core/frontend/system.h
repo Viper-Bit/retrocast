@@ -24,6 +24,7 @@ typedef struct {
     int sample_rate;          /* float samples a second, per channel */
     int channels;             /* 1 = mono, 2 = stereo (samples interleaved, left first) */
     int players;              /* pads the game reads: 2 (0 is taken as 2) or 4 */
+    int analog;               /* 1: it reads the pads' sticks too (InputFrame.stick) */
     char name[256];           /* the game, for the window title */
     char tag[16];             /* after it: "Game (NTSC)" */
     char state_path[1024];    /* F2 / F4 */

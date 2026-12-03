@@ -224,6 +224,9 @@ if(TESTS)
     add_executable(settings_test core/frontend/settings_test.c core/frontend/settings.c)  # the menu's ini reads and writes
     target_include_directories(settings_test PRIVATE core/frontend)
     add_test(NAME settings COMMAND settings_test ${CMAKE_CURRENT_BINARY_DIR})
+    add_executable(input_log_test core/input_log_test.c)  # recordings: versions 2-4 written and read back
+    target_link_libraries(input_log_test PRIVATE core)
+    add_test(NAME input_log COMMAND input_log_test ${CMAKE_CURRENT_BINARY_DIR})
     target_link_libraries(zip_check PRIVATE core)
     # system_detect FILE: the system a file is for, from its bytes (core/detect.h;
     # each system's detector and the library it is in)
