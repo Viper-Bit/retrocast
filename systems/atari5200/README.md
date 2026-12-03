@@ -1,60 +1,81 @@
 # Atari 5200
 
-The Atari 5200 part of [retrocast](../../README.md): `retrocast` plays a
-cartridge, `atari5200_headless` runs one without a window, and
-`atari5200recomp` recompiles one (through `-DROMS`, see the
-[root README](../../docs/recompiling.md)).
+`retrocast game.a52` plays a 5200 cartridge. `atari5200_headless` runs one
+without a window, for tests. `atari5200recomp` turns one into a native
+program ([recompiling](../../docs/recompiling.md)).
 
 ## Status
-- **BIOS**: the console's own (2 KB, CRC `4248d3e3`; the two-port console's
-  `c2ba2613` is taken too) in the game's folder or beside the program, under any
-  name, also in a zip. A recompiled game needs it too.
-- **Cartridges**: 4 to 32 KB, the two-chip 16 KB boards, the 40 KB Bounty Bob
-  board and the 64 to 512 KB Super Carts (those with a CART header). 180 of the
-  181 in the No-Intro set show a picture.
-- **Recompiled**: the code reached by a trace of scripted play and by your own
-  play (`NAME.misses`), but not the BIOS; `--diff` compares the machine with the
-  interpreter after every block and frame. All 181 cartridges ran 900 frames
-  without a difference, a median of 75% of their cycles recompiled. No faster
-  than the interpreter (about 40 times real time).
-- **Picture and sound**: ANTIC and GTIA; POKEY. A write to GTIA within a line
-  shows from its colour clock on, a character line's font bytes are read at
-  their own cycles (so a CHBASE change early in the line is the line's). ANTIC takes the CPU's cycles where the real
-  one does (the Altirra Hardware Reference Manual's scan line timing): its
-  fetches spread over the line, not in one block. NTSC, in MAME's colors.
-- **Saves**: save states (F2, F4).
-- **Not yet**: the trackball, players 3 and 4.
 
-## Controls
-Upper fire button = A (keyboard X), lower = B (Z), Start (Enter), Pause = Select
-(Right Shift), `*` and `#` = L and R (Q and W), Reset = X or Y (S or A), the
-keypad's digits = the keyboard's (not kept in recordings). The stick is analog,
-as on the console: a gamepad's left stick moves it in proportion (kept in
-recordings); the D-pad and the arrow keys push it to the ends.
+| Part | State | Notes |
+|---|---|---|
+| BIOS | ✅ needed | the console's own, which you supply (see [Playing](#playing)) |
+| CPU (6502C) | ✅ works | the shared 6502 core |
+| Cartridges | ✅ works | 4 to 32 KB, two-chip 16 KB, Bounty Bob 40 KB, Super Carts 64 to 512 KB; 180 of 181 No-Intro dumps show a picture |
+| Picture (ANTIC, GTIA) | 🟡 partial | DMA, mid-line GTIA writes and font fetches as Altirra; some games differ ([roadmap](docs/roadmap.md)) |
+| Sound (POKEY) | 🟡 partial | no two-tone mode or serial I/O |
+| Controllers | 🟡 partial | analog sticks and keypads; no trackball, no players 3 and 4 |
+| Save states | ✅ works | F2, F4 |
+| Recompiler | ✅ works | all 181 cartridges match the interpreter for 900 frames; the BIOS stays interpreted |
 
-**Games that need an analog stick.** Some games read where the stick is, not
-which way it points: Missile Command, Kaboom!, Super Breakout and The Activision
-Decathlon among them. The D-pad and the
-keys can only push the stick all the way, so play these with a gamepad's left
-stick. A pad's stick is much shorter than the 5200's, so its response is a
-setting (`stick_response` in `atari5200.ini`, the menu's Atari 5200 tab):
-squared by default, finer near the centre; linear or cubed.
+## Playing
 
-## Playing and testing
 ```
-cmake -S . -B build -DSYSTEMS=atari5200 -DTESTS=ON
+cmake -S . -B build -DSYSTEMS=atari5200
 cmake --build build --config Release
 build/retrocast path/to/game.a52
-build/atari5200_headless path/to/5200.rom path/to/game.a52 900 --play --ppm last.ppm
-ctest --test-dir build -C Release -R ^atari5200_
 ```
 
-Against MAME: `tools/a5200_mame.py GAME.a52 SCRIPT OUT --bios 5200.rom
---headless build/atari5200_headless --mame MAME_DIR` runs a game in MAME's
-`a5200` and in ours with the same input script (`atari5200_headless --script`:
-`FRAME LENGTH INPUT [VALUE]` lines, `snap F ...`) and compares the pictures at
-the snap frames; `OUT/sheet_NNNNN.png` shows ours beside MAME's.
+The BIOS (2 KB, CRC `4248d3e3`, or the two-port console's `c2ba2613`) goes in
+the game's folder or beside the program, under any name, also in a ZIP. A
+recompiled game needs it too.
+
+## Controls and settings
+
+| 5200 | Pad | Keyboard |
+|---|---|---|
+| Stick | left stick (analog), D-pad | arrow keys |
+| Upper, lower fire | A, B | X, Z |
+| Start | Start | Enter |
+| Pause | Select | Right Shift |
+| `*`, `#` | L, R | Q, W |
+| Reset | X or Y | S or A |
+| Keypad digits | | the keyboard's digits |
+
+**Games that need an analog stick** (Missile Command, Kaboom!, Super
+Breakout, The Activision Decathlon) read where the stick is, not just its
+direction. Play them with a gamepad's left stick: the D-pad and the keys can
+only push it all the way.
+
+`atari5200.ini`:
+
+| Key | Values |
+|---|---|
+| `stick_response` | `squared` (default: finer near the centre), `linear`, `cubed` |
+
+`atari5200_headless BIOS GAME FRAMES` takes `--play`, `--script FILE`
+(`FRAME LENGTH INPUT [VALUE]` lines, `snap F ...`) and `--ppm FILE`.
+
+## Recompiling
+
+See the [root guide](../../docs/recompiling.md). For the 5200: your own play
+adds code too (`NAME.misses`), and `--diff` compares the whole machine after
+every block and frame. Recompiled games run no faster than the interpreter
+(about 40 times real time).
+
+## Known gaps
+
+- Pitfall!, Pole Position: they differ from MAME.
+- Some games flicker more than on the console.
+- No trackball games; no players 3 and 4.
+
+The [roadmap](docs/roadmap.md) lists everything left, in order.
 
 ## Docs
-- [docs/roadmap.md](docs/roadmap.md): what is open
-- [docs/verification-log.md](docs/verification-log.md): what was checked, and how
+
+| File | Content |
+|---|---|
+| [roadmap.md](docs/roadmap.md) | What remains, most important first; what is done |
+| [verification-log.md](docs/verification-log.md) | What was checked, how, and the result |
+
+Comparing with a reference: `tools/a5200_altirra.py` (Altirra, the reference)
+and `tools/a5200_mame.py` (MAME) run a game in both and compare pictures.

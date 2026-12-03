@@ -1,6 +1,8 @@
-# Atari 5200 P3 verification
+# Atari 5200 verification log
 
-## VCOUNT's timing and POKEY's pot scan
+What was checked, how, and the result. Newest first.
+
+## 2026-12-03 · VCOUNT's timing and POKEY's pot scan
 
 Found with the Altirra harness by comparing the CPU's state at every frame
 start from power-on in The Activision Decathlon, then line by line in the
@@ -25,7 +27,7 @@ Pitfall! one RAM byte off. Decathlon still differs (89-90%): its CPU leaves
 Altirra's in frame 34, where Altirra's POTGO lands about 40 lines before ours
 (open). Save states are version 6.
 
-## Altirra's palette
+## 2026-12-03 · Altirra's palette
 
 The colours are now Altirra 4.40's "Default NTSC (XL)" palette, worked out
 from the preset's parameters as its `palettegenerator.cpp` does. Every colour
@@ -36,7 +38,7 @@ the same, the rest being the scoreboard text two lines lower than Altirra's and
 the bottom scroller 24 colour clocks to the right (open). `atari5200_machine`
 and the other tests pass.
 
-## Altirra harness
+## 2026-12-03 · Altirra harness
 
 `tools/a5200_altirra.py` runs a game in Altirra 4.40 (the reference for the
 5200, from `.tools/altirra`, which git ignores) and in ours with the same BIOS.
@@ -54,7 +56,8 @@ shadows and a few stack bytes:
   Altirra shows the scoreboard's second line scrolling in, the bottom text at
   another scroll position, other track colours and a strip at the crowd's left
   edge; ours draws these differently (open).
-## The floating bus and the sticks' power
+
+## 2026-12-03 · The floating bus and the sticks' power
 
 From the Altirra Hardware Reference Manual, 13.2 and 13.3: a read where nothing
 answers ($D000-D3FF, $D500-E7FF, $F000-F7FF and ANTIC's write-only registers)
@@ -71,7 +74,7 @@ sticks have no power, so every POT reads 228.
 
 Not checked: these games played with a stick in the window.
 
-## GTIA writes and font fetches within a line
+## 2026-12-03 · GTIA writes and font fetches within a line
 
 A line was drawn whole at cycle 8, with GTIA's registers and the font as they
 were then: a write later in the line counted from the next one. Two artifacts
@@ -101,7 +104,7 @@ beam reaches them. Save states are version 5.
   Harry, seen by hand): sprite positions written within a line now land at
   their pixel, which may be it; by hand in the window.
 
-## The keypad scan as POKEY's
+## 2026-12-03 · The keypad scan as POKEY's
 
 Pitfall! would not start: it reads KBCODE and waits for $19 while SKSTAT says
 no key is down. MAME's Start read $19; ours always $39, and SKSTAT said down
@@ -124,7 +127,7 @@ key is never reported. Save states are version 4.
   them).
 - **Not checked**: by hand in the window.
 
-## ANTIC's DMA cycles where the chip takes them
+## 2026-12-03 · ANTIC's DMA cycles where the chip takes them
 
 Pole Position stayed on its title, Start did nothing and its top panel was
 blank. Traced against MAME (`tools/a5200_mame.py`, the same input on both,
@@ -162,60 +165,91 @@ those cycles. Save states are version 3.
 - **Not checked**: the library recompiled in lockstep; Pitfall!'s bottom
   Activision row (MAME draws it, ours not) and Decathlon's jumping logo.
 
-## Running the headless machine
+## 2026-12-02 · Lazy clock (#71)
 
-Configure with `-DSYSTEMS=atari5200 -DFRONTEND=OFF -DTESTS=ON` and build
-`atari5200_headless` and `atari5200_machine_tests`. The headless runner takes
-an external 2 KiB BIOS, a cartridge, a positive frame count and an optional
-output path.
+The machine runs only at a point of the line (the DMA, cycle 105, its end) or
+when a register is touched; POKEY skips the cycles in which nothing but its
+polynomials moves; GTIA's objects are placed once a line, and a dot's color is
+worked out once per cell. All 181 cartridges were run 600 frames of scripted
+play in the program before and after, every pixel of every frame the same, and
+900 frames of another script with the pictures and every sound sample the same.
+The first version differed in two (K-Razy Shoot-Out and Popeye): a key's
+interrupt, raised at a line's end, was seen a few cycles late;
+`atari5200_machine` checks it now. All pass `--state` at frames 97 and 900 and
+900 frames of recompiled lockstep. Pac-Man, 3,000 frames (gcc 15.2, `-O3`):
+4.8 s before, 1.27 s now; recompiled 1.35 s, so no faster than the interpreter.
+States of older builds do not load.
 
-```text
-atari5200_headless 5200-bios.bin game.a52 120 capture.raw
-ctest --test-dir build --output-on-failure --no-tests=error -R ^atari5200_
-```
+## 2026-12-02 · P8 release (#71)
 
-A capture stores one byte per pixel in row order, 384 by 240 pixels per frame.
-Each byte is a GTIA hue/luminance code. Use `-C Release` with CTest on
-multi-config builds configured and built in Release.
+In the default `SYSTEMS`, the kit, the docs and the site. `make_release.py` with
+MSVC built SDL3 and every program, recompiled a cartridge made in the check with
+the staged kit, ran it with `--diff`, ran the headless program, and packed the
+archive. `tools/site_data.py` over the No-Intro folder (no upload): 105 of 107 games
+boot. A.E. and Microgammon (prototypes)
+count as partial (two colors or fewer). Not checked: the release build on Linux and macOS.
 
-Raw 4, 8, 16, 32 and 40 KiB cartridges are supported. Known two-chip 16 KiB
-dumps are identified by CRC. Other raw 16 KiB dumps default to the linear
-layout, and raw 40 KiB dumps default to the Bounty Bob layout with the fixed
-bank last. A checksummed CART header can select either 16 KiB or 40 KiB wiring
-explicitly, or select a 64–512 KiB Super Cart.
+## 2026-12-02 · P7 the build contract (#71)
 
-## Reference comparisons
+`ROMS` with Pac-Man (USA) was configured and
+built (gcc 15.2, Ninja) with `AUTO_HINTS` and `EMBED_ROM` on and off, all four
+ways, with `FRONTEND` where hints were on: `NAME`, `NAME_headless` and
+`retrocast` build. Each `NAME_headless --diff` passed 600 frames, 61.1% of the
+cycles recompiled with hints. The recompiled frontend was run as the window
+runs it, without a file: its 900 pictures are the interpreter's, and its
+`NAME.misses` took the next recompile from 3,186 to 3,316 instructions; a second
+run with nothing new left the file alone. `AUTO_HINTS` now traces scripted play
+(`--play`), with the BIOS when a file beside the ROM has its SHA-1, and
+`NAME.misses` beside the program is always read: it replaces the hand-made
+`NAME.trace` the P4 section describes. Not checked: MSVC and the Makefile
+generators with a game (CI builds the fixture with gcc, clang and MSVC).
 
-- The shared 6502 passed the Nintendulator nestest trace and the independent
-  NMOS SingleStepTests for decimal arithmetic and bus accesses.
-- The Atari 5200 machine tests check BIOS reset, cartridge reads and writes,
-  mapper selection, playfield DMA, JMP, VBLANK NMI, WSYNC, POKEY mapping and
-  GTIA collision and priority behavior. The Atari 7800 tests also passed.
-- A generated BIOS exercises ANTIC mode E and a GTIA player without using
-  commercial firmware. Against MAME 0.289, 15 of 15 steady-state frames matched
-  pixel for pixel in the shared 335 × 232 capture region. Reproduce with
-  `python systems/atari5200/tests/compare_mame.py MAME ATARI5200_HEADLESS`.
-  MAME emits an expected BIOS checksum warning for this fixture.
-- The original four-port BIOS (CRC `4248d3e3`) booted Pac-Man, Centipede,
-  Galaxian and Bounty Bob Strikes Back! for 1,200 frames each with no CPU jam.
-  A 236-frame steady-state sample from Pac-Man matched MAME in the common region
-  after normalizing the unused low bit of ordinary GTIA colors. The samples
-  from Centipede, Galaxian and Bounty Bob had pixel differences. The last two
-  titles also carry partial or unsupported flags in the reference software list.
+## 2026-12-02 · P6 save states (#71)
 
-After the P3 review fixes, all four cartridges booted again for 1,200 frames.
-The synthetic comparison remained 15/15, and Pac-Man remained 236/236 after
-color normalization. The other three titles each had 0/236 matching frames
-in this sample. Machine regressions exercise mode 3 descenders, replay of
-bitmap DMA data, high-resolution playfield collisions, GTIA special modes
-over text, vertical scroll wrap and blank termination, and DMA on CPU writes.
+`atari5200_headless --state` saves, runs 120 frames on, loads the state into a
+machine just made, whose RAM holds other bytes, and runs that on; then into the
+machine that saved it. The whole machines, written as states, must be the same
+bytes. Then a state with one bit changed must be refused and change nothing.
+All 181 cartridges of the No-Intro folder pass at frame 97 and at frame 900 of
+scripted play (the interpreter). In CI the recompiled fixture does the same at
+frame 20, its state loaded by the interpreter too (`atari5200_state`). Broken on
+purpose, a state that loses one bit of the machine and a file whose CRC is not
+checked both fail it. A state holds the raw struct, so it belongs to one
+version of the program. The pointers, and the recompiled code's counts, are
+not in it. Not checked: a state moved between compilers or systems.
 
-The machine groups DMA and renders by scanline. Mid-scanline GTIA register
-changes, precise DMA contention, and retail frame parity remain open. POKEY
-timer interrupts and sound generation reuse the common core. Analog controller
-and keypad behavior are pending.
+## 2026-12-02 · Two-chip dumps (#71)
 
-## P4 6502 recompiler
+A 16 KB dump that starts below $8000 is a two-chip board, as the linear one has
+nothing there. MAME's list does not know 23 such dumps; with the CRC of
+RealSports Soccer's beta (which starts in the second chip) added, 180 of the 181
+cartridges show a picture (163 before): 12 of the 13 that jammed and all 5 blank
+ones were two-chip boards run as linear ones, and betas such as Moon Patrol's ran with
+garbage. All 16 KB dumps were run both ways. Left: Atari PAM Diagnostics (v2.0)
+jams either way; MAME lists it as not working. All 181 recompiled (900 frames
+traced and played): none differs from the interpreter, a median of 75.3% of the
+cycles recompiled (the BIOS is not), lowest Gorf (16.5%).
+
+The three tests that were missing are in `atari5200_machine` (GTIA modes off
+modes that are not high-resolution, blank rows 8-9, a JMP ending a scrolled
+region); each was seen to fail with its rule broken.
+
+## 2026-12-02 · P5 the window (#71)
+
+The 181 cartridges of the No-Intro folder were run for 1,200 frames as the
+window runs them, on copies beside a renamed BIOS, pressing Start, both fire
+buttons and a direction: 163 show a picture, 13 stop on a jam opcode (the list
+in #71) and 5 are blank (Black Belt (Proto 1), Buck Rogers (Alt), three
+prototypes of Xari Arena). 48 pictures were looked at: the games started and
+took the stick. 44,100 samples a second in all. The BIOS is found by its CRC, under any
+name, also in a zip. `atari5200_machine` checks the sticks, triggers, keypad,
+the lower fire button, their interrupts and the sound's rate. The colors were
+MAME 0.289's `a5200` palette (Altirra's since; see the top). POKEY's pot scan is always done, and a scan of
+the keyboard takes its result every 64 lines without debouncing. Not checked:
+hardware, the sound by ear, the trackball, and the sticks' analog range (the
+D-pad gives its ends and center).
+
+## 2026-12-01 · P4 6502 recompiler
 
 Pass cartridges through the shared `ROMS` setting. Raw cartridges need an
 `.a52` or `.5200` extension. Atari 5200 CART files can keep `.car`.
@@ -259,19 +293,7 @@ passed lockstep for 3,000 frames. Centipede, Galaxian and Bounty Bob Strikes
 Back! passed for 1,200 frames each. The retail MAME comparisons above
 still apply.
 
-## References
-
-- [Altirra Hardware Reference Manual](https://www.atari800xl.eu/docs/reference/altirra-hardware-reference-manual.pdf)
-  for ANTIC display lists and timing, GTIA priority and graphics latches.
-- [MAME Atari driver](https://github.com/mamedev/mame/blob/mame0289/src/mame/atari/atari400.cpp)
-  for the CPU map and BIOS placement.
-- [MAME Atari 5200 software list](https://github.com/mamedev/mame/blob/mame0289/hash/a5200.xml)
-  for known two-chip cartridge CRCs and the reference comparison.
-- [Atari800 cartridge definitions](https://github.com/atari800/atari800/blob/master/src/cartridge_info.h)
-  and [mapper behavior](https://github.com/atari800/atari800/blob/master/src/cartridge.c)
-  for CART type IDs, bank addresses and layout.
-
-## Review notes (#138)
+## 2026-12-01 · Review notes (#138)
 
 Independent static scenes (a display list and noise data in the cartridge)
 were compared with MAME 0.289 on the shared 335 x 232 region. Modes 2-15 at
@@ -300,86 +322,67 @@ the modes that are not high-resolution, a JMP that ends a vertical scroll
 region (its address is fetched on every line), and blank rows 8-9 in modes 2
 and 3.
 
-## P5 the window (#71)
+## 2026-12-01 · Running the headless machine
 
-The 181 cartridges of the No-Intro folder were run for 1,200 frames as the
-window runs them, on copies beside a renamed BIOS, pressing Start, both fire
-buttons and a direction: 163 show a picture, 13 stop on a jam opcode (the list
-in #71) and 5 are blank (Black Belt (Proto 1), Buck Rogers (Alt), three
-prototypes of Xari Arena). 48 pictures were looked at: the games started and
-took the stick. 44,100 samples a second in all. The BIOS is found by its CRC, under any
-name, also in a zip. `atari5200_machine` checks the sticks, triggers, keypad,
-the lower fire button, their interrupts and the sound's rate. The colors were
-MAME 0.289's `a5200` palette (Altirra's since; see the top). POKEY's pot scan is always done, and a scan of
-the keyboard takes its result every 64 lines without debouncing. Not checked:
-hardware, the sound by ear, the trackball, and the sticks' analog range (the
-D-pad gives its ends and center).
+Configure with `-DSYSTEMS=atari5200 -DFRONTEND=OFF -DTESTS=ON` and build
+`atari5200_headless` and `atari5200_machine_tests`. The headless runner takes
+an external 2 KiB BIOS, a cartridge, a positive frame count and an optional
+output path.
 
-## Two-chip dumps (#71)
+```text
+atari5200_headless 5200-bios.bin game.a52 120 capture.raw
+ctest --test-dir build --output-on-failure --no-tests=error -R ^atari5200_
+```
 
-A 16 KB dump that starts below $8000 is a two-chip board, as the linear one has
-nothing there. MAME's list does not know 23 such dumps; with the CRC of
-RealSports Soccer's beta (which starts in the second chip) added, 180 of the 181
-cartridges show a picture (163 before): 12 of the 13 that jammed and all 5 blank
-ones were two-chip boards run as linear ones, and betas such as Moon Patrol's ran with
-garbage. All 16 KB dumps were run both ways. Left: Atari PAM Diagnostics (v2.0)
-jams either way; MAME lists it as not working. All 181 recompiled (900 frames
-traced and played): none differs from the interpreter, a median of 75.3% of the
-cycles recompiled (the BIOS is not), lowest Gorf (16.5%).
+A capture stores one byte per pixel in row order, 384 by 240 pixels per frame.
+Each byte is a GTIA hue/luminance code. Use `-C Release` with CTest on
+multi-config builds configured and built in Release.
 
-The three tests that were missing are in `atari5200_machine` (GTIA modes off
-modes that are not high-resolution, blank rows 8-9, a JMP ending a scrolled
-region); each was seen to fail with its rule broken.
+Raw 4, 8, 16, 32 and 40 KiB cartridges are supported. Known two-chip 16 KiB
+dumps are identified by CRC. Other raw 16 KiB dumps default to the linear
+layout, and raw 40 KiB dumps default to the Bounty Bob layout with the fixed
+bank last. A checksummed CART header can select either 16 KiB or 40 KiB wiring
+explicitly, or select a 64–512 KiB Super Cart.
 
-## P6 save states (#71)
+## 2026-12-01 · Reference comparisons
 
-`atari5200_headless --state` saves, runs 120 frames on, loads the state into a
-machine just made, whose RAM holds other bytes, and runs that on; then into the
-machine that saved it. The whole machines, written as states, must be the same
-bytes. Then a state with one bit changed must be refused and change nothing.
-All 181 cartridges of the No-Intro folder pass at frame 97 and at frame 900 of
-scripted play (the interpreter). In CI the recompiled fixture does the same at
-frame 20, its state loaded by the interpreter too (`atari5200_state`). Broken on
-purpose, a state that loses one bit of the machine and a file whose CRC is not
-checked both fail it. A state holds the raw struct, so it belongs to one
-version of the program. The pointers, and the recompiled code's counts, are
-not in it. Not checked: a state moved between compilers or systems.
+- The shared 6502 passed the Nintendulator nestest trace and the independent
+  NMOS SingleStepTests for decimal arithmetic and bus accesses.
+- The Atari 5200 machine tests check BIOS reset, cartridge reads and writes,
+  mapper selection, playfield DMA, JMP, VBLANK NMI, WSYNC, POKEY mapping and
+  GTIA collision and priority behavior. The Atari 7800 tests also passed.
+- A generated BIOS exercises ANTIC mode E and a GTIA player without using
+  commercial firmware. Against MAME 0.289, 15 of 15 steady-state frames matched
+  pixel for pixel in the shared 335 × 232 capture region. Reproduce with
+  `python systems/atari5200/tests/compare_mame.py MAME ATARI5200_HEADLESS`.
+  MAME emits an expected BIOS checksum warning for this fixture.
+- The original four-port BIOS (CRC `4248d3e3`) booted Pac-Man, Centipede,
+  Galaxian and Bounty Bob Strikes Back! for 1,200 frames each with no CPU jam.
+  A 236-frame steady-state sample from Pac-Man matched MAME in the common region
+  after normalizing the unused low bit of ordinary GTIA colors. The samples
+  from Centipede, Galaxian and Bounty Bob had pixel differences. The last two
+  titles also carry partial or unsupported flags in the reference software list.
 
-## P7 the build contract (#71)
+After the P3 review fixes, all four cartridges booted again for 1,200 frames.
+The synthetic comparison remained 15/15, and Pac-Man remained 236/236 after
+color normalization. The other three titles each had 0/236 matching frames
+in this sample. Machine regressions exercise mode 3 descenders, replay of
+bitmap DMA data, high-resolution playfield collisions, GTIA special modes
+over text, vertical scroll wrap and blank termination, and DMA on CPU writes.
 
-`ROMS` with Pac-Man (USA) was configured and
-built (gcc 15.2, Ninja) with `AUTO_HINTS` and `EMBED_ROM` on and off, all four
-ways, with `FRONTEND` where hints were on: `NAME`, `NAME_headless` and
-`retrocast` build. Each `NAME_headless --diff` passed 600 frames, 61.1% of the
-cycles recompiled with hints. The recompiled frontend was run as the window
-runs it, without a file: its 900 pictures are the interpreter's, and its
-`NAME.misses` took the next recompile from 3,186 to 3,316 instructions; a second
-run with nothing new left the file alone. `AUTO_HINTS` now traces scripted play
-(`--play`), with the BIOS when a file beside the ROM has its SHA-1, and
-`NAME.misses` beside the program is always read: it replaces the hand-made
-`NAME.trace` the P4 section describes. Not checked: MSVC and the Makefile
-generators with a game (CI builds the fixture with gcc, clang and MSVC).
+The machine groups DMA and renders by scanline. Mid-scanline GTIA register
+changes, precise DMA contention, and retail frame parity remain open. POKEY
+timer interrupts and sound generation reuse the common core. Analog controller
+and keypad behavior are pending.
 
-## P8 release (#71)
+## 2026-12-01 · References
 
-In the default `SYSTEMS`, the kit, the docs and the site. `make_release.py` with
-MSVC built SDL3 and every program, recompiled a cartridge made in the check with
-the staged kit, ran it with `--diff`, ran the headless program, and packed the
-archive. `tools/site_data.py` over the No-Intro folder (no upload): 105 of 107 games
-boot. A.E. and Microgammon (prototypes)
-count as partial (two colors or fewer). Not checked: the release build on Linux and macOS.
-
-## Lazy clock (#71)
-
-The machine runs only at a point of the line (the DMA, cycle 105, its end) or
-when a register is touched; POKEY skips the cycles in which nothing but its
-polynomials moves; GTIA's objects are placed once a line, and a dot's color is
-worked out once per cell. All 181 cartridges were run 600 frames of scripted
-play in the program before and after, every pixel of every frame the same, and
-900 frames of another script with the pictures and every sound sample the same.
-The first version differed in two (K-Razy Shoot-Out and Popeye): a key's
-interrupt, raised at a line's end, was seen a few cycles late;
-`atari5200_machine` checks it now. All pass `--state` at frames 97 and 900 and
-900 frames of recompiled lockstep. Pac-Man, 3,000 frames (gcc 15.2, `-O3`):
-4.8 s before, 1.27 s now; recompiled 1.35 s, so no faster than the interpreter.
-States of older builds do not load.
+- [Altirra Hardware Reference Manual](https://www.atari800xl.eu/docs/reference/altirra-hardware-reference-manual.pdf)
+  for ANTIC display lists and timing, GTIA priority and graphics latches.
+- [MAME Atari driver](https://github.com/mamedev/mame/blob/mame0289/src/mame/atari/atari400.cpp)
+  for the CPU map and BIOS placement.
+- [MAME Atari 5200 software list](https://github.com/mamedev/mame/blob/mame0289/hash/a5200.xml)
+  for known two-chip cartridge CRCs and the reference comparison.
+- [Atari800 cartridge definitions](https://github.com/atari800/atari800/blob/master/src/cartridge_info.h)
+  and [mapper behavior](https://github.com/atari800/atari800/blob/master/src/cartridge.c)
+  for CART type IDs, bank addresses and layout.

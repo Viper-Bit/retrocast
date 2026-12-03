@@ -1,6 +1,8 @@
 # Atari 7800 verification log
 
-## Headerless dumps
+What was checked, how, and the result. Newest first.
+
+## 2026-12-03 · Headerless dumps
 
 No-Intro's 7800 set is headerless `.bin`, which scored 10 (below the 30 a
 file needs) and was refused. A dump whose last page has the bytes the BIOS
@@ -12,7 +14,7 @@ still need `.a78`. The 848 2600 dumps detect as before (804 as 2600, 44
 refused; none taken for a 7800). `tests/test_detect.py` (all systems) passes
 with a headerless case and one signed below $4000.
 
-## A7800's palettes
+## 2026-12-03 · A7800's palettes
 
 The colours are now A7800's (the 7800 community's reference build of MAME's
 driver), parsed from its source: NTSC "Hot" (Trebor's Pro Palettes v7, the
@@ -21,17 +23,107 @@ own table rather than the NTSC one shifted a hue. `atari7800_machine` checks
 the first and last entries of three hues in both; all 9 tests pass. Not
 checked: by eye in the window.
 
-## P2 POKEY
+## 2026-12-02 · Lazy clock (#71)
 
-- MSVC Release with warnings as errors passed the cartridge, machine and POKEY CTest suites.
-- The POKEY suite checks the exact output level after STIMER, channel polarity, the high-pass latch and completion of an in-flight borrow during SKCTL reset.
-- The initial headless checks used 17 synthetic A78 cases covering legacy and v4 placement, dual-chip audio, mirrors, PAL and rejected headers.
-- A synthetic cartridge produced a 779 Hz tone in Retrocast and MAME. This checks pitch for one tone.
-- For Food Fight and Ninja Golf, 240 frames per title were byte-identical to the P1 Retrocast captures. Against the stored MAME captures, 164 of 240 Food Fight frames and 154 of 240 Ninja Golf frames matched.
+The machine runs only at a point of the line (the DMA, its end) or when a
+register is touched; accesses to plain memory only count their clocks. The TIA
+runs its sound alone (its picture is never shown, so its collision latches stay
+clear), and the RIOT skips to its next event. All 124 cartridges were run 600
+frames of scripted play in the program before and after: every pixel of every
+frame and every sound sample are the same. All pass `--state` at frames 97 and
+900 and 900 frames of recompiled lockstep. Ninja Golf, 3,000 frames (gcc 15.2,
+`-O3`): 3.6 s before, 0.68 s now; Ballblazer (POKEY, still run cycle by cycle)
+4.4 s and 1.9 s. Recompiled code stays no faster than the interpreter (0.72 s):
+the picture and the sound take most of the time. A table in place of the
+blocks' `switch`, a shorter check before each block and shared bus helpers were
+tried and gained nothing, so they are left out. States of older builds do not load.
 
-SKCTL two-tone mode, paddle inputs, the keyboard and serial I/O remain pending. Real POKEY cartridges and physical hardware remain unverified.
+## 2026-12-02 · P8 release (#71)
 
-## P4 6502 recompiler
+In the default `SYSTEMS`, the kit, the docs and the site. `make_release.py` with
+MSVC built SDL3 and every program, recompiled a cartridge made in the check with
+the staged kit, ran it with `--diff`, ran the headless program, and packed the
+archive. `tools/site_data.py` over the No-Intro folder (no upload): 68 of 70 games
+boot. Pole Position II's beta is in the
+same entry as the release, which boots. The diagnostic cartridge counts as
+partial (two colors or fewer) and the development card as not yet. Not checked: the release build on Linux and macOS.
+
+## 2026-12-02 · P7 the build contract (#71)
+
+`ROMS` with Ninja Golf (USA), copied as `Ninja #1 & 'Golf'! (USA).a78` was configured and
+built (gcc 15.2, Ninja) with `AUTO_HINTS` and `EMBED_ROM` on and off, all four
+ways, with `FRONTEND` where hints were on: `NAME`, `NAME_headless` and
+`retrocast` build. Each `NAME_headless --diff` passed 600 frames, 99.8% of the
+cycles recompiled with hints. The recompiled frontend was run as the window
+runs it, without a file: its 900 pictures are the interpreter's, and its
+`NAME.misses` took the next recompile from 5,782 to 6,456 instructions; a second
+run with nothing new left the file alone. `AUTO_HINTS` now traces scripted play
+(`--play`), and
+`NAME.misses` beside the program is always read: it replaces the hand-made
+`NAME.trace` the P4 section describes. Not checked: MSVC and the Makefile
+generators with a game (CI builds the fixture with gcc, clang and MSVC).
+
+## 2026-12-02 · P6 save states (#71)
+
+`atari7800_headless --state` saves, runs 120 frames on, loads the state into a
+machine just made, whose RAM holds other bytes, and runs that on; then into the
+machine that saved it. The whole machines, written as states, must be the same
+bytes. Then a state with one bit changed must be refused and change nothing.
+All 124 cartridges of the No-Intro folder pass at frame 97 and at frame 900 of
+scripted play (the interpreter). In CI the recompiled fixture does the same at
+frame 20, its state loaded by the interpreter too (`atari7800_state`). Broken on
+purpose, a state that loses one bit of the machine and a file whose CRC is not
+checked both fail it. A state holds the raw struct, so it belongs to one
+version of the program. The pointers, and the recompiled code's counts, are
+not in it. Not checked: a state moved between compilers or systems.
+
+## 2026-12-02 · Cartridge boards (#71)
+
+Banked dumps without a header now load: 144 KB is the nine-bank SuperGame,
+other sizes over 48 KB the SuperGame, and the boards a size does not tell (RAM
+at $4000, with or without A8; POKEY at $4000; Absolute; Activision, in either
+order of its halves) are found by CRC, from MAME 0.289's software list and
+No-Intro's dumps of Double Dragon and Rampage. Headers (v1-v3 and v4) name the
+same boards. Run as the window runs them, 121 of the 124 cartridges show a
+picture (55 before, 66 refused): all that were refused were looked at. Left:
+the development card jams (MAME lists it as not working), Pole Position II's beta
+stays blank, with the BIOS too, and Donkey Kong (USA) was between two pictures.
+All 124 recompiled (900 frames traced and played): none differs from the
+interpreter, a median of 99.8% of the cycles recompiled, under 90% the High
+Score Cartridge (0%) and Fatal Run (USA 23.8%, Europe 62.2%). Double Dragon and
+Rampage, which ran no recompiled code as SuperGames, do. `atari7800_cart` checks
+each board and both headers, `atari7800_machine` the code under the BIOS and
+RAM. Not checked: hardware, the pictures against MAME, banked RAM and the other
+boards of the v4 header (refused).
+
+## 2026-12-02 · P5 the window (#71)
+
+Every cartridge of the No-Intro folder was run for 1,200 frames as the window
+runs it (`System.open`, `frame`, `close`, on copies named `.a78`), pressing
+Start, both buttons and a direction: 55 of 124 show a picture, 66 are refused
+(banked dumps without a header, 64, 128 and 144 KB, which need their mapper),
+one stops on a jam opcode (the development card) and two are blank (Donkey
+Kong (USA), whose picture had changed 150 times, and the beta of Pole Position
+II, whose never changes). 48 pictures were looked at: the games started
+and took the joystick. 44,100 samples a second in all. The PAL picture is now
+whole (292 lines kept, 240 before). `atari7800_machine` checks the joystick,
+both button modes and the console switches. The window needs no BIOS. Not
+checked: hardware, the sound by ear, light guns, paddles and keypads (none is
+supported).
+
+## 2026-12-01 · Palette (#107)
+
+RGB output uses MAME 0.289's `a7800` palette (read from the running program;
+its `a7800p` palette is the same with the hues one place on), instead of the
+Atari 2600's. With the real BIOS on both sides, 61 consecutive MAME frames of
+each title screen were compared with `atari7800_headless --ppm` in RGB, over
+192 lines: Food Fight (USA) from frame 900, Ninja Golf (USA) from frames 450,
+600 and 700 and Ninja Golf (Europe) from frames 450 and 600 match 61 of 61.
+Each MAME frame was searched for among ours of nearby frames, as the two start
+out of step. Not compared: Food Fight (Europe)'s title, which the two reach at
+different times, and real hardware, whose colors vary with the television.
+
+## 2026-12-01 · P4 6502 recompiler
 
 ```sh
 cmake -S . -B build-a78 -DSYSTEMS=atari7800 -DFRONTEND=OFF -DROMS=/path/game.a78
@@ -56,102 +148,12 @@ checks are described in the
 Food Fight and Ninja Golf each passed lockstep for 2,400 frames with the
 real BIOS.
 
-## Palette (#107)
+## 2026-12-01 · P2 POKEY
 
-RGB output uses MAME 0.289's `a7800` palette (read from the running program;
-its `a7800p` palette is the same with the hues one place on), instead of the
-Atari 2600's. With the real BIOS on both sides, 61 consecutive MAME frames of
-each title screen were compared with `atari7800_headless --ppm` in RGB, over
-192 lines: Food Fight (USA) from frame 900, Ninja Golf (USA) from frames 450,
-600 and 700 and Ninja Golf (Europe) from frames 450 and 600 match 61 of 61.
-Each MAME frame was searched for among ours of nearby frames, as the two start
-out of step. Not compared: Food Fight (Europe)'s title, which the two reach at
-different times, and real hardware, whose colors vary with the television.
+- MSVC Release with warnings as errors passed the cartridge, machine and POKEY CTest suites.
+- The POKEY suite checks the exact output level after STIMER, channel polarity, the high-pass latch and completion of an in-flight borrow during SKCTL reset.
+- The initial headless checks used 17 synthetic A78 cases covering legacy and v4 placement, dual-chip audio, mirrors, PAL and rejected headers.
+- A synthetic cartridge produced a 779 Hz tone in Retrocast and MAME. This checks pitch for one tone.
+- For Food Fight and Ninja Golf, 240 frames per title were byte-identical to the P1 Retrocast captures. Against the stored MAME captures, 164 of 240 Food Fight frames and 154 of 240 Ninja Golf frames matched.
 
-## P5 the window (#71)
-
-Every cartridge of the No-Intro folder was run for 1,200 frames as the window
-runs it (`System.open`, `frame`, `close`, on copies named `.a78`), pressing
-Start, both buttons and a direction: 55 of 124 show a picture, 66 are refused
-(banked dumps without a header, 64, 128 and 144 KB, which need their mapper),
-one stops on a jam opcode (the development card) and two are blank (Donkey
-Kong (USA), whose picture had changed 150 times, and the beta of Pole Position
-II, whose never changes). 48 pictures were looked at: the games started
-and took the joystick. 44,100 samples a second in all. The PAL picture is now
-whole (292 lines kept, 240 before). `atari7800_machine` checks the joystick,
-both button modes and the console switches. The window needs no BIOS. Not
-checked: hardware, the sound by ear, light guns, paddles and keypads (none is
-supported).
-
-## Cartridge boards (#71)
-
-Banked dumps without a header now load: 144 KB is the nine-bank SuperGame,
-other sizes over 48 KB the SuperGame, and the boards a size does not tell (RAM
-at $4000, with or without A8; POKEY at $4000; Absolute; Activision, in either
-order of its halves) are found by CRC, from MAME 0.289's software list and
-No-Intro's dumps of Double Dragon and Rampage. Headers (v1-v3 and v4) name the
-same boards. Run as the window runs them, 121 of the 124 cartridges show a
-picture (55 before, 66 refused): all that were refused were looked at. Left:
-the development card jams (MAME lists it as not working), Pole Position II's beta
-stays blank, with the BIOS too, and Donkey Kong (USA) was between two pictures.
-All 124 recompiled (900 frames traced and played): none differs from the
-interpreter, a median of 99.8% of the cycles recompiled, under 90% the High
-Score Cartridge (0%) and Fatal Run (USA 23.8%, Europe 62.2%). Double Dragon and
-Rampage, which ran no recompiled code as SuperGames, do. `atari7800_cart` checks
-each board and both headers, `atari7800_machine` the code under the BIOS and
-RAM. Not checked: hardware, the pictures against MAME, banked RAM and the other
-boards of the v4 header (refused).
-
-## P6 save states (#71)
-
-`atari7800_headless --state` saves, runs 120 frames on, loads the state into a
-machine just made, whose RAM holds other bytes, and runs that on; then into the
-machine that saved it. The whole machines, written as states, must be the same
-bytes. Then a state with one bit changed must be refused and change nothing.
-All 124 cartridges of the No-Intro folder pass at frame 97 and at frame 900 of
-scripted play (the interpreter). In CI the recompiled fixture does the same at
-frame 20, its state loaded by the interpreter too (`atari7800_state`). Broken on
-purpose, a state that loses one bit of the machine and a file whose CRC is not
-checked both fail it. A state holds the raw struct, so it belongs to one
-version of the program. The pointers, and the recompiled code's counts, are
-not in it. Not checked: a state moved between compilers or systems.
-
-## P7 the build contract (#71)
-
-`ROMS` with Ninja Golf (USA), copied as `Ninja #1 & 'Golf'! (USA).a78` was configured and
-built (gcc 15.2, Ninja) with `AUTO_HINTS` and `EMBED_ROM` on and off, all four
-ways, with `FRONTEND` where hints were on: `NAME`, `NAME_headless` and
-`retrocast` build. Each `NAME_headless --diff` passed 600 frames, 99.8% of the
-cycles recompiled with hints. The recompiled frontend was run as the window
-runs it, without a file: its 900 pictures are the interpreter's, and its
-`NAME.misses` took the next recompile from 5,782 to 6,456 instructions; a second
-run with nothing new left the file alone. `AUTO_HINTS` now traces scripted play
-(`--play`), and
-`NAME.misses` beside the program is always read: it replaces the hand-made
-`NAME.trace` the P4 section describes. Not checked: MSVC and the Makefile
-generators with a game (CI builds the fixture with gcc, clang and MSVC).
-
-## P8 release (#71)
-
-In the default `SYSTEMS`, the kit, the docs and the site. `make_release.py` with
-MSVC built SDL3 and every program, recompiled a cartridge made in the check with
-the staged kit, ran it with `--diff`, ran the headless program, and packed the
-archive. `tools/site_data.py` over the No-Intro folder (no upload): 68 of 70 games
-boot. Pole Position II's beta is in the
-same entry as the release, which boots. The diagnostic cartridge counts as
-partial (two colors or fewer) and the development card as not yet. Not checked: the release build on Linux and macOS.
-
-## Lazy clock (#71)
-
-The machine runs only at a point of the line (the DMA, its end) or when a
-register is touched; accesses to plain memory only count their clocks. The TIA
-runs its sound alone (its picture is never shown, so its collision latches stay
-clear), and the RIOT skips to its next event. All 124 cartridges were run 600
-frames of scripted play in the program before and after: every pixel of every
-frame and every sound sample are the same. All pass `--state` at frames 97 and
-900 and 900 frames of recompiled lockstep. Ninja Golf, 3,000 frames (gcc 15.2,
-`-O3`): 3.6 s before, 0.68 s now; Ballblazer (POKEY, still run cycle by cycle)
-4.4 s and 1.9 s. Recompiled code stays no faster than the interpreter (0.72 s):
-the picture and the sound take most of the time. A table in place of the
-blocks' `switch`, a shorter check before each block and shared bus helpers were
-tried and gained nothing, so they are left out. States of older builds do not load.
+SKCTL two-tone mode, paddle inputs, the keyboard and serial I/O remain pending. Real POKEY cartridges and physical hardware remain unverified.
