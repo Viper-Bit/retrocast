@@ -110,6 +110,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "cannot create recording: %s\n", record_path);
         goto done;
     }
+    FILE *ram_log = getenv("A26_RAM") ? fopen(getenv("A26_RAM"), "wb") : NULL;  /* the RAM after every frame */
     for (int i = 0; i < frames && !machine.bus.cpu.jammed; i++) {
         InputFrame input = {0};
         if (i < replay.count) input = replay.frames[i];
@@ -128,6 +129,7 @@ int main(int argc, char **argv) {
             }
         }
         a26_frame(&machine, &input);
+        if (ram_log) fwrite(machine.bus.riot.ram, 1, sizeof machine.bus.riot.ram, ram_log);
         machine.tia.sample_count = 0;
         if (diff) reference.tia.sample_count = 0;
         if (save_path && i + 1 == save_at && a26_save(&machine, save_path)) {
@@ -135,6 +137,7 @@ int main(int argc, char **argv) {
         }
         if (machine.diff_failed) break;
     }
+    if (ram_log) fclose(ram_log);
     printf("frames=%u cycles=%llu pc=%04X bank=%u jammed=%u\n", machine.tia.frames,
            (unsigned long long)machine.bus.cpu.cycles, machine.bus.cpu.pc,
            machine.bus.cart.bank, machine.bus.cpu.jammed);

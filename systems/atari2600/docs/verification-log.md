@@ -5,6 +5,22 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-03 · Stella 7.0's colours, and a Stella harness
+- `tools/a2600_stella.py` runs a game in Stella 7.0 (its debugger's
+  `autoexec.script`: `frame #N`, a RAM dump and a snapshot) and in
+  `atari2600_headless` (`A26_RAM` logs the RAM after every frame), with Stella's
+  power-on RAM and registers not randomised, and compares RAM and picture.
+- Our palette was Stella's Standard table as written, but Stella shows it
+  through `adjustedPalette()`, which with every setting neutral still applies a
+  1.1333 gamma and its hue/saturation transform: Stella's colours were darker
+  (green $6E9C42 shows as $639336). The tables are now the shown values,
+  worked out in float as Stella does; the snapshot colours match exactly.
+- Combat, H.E.R.O., Pac-Man, Pitfall! and River Raid (USA) at Stella frames
+  60, 300 and 900: RAM equal but for one stack byte in H.E.R.O. and Pac-Man;
+  pixels agree 99.56 to 100%. Left: River Raid's ship deck drawn a pixel to the
+  left, and H.E.R.O.'s "POWER" missing two pixels of its O (to investigate);
+  Combat's last line is grey in Stella's snapshot.
+
 ## 2026-11-22 Â· Atari 2600: interpreter, recompiler, release kit
 - The Atari tests cover cartridge banking, bus and RIOT behavior, save states,
   recording and replay, and recompiler lockstep and fallback.
