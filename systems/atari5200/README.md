@@ -3,7 +3,7 @@
 The Atari 5200 part of [retrocast](../../README.md): `retrocast` plays a
 cartridge, `atari5200_headless` runs one without a window, and
 `atari5200recomp` recompiles one (through `-DROMS`, see the
-[root README](../../README.md#recompiling-a-game)).
+[root README](../../docs/recompiling.md)).
 
 ## Status
 - **BIOS**: the console's own (2 KB, CRC `4248d3e3`; the two-port console's

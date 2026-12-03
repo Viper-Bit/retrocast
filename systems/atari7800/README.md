@@ -3,7 +3,7 @@
 The Atari 7800 part of [retrocast](../../README.md): `retrocast` plays a
 cartridge, `atari7800_headless` runs one without a window, and
 `atari7800recomp` recompiles one (through `-DROMS`, see the
-[root README](../../README.md#recompiling-a-game)).
+[root README](../../docs/recompiling.md)).
 
 ## Status
 - **Cartridges**: up to 48 KB, SuperGame up to 4 MB (also 144 KB, with RAM or

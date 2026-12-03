@@ -1,0 +1,117 @@
+# Controls and settings
+
+The same in every window program: `retrocast` and recompiled games.
+
+## Keyboard (player 1)
+
+| Key | Pad button |
+|---|---|
+| Arrow keys | D-pad |
+| X, Z | A, B |
+| S, A | X, Y |
+| Q, W | L, R |
+| Enter, Right Shift | Start, Select |
+
+| Key | Does |
+|---|---|
+| Esc | the menu (pause, states, reset, quit, settings) |
+| F2, F4 | save and load state (one slot, `ROM.state`) |
+| F5 | reset |
+| F10 | TV frame on or off |
+| F11 or Alt+Enter | fullscreen on or off |
+
+Other keys, gamepad buttons and players are set in the menu's Controls tab.
+
+## Gamepads
+
+Pads go to players 1-4 in the order connected, and can be plugged in at any
+time. Players 3 and 4 play where the game has them (CPS-1, CPS-2, PC Engine).
+
+| Pad | Is |
+|---|---|
+| D-pad or left stick | directions |
+| East, South | A, B |
+| North, West | X, Y |
+| Shoulders | L, R |
+| Back, Start | Select, Start |
+| Select + Start | the menu |
+
+## Each system's buttons
+
+| System | Its buttons on the pad above |
+|---|---|
+| NES, Game Boy | A, B, Select, Start |
+| Genesis | A on Y, B on B, C on A, X on L, Y on X, Z on R, Mode on Select |
+| Master System | 1 on B, 2 on A, Pause on Start |
+| PC Engine | I on A, II on B, Run on Start, III-VI on Y, L, X, R |
+| Atari 2600 | fire on A; console reset on Start, select on Select |
+| Atari 7800 | 1 on B, 2 on A, Reset on Start, Pause on X or Y |
+| Atari 5200 | upper fire on A, lower on B, Start, Pause on Select, * and # on L and R, Reset on X or Y, digits on the keyboard |
+| CPS-1, CPS-2 | buttons 1-3 on B, A, X; coin on Select; Start |
+
+## The menu
+
+Esc (Select + Start on a pad) pauses the game and opens the menu.
+
+| Tab | Holds |
+|---|---|
+| Game | resume, save and load state, reset, quit |
+| *the system's name* | that system's settings |
+| Controls | each button, with the console's pad drawn beside it |
+| Video | scale, TV frame, fullscreen, pixel shape, window size |
+
+| Key | Pad | Does |
+|---|---|---|
+| Up, Down | D-pad | pick |
+| Left, Right | D-pad | change a setting |
+| Enter | A | do |
+| Q, E | L, R | switch tabs |
+| Esc | B | back |
+
+Some settings apply at once (scale, TV frame, fullscreen, `cpu_speed`, the
+Game Boy palette, the NES sprite limit); the rest say "when the game is
+opened again". A setting with only one possible value for this game is
+dimmed, with the reason.
+
+### The Controls tab
+
+- **Set a button:** pick its row, press Enter, then a key or a pad button
+  (Esc keeps the old one). A button that had it takes the old one. Esc, F2,
+  F4, F5, F10, F11 and the pad's guide button can't be given.
+- **Gamepads** use one map for every pad, by position (South, East, ...);
+  the pad's own labels are shown.
+- **Players:** Left and Right pick one. Player 2 has a second set of keys,
+  empty until set; players 3 and 4 play on pads. On this tab, pressing a
+  button on a free pad gives it to the shown player.
+
+## The settings file
+
+Settings live in an `.ini` file next to the program: one per system for
+`retrocast` (`nes.ini`, `gb.ini`, ...) and one per recompiled game
+(`game_one.ini`). It is written with defaults and comments on first run.
+The menu saves to it at once, keeping your other lines and comments, and
+you can edit it by hand (then restart the game):
+
+```
+# scale: How the picture fills the window or screen: fit = as large as possible,
+# aspect ratio kept; integer = whole multiples only, sharpest pixels, may
+# leave a border; stretch = fill everything, aspect ratio not kept.
+# values: fit integer stretch
+scale = fit
+```
+
+Controls are saved as `key_<button> = <key>`, `key2_<button>` (player 2),
+`pad_<button> = south` (or `east`, `leftshoulder`, `lefttrigger`, `back`,
+`dpup`, ...) and `playerN = <pad GUID>`, in lower case with `_` for spaces
+(`key_button_1 = Z`). Each system's own settings are in its README; a few,
+like the Neo Geo's `bios`, can only be set in the file.
+
+## States, recordings and crashes
+
+- **Save states** load across builds of the same version: a state saved in
+  `retrocast` loads in the recompiled game, and the other way round.
+- **Recordings:** `retrocast game.nes --record run.rcin`, then
+  `--replay run.rcin` (live input takes over at the end). A recording
+  from another system is refused.
+- **A jammed CPU** (a crash on real hardware too) leaves the last picture
+  with a message: F5 resets, F4 loads a state.

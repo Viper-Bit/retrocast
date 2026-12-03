@@ -2,7 +2,7 @@
 
 The NES part of [retrocast](../../README.md): `retrocast` plays a game in the
 interpreter, `nes_headless` runs one without a window, `nesrecomp`
-recompiles one (through `-DROMS`, see the [root README](../../README.md#recompiling-a-game)).
+recompiles one (through `-DROMS`, see the [root README](../../docs/recompiling.md)).
 
 ## Status
 - **CPU**: the interpreter matches nestest and the SingleStepTests (every

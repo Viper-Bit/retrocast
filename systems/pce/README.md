@@ -3,7 +3,7 @@
 The PC Engine part of [retrocast](../../README.md): `retrocast` plays a HuCard
 image (`.pce`), `pce_headless` runs one without a window, and `pcerecomp`
 recompiles one (through `-DROMS`, see the
-[root README](../../README.md#recompiling-a-game)).
+[root README](../../docs/recompiling.md)).
 
 ## Status
 - **CPU**: the HuC6280 (`cpu/huc6280`), which passes every SingleStepTests

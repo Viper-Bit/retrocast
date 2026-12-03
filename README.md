@@ -2,237 +2,115 @@
 
 [![ci](https://github.com/Viper-Bit/retrocast/actions/workflows/ci.yml/badge.svg)](https://github.com/Viper-Bit/retrocast/actions/workflows/ci.yml)
 
-A hobby, open-source **static recompiler for retro consoles**: it
-translates a game's CPU code into C, compiles it into a native executable,
-and runs it on a small runtime per console (picture, sound, cartridge
-hardware, an SDL3 window and gamepads). A recompiled game can be run cycle
-by cycle against a reference interpreter (`--diff`); every game tested that
-way so far matches. Built for the challenge. No games included: bring your
-own.
+retrocast plays retro console and arcade games, and can **recompile** a game
+into a native program: its CPU code becomes C, compiled with the hardware
+around it. A recompiled game can run side by side with the interpreter, and
+every game tested that way so far matches it instruction for instruction.
 
-**Website:** [viper-bit.github.io/retrocast](https://viper-bit.github.io/retrocast/): the downloads, and every game tested per system with its title screen.
+A hobby, open-source project, built for the challenge. No games included:
+bring your own.
 
-| System | Status | Details |
-|---|---|---|
-| NES and Famicom Disk System | 74 mappers (99.7% of licensed releases load), FDS, expansion sound, NTSC/PAL/Dendy; recompiled | [systems/nes/README.md](systems/nes/README.md) |
-| Game Boy and Game Boy Color | ROM only, MBC1/2/3/5 (MBC3 clock), DMG and CGB mode; recompiled | [systems/gb/README.md](systems/gb/README.md) |
-| Sega Genesis / Mega Drive | 68000, Z80, VDP, PSG and YM2612, 3- and 6-button pads, battery saves; recompiled (68000) | [systems/genesis/README.md](systems/genesis/README.md) |
-| Atari 2600 | 2K/4K/F8/F6/F4 cartridges, TIA picture and sound, NTSC and PAL, joystick; recompiled; no Superchip RAM or other schemes, paddles or SECAM | [systems/atari2600/README.md](systems/atari2600/README.md) |
-| Master System / Mark III | Z80, Sega and Codemasters mappers, cartridge RAM, VDP (mode 4) and PSG, NTSC and PAL, two pads and Pause; recompiled (Z80) | [systems/mastersystem/README.md](systems/mastersystem/README.md) |
-| Game Gear | a mode of the Master System: 160x144 LCD, 12-bit palette, Start on port $00; recompiled (Z80) | [systems/mastersystem/README.md](systems/mastersystem/README.md) |
-| Capcom Play System I (arcade) | in progress: 210 sets (the plain boards, the Q-Sound games, Pang! 3, most bootlegs) play in `retrocast`, all boot-tested: zips, 68000 and Z80, CPS-A/CPS-B picture, YM2151, OKI and Q-Sound sound, save states, up to four players; recompiled (68000) | [systems/cps1/README.md](systems/cps1/README.md) |
-| Capcom Play System II (arcade) | SDL window, headless runner, and 68000 recompiler; 323 of 324 game sets showed boot progress | [systems/cps2/README.md](systems/cps2/README.md) |
-| Neo Geo MVS (arcade) and AES (home) | MAME game sets with the MVS BIOS, or as on the AES (`mode = aes`: the AES BIOS from `aes.zip`, the memory card): 68000 and Z80, the LSPC picture, YM2610 sound, the protected and encrypted cartridges, backup RAM and save states; recompiled (68000); 278 of 282 game sets boot, 269 match MAME frame for frame at 20 seconds | [systems/neogeo/README.md](systems/neogeo/README.md) |
-| PC Engine / TurboGrafx-16 | HuCards: HuC6280, VDC and VCE, PSG, up to four pads (six buttons in Street Fighter II'), backup RAM; recompiled; all 411 HuCards tried run, 407 match MAME's picture at frame 1200 by 95% or more; no CD-ROM² or SuperGrafx | [systems/pce/README.md](systems/pce/README.md) |
-| Atari 7800 | MARIA, TIA and POKEY sound, SuperGame, RAM, Absolute and Activision cartridges (with or without a header), NTSC and PAL, two-button joysticks; recompiled; no light gun or paddles | [systems/atari7800/README.md](systems/atari7800/README.md) |
-| Atari 5200 | ANTIC, GTIA and POKEY, 4 to 512 KB cartridges, sticks and keypads; recompiled; needs the console's BIOS | [systems/atari5200/README.md](systems/atari5200/README.md) |
+**Website:** [viper-bit.github.io/retrocast](https://viper-bit.github.io/retrocast/): downloads, and every game tested with its title screen.
 
-## How it works
-1. Each system has a recompiler (`systems/nes/recomp/` → `nesrecomp`, `systems/gb/recomp/`
-   → `gbrecomp`, `systems/genesis/recomp/` → `genesisrecomp`, `systems/mastersystem/recomp/`
-   → `smsrecomp`, also for the Game Gear, `systems/cps1/recomp/` → `cps1recomp`,
-   `systems/cps2/recompile.c` → `cps2recomp`, `systems/pce/recomp/` → `pcerecomp`, `systems/atari7800/recomp/` → `atari7800recomp`, `systems/atari5200/recomp/` → `atari5200recomp`; C, built and run by CMake). It finds the reachable code and
-   emits one C function per basic block, plus the ROM itself. Before that,
-   the build plays the game for a while in the interpreter to find code
-   static analysis cannot.
-2. Each CPU's instructions are written once, as C templates in its folder
-   under `cpu/` (the PC markers are in `core/recomp/`), and both the
-   interpreter and the recompiled code are made from them: the same bus
-   accesses, the same cycles.
-3. Each system's runtime (`systems/nes/runtime/`, `systems/gb/runtime/`) provides the
-   hardware around the CPU; `core/frontend/` (SDL3) is the window, sound,
-   gamepads, settings, save states and recordings for all of them.
-4. Anything the recompiler did not see (jump tables, code in RAM) falls back
-   to the **reference interpreter**, which is validated against public test
-   suites and is also the oracle the recompiled code is diffed against.
+## Systems
 
-Details: [docs/architecture.md](docs/architecture.md); plans:
-[docs/roadmap.md](docs/roadmap.md).
+| System | Plays | Not yet | Details |
+|---|---|---|---|
+| NES, Famicom Disk System | 74 mappers (99.7% of licensed games), FDS, NTSC, PAL, Dendy | a few rare mappers | [README](systems/nes/README.md) |
+| Game Boy, Game Boy Color | MBC1, 2, 3 (with clock), 5 | boot-ROM palette choice, some mid-line picture tricks | [README](systems/gb/README.md) |
+| Sega Genesis / Mega Drive | 3- and 6-button pads, battery saves | Sega CD, 32X | [README](systems/genesis/README.md) |
+| Master System, Game Gear | Sega and Codemasters cartridges, NTSC and PAL | FM sound unit, Game Gear stereo | [README](systems/mastersystem/README.md) |
+| PC Engine / TurboGrafx-16 | all 411 HuCards tried, up to 4 players | CD-ROM², SuperGrafx | [README](systems/pce/README.md) |
+| Atari 2600 | most cartridge types, NTSC and PAL | paddles, Pitfall II, Supercharger | [README](systems/atari2600/README.md) |
+| Atari 7800 | SuperGame, Absolute, Activision cartridges, NTSC and PAL | light gun, paddles | [README](systems/atari7800/README.md) |
+| Atari 5200 | 4 to 512 KB cartridges, sticks and keypads | needs your 5200 BIOS | [README](systems/atari5200/README.md) |
+| CPS-1 (arcade) | 210 sets, up to 4 players | DIP switch settings | [README](systems/cps1/README.md) |
+| CPS-2 (arcade) | 323 of 324 game sets boot | | [README](systems/cps2/README.md) |
+| Neo Geo MVS and AES | 278 of 282 game sets boot, memory card on the AES | | [README](systems/neogeo/README.md) |
 
-## Downloads
-[Releases](https://github.com/Viper-Bit/retrocast/releases) have builds for
-Windows (x64, arm64), Linux (x64, arm64; glibc 2.35+) and macOS (arm64 for Apple Silicon, x64 for Intel):
-`retrocast`, which plays a game of any system in the interpreter; per
-system a headless program (`nes_headless`, `gb_headless`, `genesis_headless`,
-`atari2600_headless`, `sms_headless`, `cps1_headless`, `cps2_headless`, `neogeo_headless`, `pce_headless`, `atari7800_headless`, `atari5200_headless`) and a recompiler (`nesrecomp`,
-`gbrecomp`, `genesisrecomp`, `atari2600recomp`, `smsrecomp`, `cps1recomp`, `cps2recomp`, `neogeorecomp`, `pcerecomp`, `atari7800recomp`, `atari5200recomp`); and a **kit** that recompiles your games
-into native programs with only CMake and a C compiler installed (SDL3 comes
-prebuilt). `README.txt` in the archive explains both. Archives are made by
-`tools/make_release.py` (`.github/workflows/release.yml`: push a tag `v*`
-for a draft release).
+Every system can also be recompiled.
 
-## Build
-Needs CMake ≥ 3.20 and a C11 compiler (clang/gcc/MSVC); any CMake generator
-works (Visual Studio, Ninja, Makefiles). SDL3 is downloaded and built by
-CMake, unless a prebuilt static SDL3 is found in `sdl3/` (or
-`-DSDL3_PREFIX=...`). Python ≥ 3.11 is only needed for the tests.
+## Download
 
-On Linux, install the audio headers first, or SDL3 is built without sound
-(the game still runs, silent). Debian/Ubuntu:
-`sudo apt-get install libasound2-dev libpulse-dev libpipewire-0.3-dev`.
-If you built before installing them, delete `build/CMakeCache.txt` and build again.
+[Releases](https://github.com/Viper-Bit/retrocast/releases) have builds
+for Windows (x64, arm64), Linux (x64, arm64; glibc 2.35+) and macOS
+(Apple Silicon, Intel). Each holds:
+
+- **`retrocast`**, which plays a game of any system;
+- a **headless** program and a **recompiler** for each system;
+- a **kit** that recompiles your games with only CMake and a C compiler
+  installed.
+
+`README.txt` in the archive explains them.
+
+## Quick start
+
+```
+build/retrocast path/to/game
+```
+
+`retrocast` works out the system from the file itself. Esc opens the menu;
+the arrow keys, X and Z play. All keys, pads and settings:
+[docs/controls.md](docs/controls.md).
+
+To build it yourself:
+
 ```
 cmake -S . -B build
 cmake --build build --config Release
-build/retrocast path/to/game    # any system's game, interpreted
 ```
-`retrocast` reads the system from the file's bytes, not its name: the NES
-and FDS headers, the Game Boy's logo and header checksum, the Genesis
-"SEGA" at $100, the Master System's "TMR SEGA" at $1FF0/$3FF0/$7FF0/$1FFF0;
-the Atari 2600 has no header and is recognised by its size and reset vector,
-with the `.a26` extension to confirm, and a HuCard by its size and reset
-vector, with `.pce`; an Atari 7800 cartridge by its A78 header or `.a78`, a 5200 one
-by its CART header or `.a52`. When a file is unclear it says so;
-`--system nes|gb|md|a26|sms|gg|pce|a78|a52` picks one. Each system keeps its settings in
-its own file next to the program (`nes.ini`, `gb.ini`, `genesis.ini`,
-`atari2600.ini`, `mastersystem.ini`, `gamegear.ini`, `pce.ini`, `atari7800.ini`, `atari5200.ini`).
-Builds are **Release**; tests, timings and full-speed play assume it. Keep
-`--config Release` with Visual Studio (the default generator with MSVC):
-without it `cmake --build` builds Debug, which is too slow to play.
-Ninja and Makefiles ignore the flag and build Release anyway. Programs are
-put in `build/` with every generator (no `Release/` or `Debug/` subfolder).
-Headless (no SDL3): add `-DFRONTEND=OFF`. Only some systems:
-`-DSYSTEMS=gb` (default `nes;gb;genesis;atari2600;mastersystem;cps1;cps2;neogeo;pce;atari7800;atari5200`; `mastersystem` includes the Game Gear). Warnings as errors: `-DWERROR=ON`. Test programs: `-DTESTS=ON` ([Contributing](#contributing)). On Windows the game programs open
-no console window; use the `_headless` programs for text output.
 
-## Recompiling a game
-```
-cmake -S . -B build -DROMS="path/to/Game One.nes;path/to/Game Two (E) [!].gb"
-cmake --build build --config Release   # -> build/game_one, build/game_two (+ _headless)
-build/game_one                         # the ROM is embedded: no path needed
-```
-The system of each file is read from its bytes, as `retrocast` does
-(`cmake/detect_system.cmake`, the same rules). Before
-recompiling, the build runs each game in the interpreter for
-`AUTO_HINTS_FRAMES` (default 6000) frames of scripted play and recompiles
-every address it ran (`-DAUTO_HINTS=OFF` skips this). More ways to reach
-code, and disk games: see each system's README.
+Requirements and options: [docs/building.md](docs/building.md). To turn a
+game into its own program: [docs/recompiling.md](docs/recompiling.md).
 
-The whole ROM is embedded in the executable (graphics and data are read
-through pointers no analysis can bound), so **do not share these builds**:
-they contain the game. With `-DEMBED_ROM=OFF` the program asks for the ROM
-file instead; the generated code still contains the game's code bytes, so
-those builds are not for sharing either.
+## How it works
 
-`build/game_one_headless --diff` runs the interpreter in lockstep and
-reports the first difference; `--coverage` gives the share of CPU cycles in
-recompiled code (add the scripted play of each system's README to get past
-the title screen).
+1. **The recompiler** finds a game's reachable code, first by playing it
+   for a while in the interpreter, and writes one C function per block.
+2. **Each CPU's instructions** are written once, as C templates; the
+   interpreter and the recompiled code are both made from them, so they
+   make the same bus accesses in the same cycles.
+3. **Each system's runtime** provides the hardware around the CPU; one
+   SDL3 frontend gives every system its window, sound, pads, settings,
+   states and recordings.
+4. **Code the recompiler didn't see** (jump tables, code in RAM) runs in
+   the interpreter, which is checked against public test suites and against
+   the recompiled code (`--diff`).
 
-Paths and names: relative `ROMS` paths are relative to the folder cmake is
-run from (else to the source folder) and are stored as absolute paths in
-the cache; on Windows with Git Bash, give Windows paths (`pwd -W`). Target
-names drop "(...)"/"[...]" tags from the file name.
-
-## Controls and settings
-Keyboard (player 1): arrows, X = A, Z = B, S = X, A = Y, Q = L, W = R,
-Enter = Start, Right Shift = Select (other keys, gamepad buttons and players: the menu's Controls tab), F5 = reset, Esc = the menu (pause, states, reset, quit, settings). Gamepads:
-in the order connected, players 1-4 (3 and 4 where the game has them,
-CPS-1, CPS-2 and the PC Engine), hot-plug; D-pad or left stick, East =
-A, South = B, North = X, West = Y, shoulders = L and R, Back = Select,
-Start; Select+Start = the menu (D-pad, A, B or Start = back, L/R = tabs). Each system reads the buttons its pad has (the NES and Game Boy:
-A, B, Select, Start and the directions; the Genesis: A on Y, B on B, C on
-A, X on L, Y on X, Z on R, Mode on Select; the Master System: button 1
-on B, button 2 on A, the console's Pause on Start; the PC Engine: I on A,
-II on B, Run on Start, III-VI on Y, L, X, R; the Atari 7800: button 1 on B, 2 on A,
-Reset on Start, Pause on X or Y; the Atari 5200: the upper fire button on A, the lower on B,
-Start, Pause on Select, * and # on L and R, Reset on X or Y, digits on the keyboard; CPS-1 and CPS-2: buttons
-1–3 on B, A and X, a coin on Select, and Start).
-
-| Key | Action |
-|-----|--------|
-| F2 / F4 | save / load state on supported systems (`ROM.state`; one slot) |
-| F10 | TV frame on/off |
-| F11 or Alt+Enter | fullscreen on/off |
-
-### The menu
-Esc (or Select+Start on a gamepad) pauses the game and opens a menu over it,
-in every window program, `retrocast` and recompiled games alike. Its tabs:
-
-- **Game**: resume, save and load state, reset, quit.
-- **The system's settings** (named after it: "NES / Famicom Disk System",
-  "Neo Geo", ...).
-- **Controls**: each of the console's buttons, by the console's own names,
-  with the console's pad drawn beside the list (no pictures: shapes) and a
-  modern gamepad under it, a line joining the picked button to the pad
-  button that plays it. Held keys and pad buttons light up; a button's key
-  picks its row.
-  - **Set**: Enter, then a key or a pad button (Esc keeps the old one). A
-    button that had it takes the old one. The window's own keys (Esc, F2, F4,
-    F5, F10, F11) and the pad's guide button can't be given.
-  - **Gamepads by position**, one map for every pad: South, East, West,
-    North, shoulders, triggers, Back, Start, sticks, D-pad. The pad's own
-    labels are shown (A, Cross, ...).
-  - **Players**: Left/Right picks one. Player 2 has a second set of keys
-    (none until set); players 3 and 4 play on pads. Pads go to players in the
-    order connected; on the tab, a button pressed on a free pad (in a place
-    the game doesn't read) gives it to the shown player, and a pad plugged in
-    again goes back to its player.
-  - **In the settings file**: `key_<button> = <key>`, `key2_<button>`,
-    `pad_<button> = south` (`east`, `leftshoulder`, `lefttrigger`, `back`,
-    `dpup`, ...), `playerN = <pad GUID>`; names in lower case, a space as `_`
-    (`key_button_1 = Z`).
-- **Video**: scale, TV frame, fullscreen, pixel shape, window size.
-
-Up/Down pick, Left/Right change a setting, Enter does an action, Q/E (L/R on
-a pad) switch tabs, Esc (B) goes back. The picked setting's help shows beside
-the list, or under it in a narrow window. Some settings apply at once (scale,
-TV frame, fullscreen, `cpu_speed`, the Game Boy palette, the NES sprite
-limit); the rest say "when the game is opened again". Settings with only one
-value for this game are dimmed, with why: for example a Neo Geo set without
-`aes.zip` beside it can't switch to the AES.
-
-### The settings file
-Settings live in an `.ini` file next to the program, one per system for
-`retrocast` (`build/nes.ini`, `build/gb.ini`, ...) and one per recompiled
-game (`build/game_one.ini`), written with defaults and comments on first run.
-The menu writes its changes to it at once, keeping every other line and
-comment; editing it by hand works too (restart the game):
-```
-# scale: How the picture fills the window or screen: fit = as large as possible,
-# aspect ratio kept; integer = whole multiples only, sharpest pixels, may
-# leave a border; stretch = fill everything, aspect ratio not kept.
-# values: fit integer stretch
-scale = fit
-```
-Each system adds its own settings (its README); a few, like the Neo Geo's
-`bios`, are typed in the file only.
-- **Save states** work across builds of the same version: a state saved by
-  the interpreter program loads in the recompiled one and the reverse.
-- **Recordings**: `build/retrocast game.nes --record run.rcin`, then
-  `--replay run.rcin` (live input resumes at the end). A recording names its
-  system; one from another system is refused.
-- A jammed CPU (a crash on hardware too) leaves the last picture on screen
-  with a message; F5 resets, F4 loads a state.
-
-## Contributing
-See [CONTRIBUTING.md](CONTRIBUTING.md): building with tests, how a change
-lands, and the rules. AI coding agents: [AGENTS.md](AGENTS.md).
+More: [docs/architecture.md](docs/architecture.md).
 
 ## Docs
+
 | File | Content |
-|------|---------|
-| [site/README.md](site/README.md) | The website: how it is built and how its game lists are refreshed |
-| [docs/architecture.md](docs/architecture.md) | Layout, the pipeline, templates, recompiled code, frontend: what every system shares |
-| [cpu/README.md](cpu/README.md) | The CPUs (6502 and the 2600's 6507, SM83, Z80, 68000, HuC6280), shared by the systems that use them |
-| [docs/roadmap.md](docs/roadmap.md) | The order rule, the systems, stretch goals |
+|---|---|
+| [docs/controls.md](docs/controls.md) | Keys, pads, the menu, the settings file |
+| [docs/building.md](docs/building.md) | Requirements, build options, how the system is recognised |
+| [docs/recompiling.md](docs/recompiling.md) | Turning a game into a native program |
+| [docs/architecture.md](docs/architecture.md) | How the parts fit: pipeline, templates, recompiled code, frontend |
+| [cpu/README.md](cpu/README.md) | The shared CPUs: 6502 (and the 2600's 6507), SM83, Z80, 68000, HuC6280 |
+| [docs/roadmap.md](docs/roadmap.md) | The systems' order, and what comes later |
 | [docs/verification-log.md](docs/verification-log.md) | Checks of the shared parts |
-| [docs/prior-art.md](docs/prior-art.md) | Other recompilers and emulators, and what we take from them |
-| [docs/sources.md](docs/sources.md) | Every external source we used, with license notes |
-| [systems/nes/docs/](systems/nes/docs/) | NES: architecture, roadmap, verification log, 6502 traps, timing constants, the first prototype |
-| [systems/gb/docs/](systems/gb/docs/) | Game Boy: architecture, roadmap, verification log |
+| [docs/templates.md](docs/templates.md) | The shape of each system's docs |
+| [docs/sources.md](docs/sources.md) | Every outside source, with licence notes |
+| [docs/prior-art.md](docs/prior-art.md) | Other recompilers and emulators |
+| [site/README.md](site/README.md) | The website |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Building with tests, how a change lands, the rules |
+| [AGENTS.md](AGENTS.md) | Notes for AI coding agents |
 
 ## ROMs
-No ROMs, disk images or BIOS files are included or will ever be committed.
-Bring your own legally dumped games. `roms/` is git-ignored.
+
+No ROMs, disk images or BIOS files are included, and none will ever be
+committed. Bring your own legally dumped games; `roms/` is git-ignored.
 
 ## Credits
-Written by the project author together with Claude (Anthropic) as a coding
-partner; commits carry `Co-Authored-By` lines. Outside knowledge used along
-the way is listed in [docs/sources.md](docs/sources.md).
+
+Written by the project author with Claude (Anthropic) as a coding partner;
+commits carry `Co-Authored-By` lines. Outside knowledge used along the way
+is listed in [docs/sources.md](docs/sources.md).
 
 ## License
-GPL-3.0-or-later (see [LICENSE](LICENSE)). Chosen so we can reuse code from
-GPL emulators such as Mesen2 as well as MIT/zlib/BSD projects. Code copied or
-adapted from another project must name its origin in the file header and in
+
+GPL-3.0-or-later ([LICENSE](LICENSE)), so code can be reused from GPL
+emulators such as Mesen2 as well as MIT, zlib and BSD projects. Code copied
+or adapted from another project names its origin in the file header and in
 [docs/sources.md](docs/sources.md).
