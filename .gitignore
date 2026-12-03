@@ -24,3 +24,5 @@ __pycache__/
 _site*/
 site-images/
 gmon.out
+# reference tools downloaded once (Altirra, ...), kept between sessions
+/.tools/
