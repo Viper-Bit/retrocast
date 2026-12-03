@@ -15,6 +15,15 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-04 · Doc templates, the Atari 2600 first
+- `docs/templates.md` sets one shape for each system's README, roadmap,
+  verification log and compatibility list. The Atari 2600's README and
+  roadmap now follow it; its log already did.
+- The old 2600 roadmap listed Superchip, E0, E7 and 3F as both done and
+  missing, and NUSIZ changes in mid-draw as not modelled (fixed in #188).
+  The new one keeps a single list of what remains, ordered by importance.
+- `test_docs_facts` and `test_release_docs` pass.
+
 ## The ROM before or after the options
 
 `retrocast --system a78 game.bin` printed the usage: the ROM was only taken
