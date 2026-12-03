@@ -17,7 +17,9 @@ static const uint8_t PM_SHIFTS[8][8] = {
     {0x77, 0x77, 0x17, 0x12, 0x07, 0x07, 0x02, 0x01},
     {0x77, 0x77, 0x17, 0x12, 0x07, 0x07, 0x02, 0x01},
 };
-static const uint8_t LFO_PERIOD[8] = {108, 77, 71, 67, 62, 44, 8, 5};  /* samples per LFO step (128 a cycle) */
+/* The LFO steps when its counter reaches these, then restarts at 2 (ymfm: hardware and Nuked's off-by-one),
+ * so 108, 77, ... 5 samples a step, the first after the LFO is turned on 2 later (128 steps a cycle) */
+static const uint8_t LFO_MAX[8] = {109, 78, 72, 68, 63, 45, 9, 6};
 static const uint8_t AM_SHIFT[4] = {8, 3, 1, 0};  /* AMS: 0, 1.4, 5.9, 11.8 dB (8: always 0) */
 static const uint8_t SLOT_OP[4] = {0, 2, 1, 3};   /* register slot (+0, +4, +8, +12) to S1..S4 */
 
@@ -56,13 +58,13 @@ static int channel(Opn *y, int c, int clip) {
             adj >>= 2;
             fn2 = (fn2 + (st & 16 ? -adj : adj)) & 0xFFF;
         }
+        fm_eg_step(o, kc, y->eg_cnt, y->eg_sub == 0);
         uint32_t inc = ((uint32_t)((fn2 << bl) >> 2) + (uint32_t)fm_detune(o->dt, kc)) & 0x1FFFF;
         inc = o->mul ? inc * o->mul : inc >> 1;
         o->phase = (o->phase + inc) & 0xFFFFF;
-        if (y->eg_sub == 0) fm_eg_step(o, kc, y->eg_cnt);
     }
     int am4[4] = {ch->op[0].am ? am : 0, ch->op[1].am ? am : 0, ch->op[2].am ? am : 0, ch->op[3].am ? am : 0};
-    return fm_algorithm(ch->op, ch->alg, ch->fb, ch->fb_out, am4, clip);
+    return fm_algorithm(ch->op, ch->alg, ch->fb, ch->fb_out, am4, clip, y->rshift);
 }
 
 void opn_sample(Opn *y, int out[6], int clip, unsigned channels) {
@@ -77,7 +79,7 @@ void opn_sample(Opn *y, int out[6], int clip, unsigned channels) {
             if (y->mode & 8) y->status |= 2;
         }
     }
-    if (y->lfo_on && ++y->lfo_cnt >= LFO_PERIOD[y->lfo_freq]) y->lfo_cnt = 0, y->lfo_step = (y->lfo_step + 1) & 127;
+    if (y->lfo_on && y->lfo_cnt++ >= LFO_MAX[y->lfo_freq]) y->lfo_cnt = 2, y->lfo_step = (y->lfo_step + 1) & 127;
     if (++y->eg_sub >= 3) y->eg_sub = 0, y->eg_cnt++;  /* the envelopes step every third sample */
     for (int c = 0; c < 6; c++) out[c] = channels >> c & 1 ? channel(y, c, clip) : 0;
 }
