@@ -29,6 +29,7 @@ typedef struct {
     uint8_t tb, tb_sub;       /* timer B: counts every 16 samples up to 256 */
     uint16_t tb_cnt;
     uint8_t status;           /* bit 0 timer A, bit 1 timer B overflowed */
+    uint8_t rshift;           /* each carrier's right shift before the sum: 1 on the YM2610, else 0 */
     uint8_t dac, dac_on;
     uint8_t eg_sub;
     uint32_t eg_cnt;

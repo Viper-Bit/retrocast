@@ -34,8 +34,8 @@ set ZIP with `retrocast SET.zip`, or run the headless checker with
   - **ADPCM**: six ADPCM-A channels and the ADPCM-B channel with its nibble
     buffer, repeat and limit, with both end-of-sample flags.
   - **Checked against MAME**: register writes replayed through MAME 0.289's ymfm.
-    ADPCM-A, ADPCM-B and the SSG match it sample for sample. FM matches closely,
-    but not bit for bit (see the verification log).
+    ADPCM-A, ADPCM-B, the SSG and FM match it sample for sample (see the
+    verification log).
 - **P4, the protected and encrypted sets (done)**: MAME's cartridge devices
   ported to C (`runtime/cart.c`), chosen by the set's board in the table.
   - **At load**: the CMC42 and CMC50 sprite and fix encryption, the CMC50 Z80

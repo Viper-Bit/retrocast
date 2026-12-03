@@ -1,0 +1,133 @@
+"""One Atari 2600 game in Stella and in ours, compared at given frames: RAM
+byte for byte and the picture.
+
+    python tools/a2600_stella.py GAME.a26 OUT --frames 60,300 --headless PATH [--stella DIR]
+
+Windows only as written (Stella's Windows build). DIR (default
+.tools/stella/bin/Stella-7.0c, the gitignored tools folder) holds Stella.exe;
+-baseinappdir keeps its settings there. No input in either.
+
+Stella starts in its debugger, which runs autoexec.script: for each frame,
+"frame N" then a RAM dump and a snapshot, each under its own exec prefix.
+Stella's frame F is the F-th VSYNC after power-on, as our tia.frames counts,
+but the two may not start counting at the same point, so each Stella dump is
+matched to the closest of our frames' RAM (A26_RAM logs ours after every
+frame) and the offset is reported. OUT gets stella/, ours/ and compare.csv:
+per frame the matching frame of ours, the RAM bytes that differ and the share
+of pixels that agree (Stella's snapshot is 2x wide; ours is scaled to it).
+"""
+import argparse
+import csv
+import os
+import re
+import subprocess
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_STELLA = os.path.join(HERE, "..", ".tools", "stella", "bin", "Stella-7.0c")
+
+
+def stella(rom, frames, out, folder, timeout=60):
+    """Stella's RAM (128 bytes) and snapshot path for each frame."""
+    os.makedirs(out, exist_ok=True)
+    lines, last = [], 0
+    for f in frames:
+        script = os.path.join(out, f"f{f}.script")
+        with open(script, "w") as s:
+            s.write(f"frame #{f - last}\ndump 80 ff 1\nsaveSnap\n")  # '#': the debugger reads hex otherwise
+        lines.append(f"exec f{f} f{f}")  # found in -userdir (exec takes no quoted path)
+        last = f
+    with open(os.path.join(folder, "autoexec.script"), "w") as s:
+        s.write("\n".join(lines) + "\n")
+    # RAM and A/X/Y/P zero at power-on, as ours (Stella's player defaults randomise them)
+    p = subprocess.Popen([os.path.join(folder, "Stella.exe"), "-baseinappdir", "-debug",
+                          "-plr.ramrandom", "false", "-plr.cpurandom", "0",
+                          "-snapsavedir", out, "-userdir", out, rom])
+    want = [f"_dbg_f{f}.dump" for f in frames]
+    try:
+        for _ in range(timeout * 4):
+            names = os.listdir(out)
+            if all(any(n.endswith(w) for n in names) for w in want) and \
+               sum(n.endswith(".png") for n in names) >= len(frames):
+                time.sleep(0.5)
+                break
+            time.sleep(0.25)
+        else:
+            raise SystemExit("Stella wrote no dumps (is Stella.exe in " + folder + "?)")
+    finally:
+        p.kill()
+    result = {}
+    for f in frames:
+        dump = next(n for n in os.listdir(out) if n.endswith(f"_dbg_f{f}.dump"))
+        ram = bytearray()
+        for line in open(os.path.join(out, dump)):
+            m = re.match(r"([0-9a-f]{2}): (.*)", line)
+            if m:
+                ram += bytes(int(x, 16) for x in m.group(2).replace("-", " ").split())
+        snap = next((n for n in os.listdir(out) if f"_dbg_f{f}_" in n and n.endswith(".png")), None)
+        result[f] = (bytes(ram[:128]), snap and os.path.join(out, snap))
+    return result
+
+
+def ours(rom, frames, out, headless):
+    """Our RAM after every frame up to the last asked, and a picture at each closest frame (later)."""
+    os.makedirs(out, exist_ok=True)
+    log = os.path.join(out, "ram.bin")
+    env = dict(os.environ, A26_RAM=log)
+    subprocess.run([headless, rom, "--frames", str(max(frames) + 60)], env=env, check=True, stdout=subprocess.DEVNULL)
+    data = open(log, "rb").read()
+    return [data[i:i + 128] for i in range(0, len(data), 128)]
+
+
+def picture(rom, frame, path, headless):
+    subprocess.run([headless, rom, "--frames", str(frame), "--ppm", path], check=True, stdout=subprocess.DEVNULL)
+    return path
+
+
+def agree(ours_ppm, stella_png):
+    """The share of pixels that agree (same palette), and the line of ours at
+    Stella's top: ours is every line at 160 wide, Stella's snapshot the
+    visible ones at 320, so ours is doubled across and slid down to fit."""
+    from PIL import Image
+    b = Image.open(stella_png).convert("RGB")
+    a = Image.open(ours_ppm).convert("RGB")
+    a = a.resize((b.width, a.height), Image.NEAREST)
+    w, h = b.size
+    pb = list(b.getdata())
+    best = (0.0, 0)
+    for dy in range(0, a.height - h + 1):
+        pa = list(a.crop((0, dy, w, dy + h)).getdata())
+        best = max(best, (sum(x == y for x, y in zip(pa, pb)) / (w * h), dy))
+    return best
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("rom")
+    ap.add_argument("out")
+    ap.add_argument("--frames", default="60,300")
+    ap.add_argument("--headless", required=True)
+    ap.add_argument("--stella", default=DEFAULT_STELLA)
+    a = ap.parse_args()
+    frames = sorted(int(f) for f in a.frames.split(","))
+    rom = os.path.abspath(a.rom)
+    st = stella(rom, frames, os.path.abspath(os.path.join(a.out, "stella")), os.path.abspath(a.stella))
+    our_ram = ours(rom, frames, os.path.join(a.out, "ours"), a.headless)
+    rows = []
+    for f in frames:
+        ram, snap = st[f]
+        # the closest of our frames within 10 of F
+        cands = [(sum(x != y for x, y in zip(our_ram[g - 1], ram)), g) for g in range(max(1, f - 10), min(len(our_ram), f + 10) + 1)]
+        diff, g = min(cands, key=lambda c: (c[0], abs(c[1] - f)))
+        first = [f"{0x80 + i:02X}" for i, (x, y) in enumerate(zip(our_ram[g - 1], ram)) if x != y][:8]
+        share, dy = agree(picture(rom, g, os.path.join(a.out, "ours", f"f{g}.ppm"), a.headless), snap) if snap else (None, 0)
+        rows.append([f, g, diff, " ".join(first), f"{share:.4f}" if share is not None else "", dy])
+        print(f"stella frame {f}: our frame {g}, {diff} RAM bytes differ {' '.join(first)}, pixels agree {rows[-1][4]} (our line {dy} at Stella's top)")
+    with open(os.path.join(a.out, "compare.csv"), "w", newline="") as c:
+        w = csv.writer(c)
+        w.writerow(["stella_frame", "our_frame", "ram_differ", "first_addresses", "pixels_agree", "our_top_line"])
+        w.writerows(rows)
+
+
+if __name__ == "__main__":
+    main()

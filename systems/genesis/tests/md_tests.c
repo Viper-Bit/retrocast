@@ -332,7 +332,7 @@ static float peak(int n) {
     for (int i = 0; i < n; i++) p = snd[i] > p ? snd[i] : -snd[i] > p ? -snd[i] : p;
     return p;
 }
-#define YM_GOLDEN 0x71004760u  /* the LFO vibrato as the chip's table (core/audio/opn.c, after Nuked-OPN2), not a smooth scale */
+#define YM_GOLDEN 0xEEAA9812u  /* core/audio/opn.c and fm.c as ymfm: the PM table, the LFO counter, the key latch, low envelope rates */
 static void ym(unsigned reg, unsigned v) { w8(0xA04000, reg), w8(0xA04001, v); }
 
 static void sound(void) {
