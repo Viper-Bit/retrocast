@@ -1,5 +1,16 @@
 # Atari 5200 P3 verification
 
+## Altirra's palette
+
+The colours are now Altirra 4.40's "Default NTSC (XL)" palette, worked out
+from the preset's parameters as its `palettegenerator.cpp` does. Every colour
+in Altirra's frames of Pitfall!, Rescue on Fractalus!, Pole Position and The
+Activision Decathlon (34 in Decathlon) is in the table exactly. With the same
+colours the harness compares pixels exactly: Decathlon at frame 600 is 88%
+the same, the rest being the scoreboard text two lines lower than Altirra's and
+the bottom scroller 24 colour clocks to the right (open). `atari5200_machine`
+and the other tests pass.
+
 ## Altirra harness
 
 `tools/a5200_altirra.py` runs a game in Altirra 4.40 (the reference for the
@@ -273,8 +284,8 @@ in #71) and 5 are blank (Black Belt (Proto 1), Buck Rogers (Alt), three
 prototypes of Xari Arena). 48 pictures were looked at: the games started and
 took the stick. 44,100 samples a second in all. The BIOS is found by its CRC, under any
 name, also in a zip. `atari5200_machine` checks the sticks, triggers, keypad,
-the lower fire button, their interrupts and the sound's rate. The colors are
-MAME 0.289's `a5200` palette. POKEY's pot scan is always done, and a scan of
+the lower fire button, their interrupts and the sound's rate. The colors were
+MAME 0.289's `a5200` palette (Altirra's since; see the top). POKEY's pot scan is always done, and a scan of
 the keyboard takes its result every 64 lines without debouncing. Not checked:
 hardware, the sound by ear, the trackball, and the sticks' analog range (the
 D-pad gives its ends and center).
