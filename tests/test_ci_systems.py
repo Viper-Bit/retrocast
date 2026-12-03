@@ -6,7 +6,7 @@ import unittest
 from tests.games import ROOT
 
 sys.path.insert(0, os.path.join(ROOT, "tools", "release"))
-from ci_systems import systems_for  # noqa: E402
+from ci_systems import SYSTEMS, label, systems_for  # noqa: E402
 
 
 class TestCiSystems(unittest.TestCase):
@@ -18,6 +18,10 @@ class TestCiSystems(unittest.TestCase):
         self.assertEqual(systems_for(["systems/atari5200/runtime/antic.c"]), ["atari5200"])
         self.assertEqual(systems_for(["systems/mastersystem/runtime/sms.c", "tests/mastersystem/test_sms.py"]), ["mastersystem"])
         self.assertEqual(systems_for(["systems/cps1/runtime/load.c", "tests/cps1/test_cps1.py"]), ["cps1"])
+
+    def test_label(self):
+        self.assertEqual(label(list(SYSTEMS)), "all")
+        self.assertEqual(label(["nes", "gb"]), "nes, gb")
 
     def test_docs_select_nothing(self):
         self.assertEqual(systems_for(["README.md", "systems/nes/README.md", "docs/roadmap.md", "dist/README.txt"]), [])

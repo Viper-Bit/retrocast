@@ -1,6 +1,6 @@
 # Build and test the systems a change touches (tools/release/ci_systems.py: a
 # system's own folders and its CPU's (cpu/<cpu>/) select it, shared code
-# selects every system, docs none), each with GCC, Clang, MSVC and MinGW-w64 GCC,
+# selects every system, docs none) in one job per compiler (GCC, Clang, MSVC, MinGW-w64 GCC),
 # warnings as errors. Test data (public test ROMs, nestest, SingleStepTests
 # 2A03, sm83, z80, m68000 and huc6280) is fetched once per version of tests/fetch_test_roms.py and
 # kept in the Actions cache; it is never committed. No game ROMs: the tests of recompiled
@@ -18,6 +18,7 @@ jobs:
     outputs:
       systems: ${{ steps.pick.outputs.systems }}
       cmake: ${{ steps.pick.outputs.cmake }}
+      label: ${{ steps.pick.outputs.label }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -99,14 +100,15 @@ jobs:
       - name: Fetch test data (verified, or downloaded on a cache miss)
         run: python tests/fetch_test_roms.py --sst --sst-sm83 --sst-z80 --sst-m68k --sst-huc6280
 
+  # One job per compiler: one build of every selected system, then each
+  # system's tests in a group of the log (a failure is named at the end).
   build-test:
     needs: [changes, data]
     if: needs.changes.outputs.systems != '[]'
-    name: ${{ matrix.system }} (${{ matrix.cc }})
+    name: ${{ needs.changes.outputs.label }} (${{ matrix.cc }})
     strategy:
       fail-fast: false
       matrix:
-        system: ${{ fromJSON(needs.changes.outputs.systems) }}
         cc: [gcc, clang, cl, mingw]
         include:
           - {cc: gcc, os: ubuntu-latest}
@@ -120,6 +122,7 @@ jobs:
       GB_SST_REQUIRED: "1"
       GENESIS_SST_REQUIRED: "1"   # the genesis system's tests (tests/genesis)
       PCE_SST_REQUIRED: "1"
+      SYSTEMS: ${{ needs.changes.outputs.cmake }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -136,7 +139,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update && sudo apt-get install -y ninja-build
-          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DFRONTEND=OFF -DWERROR=ON -DTESTS=ON -DSYSTEMS=${{ matrix.system }}
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=${{ matrix.cc }} -DFRONTEND=OFF -DWERROR=ON -DTESTS=ON "-DSYSTEMS=$SYSTEMS"
           cmake --build build
       - name: MinGW-w64 GCC (Windows)
         if: matrix.cc == 'mingw'
@@ -153,7 +156,7 @@ jobs:
           $bin = "${{ steps.msys2.outputs.msys2-location }}/ucrt64/bin"
           $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           $env:PATH = "$bin;$env:PATH"
-          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DFRONTEND=OFF -DWERROR=ON -DTESTS=ON -DSYSTEMS=${{ matrix.system }}
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DFRONTEND=OFF -DWERROR=ON -DTESTS=ON "-DSYSTEMS=$env:SYSTEMS"
           if ($LASTEXITCODE) { exit 1 }
           cmake --build build
       - name: Configure and build (Windows, MSVC)
@@ -163,14 +166,21 @@ jobs:
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set VSDIR=%%i
           call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=cl -DFRONTEND=OFF -DWERROR=ON -DTESTS=ON -DSYSTEMS=${{ matrix.system }} || exit /b 1
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=cl -DFRONTEND=OFF -DWERROR=ON -DTESTS=ON "-DSYSTEMS=%SYSTEMS%" || exit /b 1
           cmake --build build
-      - name: Test
-        if: matrix.system != 'atari7800' && matrix.system != 'atari5200'
-        run: python -m unittest discover -s tests/${{ matrix.system }} -t . -v
-      - name: Test headless Atari system
-        if: matrix.system == 'atari7800' || matrix.system == 'atari5200'
-        run: ctest --test-dir build --output-on-failure --no-tests=error -R ^${{ matrix.system }}_
+      - name: Test each system
+        shell: bash
+        run: |
+          failed=""
+          for s in ${SYSTEMS//;/ }; do
+            echo "::group::$s"
+            case $s in
+              atari7800|atari5200) ctest --test-dir build --output-on-failure --no-tests=error -R "^${s}_" ;;
+              *) python -m unittest discover -s "tests/$s" -t . -v ;;
+            esac || { failed="$failed $s"; echo "::error title=$s::$s tests failed"; }
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
 
   # The window program (retrocast, SDL3 built from source) with the touched
   # systems: MSVC; and the system detection over the same build (its C part

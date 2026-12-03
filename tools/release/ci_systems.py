@@ -1,6 +1,7 @@
 """Which systems a change needs CI to build and test (.github/workflows/ci.yml).
 
-    python tools/release/ci_systems.py BASE HEAD   -> prints systems=["nes","gb"] and cmake=nes;gb
+    python tools/release/ci_systems.py BASE HEAD   -> prints systems=["nes","gb"], cmake=nes;gb
+                                                      and label=nes, gb (the job names)
 
 A file under a system's folder (systems/nes/, tests/nes/) selects that system, one
 under a CPU's folder (cpu/6502/) the systems using that CPU (CPUS); docs
@@ -35,6 +36,11 @@ def systems_for(files):
     return [s for s in SYSTEMS if s in out]
 
 
+def label(picked):
+    """What the CI job names show: "all" for every system, else the systems."""
+    return "all" if picked == SYSTEMS else ", ".join(picked)
+
+
 def changed(base, head):
     if not base or set(base) == {"0"}:
         return None
@@ -49,3 +55,4 @@ if __name__ == "__main__":
     picked = list(SYSTEMS) if files is None else systems_for(files)
     print("systems=" + json.dumps(picked))
     print("cmake=" + ";".join(picked))
+    print("label=" + label(picked))
