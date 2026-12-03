@@ -2,7 +2,7 @@
 
 The Genesis part of [retrocast](../../README.md). Playable in the
 interpreter, with sound (`build/retrocast game.md`), or recompiled (`-DROMS=game.md`,
-as in the [README](../../README.md#recompiling-a-game)).
+as in the [README](../../docs/recompiling.md)).
 
 ## Status
 - **Z80** (`cpu/z80`, the sound CPU): done (roadmap C1). Templates for
@@ -39,7 +39,7 @@ as in the [README](../../README.md#recompiling-a-game)).
   the sound chips and the Z80 take most of the time.
 
 ## Controls and settings
-The buttons as the frontend names them ([README](../../README.md#controls-and-settings)):
+The buttons as the frontend names them ([README](../../docs/controls.md)):
 the pad's A, B, C are Y, B, A (keyboard A, Z, X; gamepad West, South,
 East); X, Y, Z are L, X, R (Q, S, W; left shoulder, North, right
 shoulder); Mode is Select. In `genesis.ini`:

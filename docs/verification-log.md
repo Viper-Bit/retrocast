@@ -15,6 +15,19 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-04 · The root README, split
+- The README went from 260 lines to 116: what it is, a systems table with
+  short cells (what plays, what doesn't yet), download, quick start, how it
+  works, docs. The rest moved, with the same facts, to `docs/building.md`
+  (requirements, options as a table, how the system is recognised),
+  `docs/recompiling.md` and `docs/controls.md` (keys, pads, each system's
+  buttons as a table, the menu, the settings file, states, recordings).
+- The systems' links to the old README sections now point to the new pages;
+  `git grep` finds none left.
+- The "Not yet" cells were taken from each system's README.
+- `test_docs_facts` (the CPS-1 set count, the CPU list) and
+  `test_release_docs` pass.
+
 ## 2026-12-04 · CONTRIBUTING.md and AGENTS.md
 - The README's Contributing section moved to `CONTRIBUTING.md`, with the
   rules that were only kept by habit: no ROMs in git or ROM folders, the

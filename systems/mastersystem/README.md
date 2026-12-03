@@ -3,7 +3,7 @@
 The Master System and Game Gear part of [retrocast](../../README.md): `retrocast` plays a
 raw `.sms` or `.gg`, `sms_headless` runs one without a window, and `smsrecomp`
 recompiles one (through `-DROMS`, see the
-[root README](../../README.md#recompiling-a-game)).
+[root README](../../docs/recompiling.md)).
 
 ## Status
 - **CPU**: the shared Z80 (`cpu/z80`), which passes every SingleStepTests

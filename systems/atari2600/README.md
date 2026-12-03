@@ -53,7 +53,7 @@ Two gamepads work.
 
 ## Recompiling
 
-See the [root guide](../../README.md#recompiling-a-game). For the 2600:
+See the [root guide](../../docs/recompiling.md). For the 2600:
 
 - `systems/atari2600/games/<target>.toml` may set `region` (`ntsc`, `pal`)
   and `mapper` (`2k`, `4k`, `f8`, `f6`, `f4`).
