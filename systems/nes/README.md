@@ -111,4 +111,4 @@ The [roadmap](docs/roadmap.md) lists everything left, in order.
 Tests: nestest is downloaded on first run. Recompiled games of the build get
 lockstep, save-state and frame-hash tests (`tests/nes/data/frame_hashes.json`);
 after an intended output change, run
-`NES_UPDATE_HASHES=1 python -m unittest tests.nes.test_regression`.
+`RETROCAST_UPDATE_HASHES=1 python -m unittest tests.nes.test_regression`.

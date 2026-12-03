@@ -4,7 +4,7 @@ count and audio must hash to the recorded values (tests/nes/data/frame_hashes.js
 
 Hashes are kept per game name and PRG hash, so a different dump of a game is
 skipped, not failed. After an intended change in output (a PPU or APU fix):
-    NES_UPDATE_HASHES=1 python -m unittest tests.nes.test_regression
+    RETROCAST_UPDATE_HASHES=1 python -m unittest tests.nes.test_regression
 and say in systems/nes/docs/verification-log.md why the hashes changed.
 """
 import json
@@ -51,7 +51,7 @@ class TestFrameHashes(unittest.TestCase):
         if os.path.exists(DATA):
             with open(DATA) as f:
                 known = json.load(f)
-        update = os.environ.get("NES_UPDATE_HASHES") == "1"
+        update = os.environ.get("RETROCAST_UPDATE_HASHES") == "1"
         for name, prg in sorted(games.items()):
             with self.subTest(game=name):
                 want = known.get(name)

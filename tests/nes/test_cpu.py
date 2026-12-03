@@ -14,7 +14,7 @@ from tests.fetch_test_roms import NMOS_BUS_OPCODES, NMOS_DECIMAL_OPCODES, ROMS, 
 
 from tests.games import ROOT  # noqa: E402
 from tests.games import built
-BUILD = os.environ.get("NES_BUILD", os.path.join(ROOT, "build"))
+BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 RUNNER = os.path.join(BUILD, "cpu_tests.exe" if os.name == "nt" else "cpu_tests")
 LOG_STATE = re.compile(r"^([0-9A-F]{4}).*(A:\w\w X:\w\w Y:\w\w P:\w\w SP:\w\w).*CYC:(\d+)")
 

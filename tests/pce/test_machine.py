@@ -6,7 +6,7 @@ import unittest
 
 from tests.games import ROOT, built
 
-BUILD = os.environ.get("NES_BUILD", os.path.join(ROOT, "build"))
+BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 EXE = ".exe" if os.name == "nt" else ""
 RUNNER = os.path.join(BUILD, "pce_machine_test" + EXE)
 PSG = os.path.join(BUILD, "pce_psg_test" + EXE)

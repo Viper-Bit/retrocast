@@ -20,10 +20,10 @@ No Python packages are needed.
 
 | Setting | Effect |
 |---|---|
-| `NES_BUILD=<dir>` | the build folder the tests use (default `build`) |
+| `RETROCAST_BUILD=<dir>` | the build folder the tests use (default `build`) |
 | `RETROCAST_STRICT=1` | a test whose program wasn't built fails instead of skipping |
 | `NES_SST_REQUIRED=1`, `GB_SST_REQUIRED=1` | missing SingleStepTests files fail instead of skipping |
-| `NES_GAMES_DIR=<dir>` | where tests look for game ROMs |
+| `RETROCAST_GAMES_DIR=<dir>` | where tests look for game ROMs |
 
 Tests are grouped by system (`tests/nes/`, `tests/gb/`, ...), with shared
 helpers in `tests/`. Tests for recompiled games run only for the games the

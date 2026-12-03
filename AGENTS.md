@@ -20,7 +20,7 @@ This file adds what an agent working in this repo needs on top.
 
 - **Build:** `cmake -S . -B build -DTESTS=ON -DSYSTEMS=<x>` and
   `cmake --build build --config Release`. Build only the systems you touch.
-- **Test:** `NES_BUILD=build python -m unittest discover -s tests/<x> -t .`,
+- **Test:** `RETROCAST_BUILD=build python -m unittest discover -s tests/<x> -t .`,
   and the C tests (`build/<x>_*_tests`). A change to `cpu/` or `core/`
   touches every system that uses it.
 - **Reproduce with recordings:** `retrocast game --record f.rcin` and

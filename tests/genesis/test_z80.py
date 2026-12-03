@@ -13,7 +13,7 @@ from tests.fetch_test_roms import ROMS, Z80_FILES
 
 from tests.games import ROOT  # noqa: E402
 from tests.games import built
-BUILD = os.environ.get("NES_BUILD", os.path.join(ROOT, "build"))
+BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 EXE = ".exe" if os.name == "nt" else ""
 RUNNER = os.path.join(BUILD, "z80_tests" + EXE)
 MAGIC = b"Z80S\x01"  # tests/fetch_test_roms.py: files of the first converter (no cycles) have none

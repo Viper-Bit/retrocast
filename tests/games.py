@@ -1,5 +1,5 @@
 """Find commercial game ROMs for local-only tests. They are never committed;
-tests that need one skip when it is absent. Searched: $NES_GAMES_DIR and the
+tests that need one skip when it is absent. Searched: $RETROCAST_GAMES_DIR and the
 folder above the repository (top level only), matched by SHA-256."""
 import hashlib
 import os
@@ -10,7 +10,7 @@ BATTLE_CITY = "aa07da5c5b714dc96531fb6163e7eaec9e16b78090f52d0f3df8220ed405bc3a"
 
 
 def find_rom(sha256):
-    dirs = [os.environ.get("NES_GAMES_DIR"), os.path.dirname(ROOT)]
+    dirs = [os.environ.get("RETROCAST_GAMES_DIR"), os.path.dirname(ROOT)]
     for d in filter(None, dirs):
         if not os.path.isdir(d):
             continue

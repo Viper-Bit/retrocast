@@ -13,7 +13,7 @@ import zlib
 
 from tests.games import ROOT, built
 
-BUILD = os.environ.get("NES_BUILD", os.path.join(ROOT, "build"))
+BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 CHECK = os.path.join(BUILD, "zip_check" + (".exe" if os.name == "nt" else ""))
 SET = os.environ.get("CPS1_ROMS_DIR", os.path.join(ROOT, "roms", "CAPCOM - Play System I"))
 
