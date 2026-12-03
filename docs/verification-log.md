@@ -15,6 +15,15 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-04 · The site on phones
+- At 720 px and narrower the header shows a ☰ menu holding the links and the light / dark switch, in place of the round theme button. The download button reads "Download", and "Downloads" where the visitor's system isn't known (phones, tablets): before, it read "All downloads" there and took two lines.
+- A system page's search bar sticks just under the header at its real height (measured in `app.js`), instead of 63 px, which slid it under a taller header. The search box takes the whole row on phones, and its 16 px text stops iPhones zooming in on it.
+- Below 380 px the logo shows only its square, so the ☰ stays on screen.
+- Checked: the site built from the `site-images` release, looked at in headless Edge in iframes 390 and 320 px wide: the home page, the menu open, a system page scrolled with the search bar under the header, and the header at 320 px. `test_site_build` and `test_site_data` pass.
+- Not checked: a real phone, Safari.
+
+Docs: [site/](../site/)
+
 ## 2026-12-04 · The icon
 - Brace Pad: curly braces around a gamepad, navy and red on a cream rounded tile, so it reads on light and dark backgrounds. The 16-pixel version is drawn by hand on a pixel grid (`GRID` in `tools/gen/icon.py`); 32 to 256 pixels come from `core/frontend/icon/retrocast.svg`.
 - `tools/gen/icon.py` drew the SVG in headless Edge and wrote `retrocast.ico` (16, 32, 48, 64, 256), `retrocast-64.png` and `retrocast-256.png`. It checks that the ICO has the five sizes and that its 16-pixel picture is `GRID` exactly.
