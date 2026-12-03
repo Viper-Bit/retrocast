@@ -46,6 +46,12 @@ build/atari5200_headless path/to/5200.rom path/to/game.a52 900 --play --ppm last
 ctest --test-dir build -C Release -R ^atari5200_
 ```
 
+Against MAME: `tools/a5200_mame.py GAME.a52 SCRIPT OUT --bios 5200.rom
+--headless build/atari5200_headless --mame MAME_DIR` runs a game in MAME's
+`a5200` and in ours with the same input script (`atari5200_headless --script`:
+`FRAME LENGTH INPUT [VALUE]` lines, `snap F ...`) and compares the pictures at
+the snap frames; `OUT/sheet_NNNNN.png` shows ours beside MAME's.
+
 ## Docs
 - [docs/roadmap.md](docs/roadmap.md): what is open
 - [docs/verification-log.md](docs/verification-log.md): what was checked, and how
