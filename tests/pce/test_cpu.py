@@ -12,7 +12,7 @@ import unittest
 from tests.fetch_test_roms import ROMS
 from tests.games import ROOT, built
 
-BUILD = os.environ.get("NES_BUILD", os.path.join(ROOT, "build"))
+BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 EXE = ".exe" if os.name == "nt" else ""
 RUNNER = os.path.join(BUILD, "huc6280_tests" + EXE)
 

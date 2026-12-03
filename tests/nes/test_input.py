@@ -37,7 +37,7 @@ class TestInput(unittest.TestCase):
     def setUpClass(cls):
         cls.rom = find_rom(BATTLE_CITY)
         if not cls.rom:
-            raise unittest.SkipTest("Battle City ROM not found (set NES_GAMES_DIR)")
+            raise unittest.SkipTest("Battle City ROM not found (set RETROCAST_GAMES_DIR)")
         cls.tmp = tempfile.mkdtemp()
 
     def test_record_then_replay_is_identical(self):

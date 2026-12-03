@@ -30,19 +30,6 @@ target_include_directories(core PUBLIC core core/audio core/devices)
 add_library(recomp_template STATIC core/recomp/template.c)
 target_include_directories(recomp_template PUBLIC core/recomp)
 
-# Options were named NES_* before: a build folder configured then keeps its
-# values under the new names (unless given anew).
-foreach(old NES_GAMES NES_EMBED_ROM NES_AUTO_HINTS NES_AUTO_HINTS_FRAMES NES_FRONTEND NES_SDL3_PREFIX)
-    if(DEFINED CACHE{${old}})
-        string(REPLACE "NES_GAMES" "ROMS" new "${old}")
-        string(REPLACE "NES_" "" new "${new}")
-        if(NOT DEFINED CACHE{${new}})
-            set(${new} "${${old}}" CACHE STRING "")
-        endif()
-        unset(${old} CACHE)
-        message(STATUS "${old} is now ${new}")
-    endif()
-endforeach()
 
 # SDL3 frontend (zlib license), linked statically; turn off with
 # -DFRONTEND=OFF for headless builds (CI, tests). A prebuilt SDL3 in

@@ -9,7 +9,7 @@ from collections import namedtuple
 
 from tests.games import ROOT
 
-BUILD = os.environ.get("NES_BUILD", os.path.join(ROOT, "build"))
+BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 EXE = ".exe" if os.name == "nt" else ""
 NESRECOMP = os.path.join(BUILD, "nesrecomp" + EXE)
 BUILT = os.path.exists(NESRECOMP)

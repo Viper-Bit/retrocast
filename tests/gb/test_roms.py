@@ -16,7 +16,7 @@ from tests.fetch_test_roms import fetch_gb_test_roms
 
 from tests.games import ROOT  # noqa: E402
 from tests.games import built
-BUILD = os.environ.get("NES_BUILD", os.path.join(ROOT, "build"))
+BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 RUNNER = os.path.join(BUILD, "gb_headless" + (".exe" if os.name == "nt" else ""))
 
 SUITES = [

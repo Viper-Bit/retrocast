@@ -15,6 +15,13 @@ Checks of one system: [NES](../systems/nes/docs/verification-log.md),
 [Atari 7800](../systems/atari7800/docs/verification-log.md),
 [Atari 5200](../systems/atari5200/docs/verification-log.md).
 
+## 2026-12-04 · Old names and test folders
+- The `NES_*` CMake option aliases (from before the options lost their prefix) are gone; a fresh configure (`-DSYSTEMS=nes`) succeeds.
+- The test variables are now `RETROCAST_BUILD`, `RETROCAST_GAMES_DIR` and `RETROCAST_UPDATE_HASHES`. With `RETROCAST_BUILD=build-all`, `test_zip`, `test_detect`, `test_build_contract`, `test_ci_systems`, the docs tests, `tests.cps1.test_cps1` and `tests.pce.test_machine` pass: 40 tests, 18 skipped only for systems not in that build or ROMs not present.
+- The system tests at the top of `tests/` moved into `tests/cps1`, `tests/cps2`, `tests/neogeo` and `tests/pce`, and CI runs them by their new names; all 15 pass there.
+
+Docs: [CONTRIBUTING](../CONTRIBUTING.md)
+
 ## 2026-12-04 · NES and Game Boy docs on the template
 - Their READMEs follow `docs/templates.md`; settings are tables.
 - The roadmaps' milestone write-ups (M0-M11 and the speed passes; G1-G6)
