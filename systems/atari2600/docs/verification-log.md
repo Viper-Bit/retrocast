@@ -5,7 +5,7 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
-## 2026-12-03 · Atari 2600: a double or quad player's extra pixel
+## 2026-12-03 �· Atari 2600: a double or quad player's extra pixel
 - A double- or quad-width player starts drawing 1 pixel later. We added that
   pixel to the position at RESP, using the NUSIZ in force then. The chip adds it
   while drawing, using the NUSIZ in force then.
@@ -21,7 +21,7 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
   matches Stella. Only the helicopter rotor's animation phase differs (lines 25–26).
 - The 2600 runtime, bus and cartridge tests pass.
 
-## 2026-12-03 · Atari 2600: Stella's window and pixel shape
+## 2026-12-03 �· Atari 2600: Stella's window and pixel shape
 - The window was NTSC lines 37–228 (192) and PAL 45–272 (228), which cut off
   what games draw lower down, such as River Raid's Activision logo. It is now
   Stella 7.0's: NTSC 228 lines from line 23, PAL 274 from line 32 (FrameManager.hxx).
@@ -32,7 +32,7 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
   picture. The app ran River Raid for 120 frames.
 - Not checked: PAL games by eye.
 
-## 2026-12-03 � Stella 7.0's colours, and a Stella harness
+## 2026-12-03 · Stella 7.0's colours, and a Stella harness
 - `tools/a2600_stella.py` runs a game in Stella 7.0 (its debugger's
   `autoexec.script`: `frame #N`, a RAM dump and a snapshot) and in
   `atari2600_headless` (`A26_RAM` logs the RAM after every frame), with Stella's
@@ -48,7 +48,7 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
   left, and H.E.R.O.'s "POWER" missing two pixels of its O (to investigate);
   Combat's last line is grey in Stella's snapshot.
 
-## 2026-11-22 · Atari 2600: interpreter, recompiler, release kit
+## 2026-11-22 �· Atari 2600: interpreter, recompiler, release kit
 - The Atari tests cover cartridge banking, bus and RIOT behavior, save states,
   recording and replay, and recompiler lockstep and fallback.
 - Adventure (USA and Europe), Combat (Europe), and Asteroids matched the
@@ -58,7 +58,7 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
 - A Windows release kit was built and its packaged interpreter and recompiler
   were smoke-tested.
 
-## 2026-12-02 · The shared 6502 recompiler (#71)
+## 2026-12-02 �· The shared 6502 recompiler (#71)
 - `atari2600recomp` uses `cpu/6502/cpu6502_recomp`, as the 5200 and 7800 do:
   blocks of up to twelve instructions with constant operands, where its own
   emitter made one function an instruction. A block stops at a frame's end and
