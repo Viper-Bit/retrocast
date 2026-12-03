@@ -1,16 +1,203 @@
 # PC Engine verification log
 
-What was checked, how, and the result. A claim without a reproducible check is not "verified".
+What was checked, how, and the result. Newest first.
 
-| Phase | Evidence | Coverage |
-| --- | --- | --- |
-| P1 | `huc6280_tests` ran SingleStepTests huc6280 (`v1`, commit `4ce378e0`, generated from Mesen2): all 640,000 tests passed (2,500 for each of the 256 opcodes). Each test compared A, X, Y, S, P, PC, the eight MPRs, the RAM listed, the cycle count and the bus access of every cycle (read or write, physical address, data; the dummy pin not modelled). The first run failed 10 opcodes. TSB and TRB: the corpus takes Z from A AND the byte and N and V from the byte before the change, so the core follows it (Mesen2's current code takes Z from the result). TMA #0 reads the last value TAM wrote, which the corpus does not record, so the runner takes it from the expected A. Block transfers longer than 500 cycles: the corpus keeps at most 500 cycles and 500 RAM bytes, so those tests replay their recorded reads and are checked on the cycle count and recorded cycles only. ST0-2 write the VDC, which the corpus logs as idle cycles. `huc6280_tests self` checks what the corpus does not: reset (MPR7 = 0, slow, I set, D and T clear), the interrupt entry (8 cycles, B clear, T and D pushed), timer before IRQ1, a timer request dropped since the sample, and CLI's one-instruction delay. gcc, clang and MSVC pass in CI. Not checked against hardware: the corpus is Mesen2's behaviour. | [cpu/huc6280](../../../cpu/huc6280/) |
-| P2 | `pce_headless` ran 56 HuCards (9 picked, 48 taken evenly from the No-Intro folder, Bonk's Adventure in both; US and Japanese) for 1,200 frames each. All 56 reached a title, a menu or the attract mode. Four that were black or mid-fade at frame 1,200 were run to 2,400 frames with a picture every 150-300 frames: Blazing Lazers (intro, then title at 1,050, Run starts Area 1 with scrolling and sprites), Andre Panza Kick Boxing (title, then menu, 320 pixels wide), Susanoou Densetsu (title, story scenes). Street Fighter II' (2.5 MB) reached its title through the $1FF0 mapper. The US dumps were all stored unreversed; with the region bit set (PC Engine), the US Hudson games stopped at one loop ($4DBC) before setting up the display, and with it clear (TurboGrafx-16) all 56 ran, Japanese ones included. Frames were checked by eye, not against MAME or Mesen2. `pce_machine_test` (CI, no game) runs a HuCard made in the test: the VCE colours, a tile at the display's first line (2 + 1 + 15 + 2 lines after vsync), the backdrop beside it, the black border above, two vblank interrupts in two frames, and 110-117 timer interrupts in two frames (116.9 expected). 3,600 frames of Bonk's Adventure ran in 2.5 s (gcc, about 24 times real time). Not checked: sprite collision and overflow interrupts, HSR's horizontal position, mid-frame scroll splits against a reference. | [runtime](../runtime/) |
-| P3 | The PSG follows MAME 0.289's `c6280` and was compared with MAME's own build in two ways. (1) The model alone: a Lua tap logged every PSG write MAME made in 30 s of Street Fighter II' (`pce`, 401,671 writes, music with direct D/A samples and noise), and the writes were replayed through `psg.c` at the same times. Against MAME's WAV of the same run, each second (best offset within 1 s) correlated at a median of 0.9985 (minimum 0.98), at the same loudness (0.998). (2) The whole machine: 30 s from power-on in `pce_headless` and in MAME (`tg16` or `pce`, `-wavwrite`). Bonk's Adventure: median 0.996, minimum 0.936, loudness within 1% every second. Street Fighter II': the same loudness every half second and the music starting at 5 s in both, but correlation falls from 0.99 to about 0.85 after the first seconds. Its samples are written at times the machine's timing sets, which differs from MAME's; the replay shows the PSG itself matches. Splatterhouse's attract mode is silent in both. The remaining offset between the WAVs grows 5 ppm: the WAV header holds 47,727 Hz for 47,727.27. `pce_psg_test` (CI) checks a square wave's pitch (437 Hz) and peak level, a balance of 0 muting a side, volume 0, direct D/A and noise. 30 s of Bonk with sound ran in 3.4 s (gcc). | [runtime](../runtime/) |
-| P2-P3 sweep | `tools/pce_boot.py` ran all 411 HuCards of the No-Intro folder (the Wii U Virtual Console copies left out), unpacked from their `.7z`, to frame 1200 in `pce_headless` and in MAME 0.289 (`pce`, or `tg16` for US dumps; `tools/pce_mame_snap.lua`), and compared the pictures (MAME's columns 4, 3 or 2 to ours by the dot clock, the best offset, an edge MAME clips allowed up to 5% of the width; a pixel matches within 12 of MAME's per channel, as MAME's 3-to-8-bit colour levels differ; shares counted before rounding). Result: 326 frames match every compared pixel, 408 at least 95%, all 411 at least 90% (corrected in P8: two of them were a black picture, hung, against a dark one). Under 95%: Battle Royale (90.6%), Barunba (92.8%) and Paranoia (93.6%: its demo draws random numbers from the count of video interrupts, which still differs on some frames). The sweep found twelve faults, each traced against MAME (Lua taps on the VDC ports and RAM, `trace` logs compared instruction by instruction, RAM compared at the same frame): (1) the picture kept 8 lines lower than MAME's screen (MAME's frame starts 4 lines into vsync, its screen 18 lines after; `PCE_FIRST_LINE` 22); (2) the raster counter counted only displayed lines, so compare values past the display never fired (Yo, Bro waited forever); (3) raster and vblank flags were raised together, so a raster handler's status read cleared the vblank (Power Tennis stuck); each now has its own point of the line, as in MAME; (4) the SAT DMA flag came with the vblank flag, MAME's 4 lines later (Kore ga Pro Yakyuu '90 kept the status it read); (5) the I/O port's bit 7 read 1; MAME always reads 0 (the CD-ROM signal), and Kore ga Pro Yakyuu '89 and '90 stop on 1; (6) no backup RAM: MAME's PC Engine has the CD-ROM interface's 2 KB at bank $F7 (and 64 KB at $80-$87), with its lock at $1803/$1807, starting formatted (`HUBM`); Boxyboy, Soukoban World and Lady Sword said none was connected; (7) Populous' 32 KB of card RAM at banks $40-$43 (by CRC, as MAME's software list); (8) a block transfer took X, A and Y back from the stack it had overwritten; MAME keeps them (Battle Royale clears all RAM with TAI); the 640,000 SingleStepTests still pass, none moving over the stack; (9) the timer: a counter at 0 reads $7F in the last 5 cycles before it expires (Mesen2's rule; Battle Royale waits for it with a reload of 0); (10) a write to the interrupt mask ($1402) took effect before the CPU sampled the interrupts of that cycle: After Burner II's timer handler unmasks the timer just before acknowledging it, re-entered and froze at frame 99 (14.4% to 100%); (11) the raster counter is now latched to 64 one line before the display, as MAME notes, lines are drawn early in the line (with the vblank point) rather than at its end, and a BYR write sets the next background line itself (Paranoia 8.7% to 93.6%; Stratego 98.0% to 96.9%, the largest drop); (12) the comparator missed MAME clipping the last 16 of Yo, Bro's 368 columns (86.2% to 100%). Tried and left out: CLI taking effect at once, as MAME does, lowered the matches (379 at 95%, from 398), so CLI keeps the one-instruction delay. `test_pce_boot` and `pce_machine_test` check the comparison, the mask write and the counter's latch; the PC Engine tests, the CPU corpus and its self-check pass. | [tools/pce_boot.py](../../../tools/pce_boot.py) |
-| P4 | `pcerecomp` makes C from the interpreter's own templates, keyed by the 8 KB ROM page and the address. `tools/pce_diff.py` traced, recompiled and compiled all 411 HuCards of the P2-P3 sweep and ran each for 1,800 frames of scripted play with the interpreter beside it (gcc 15.2, `-O1`): no difference in any, the whole machine compared byte by byte after every frame (CPU, RAM, VRAM, picture, PSG and samples; pointers and the coverage counters left out). Share of CPU cycles run recompiled, on the same play that was traced: median 99.999%, at least 99% in 372 games, at least 90% in 406; lowest Street Fighter II' (81.9%) and Andre Panza Kick Boxing (87.9%). In Street Fighter II' no ROM code was interpreted: the rest is code in RAM, which is not recompiled. The machine now runs only when a point of the line or the timer is due, or the I/O page is accessed, instead of on every CPU cycle. Against the build before that change, all 411 games gave the same pictures (one every 60 frames) and the same sound over 1,800 frames, so the comparison with MAME above stands; the first run of that check found 8 games one sample short, as a frame ending inside an instruction left its last clocks unrun. The 640,000 SingleStepTests and the CPU's self-check pass. CI (gcc, clang, MSVC) runs `pcetest_random`: four pages of random instructions switched by TAM, loops, block transfers, calls and interrupts, 300 frames in lockstep with over 99.9% recompiled. Eleven deliberate faults were tried in the generated code and its runtime: ten make it fail (the TAM page check, either stop condition, T set or cleared, a free opcode or operand fetch, the PC, an unchecked goto, the page ignored in the lookup); chaining to the wrong block does not, as that block does not know the address and returns. Speed (Bonk's Adventure, 1,800 frames, gcc 15.2 `-O2`): 3.36 s with the per-cycle clock, 2.22 s interpreted and 2.02 s recompiled with the new one; with the sound left out 1.05 s and 0.84 s. The PSG and the video take most of the time, so recompiling gains 9%. Compiling a game takes up to 90 s and 1 GB (2.5 MB of ROM: 8 MB of C). Not checked: hardware; code reached only by play the trace did not see (it runs in the interpreter); `ROMS`, which needs P5's detector. | [recomp](../recomp/), [tools/pce_diff.py](../../../tools/pce_diff.py) |
-| P5 | The window (`frontend.c`), run as the window runs it (`System.open`, `frame`, `close`) on copies of all 411 HuCards for 1,200 frames: every one opens and runs (47,727 samples a second in the ten looked at), and the pictures are 224 to 376 dots wide at two dot clocks. The picture's columns are quarters of a 5.37 MHz dot (4, 3 or 2 to a dot), so every width keeps its proportions; 360 dots and up (Morita Shougi PC, Yo, Bro, Shougi Shoshinsha Muyou) lose the columns past 352, as Yo, Bro does in MAME. Looked at: Bonk's Adventure (256), R-Type (336), Yo, Bro (368). `retrocast` and a recompiled Bonk (`ROMS`) ran 300 frames with SDL's dummy drivers; the recompiled one ran 1,800 frames in lockstep (99.998% recompiled). Backup RAM: 30 games wrote theirs to `ROM.sav` in those 1,200 frames; Soldier Blade's file came back unchanged on a second run, and a byte changed in it was kept. The port has a multitap: against the build before it, 1,800 frames of scripted play, all 411 games give the same pictures (13 a game) and sound when every read is answered as pad 1; with pads 2-5 absent 87 differ, as they read them (the old build gave every player pad 1's buttons). The first version lost player 1's pad in Youkai Douchuuki, which never raises CLR, the multitap's reset; until a game does, only pad 1 is read. 335 games read all five pads. Player 2's pad changed Bomberman '93's path, and in Street Fighter II' (six-button pads) III, IV and I gave three different attacks. The detector and the CMake rule name all 411 `pce`, and `test_detect` has ten made-up cases. `pce_machine_test` checks the multitap's and six-button scans: eight faults put in the port are each caught. All of `retrocast`'s systems are in one program, so the PSG and video functions got a `pce_` prefix (`psg_write` was also the Genesis's). Not checked: a real gamepad, a screen, hardware; the sound by ear; a width or dot clock changed in mid-frame (drawn with one a frame); `.7z` and `.zip` files (not read); save states (P6); `EMBED_ROM` and the `.misses` file written while playing (P7). | [frontend.c](../frontend.c), [runtime/detect.c](../runtime/detect.c) |
-| P6 | Save states (`state.c`): `pce_headless --state` saves, runs 120 frames on, loads the state into a machine just made, whose RAM and VRAM hold other bytes, and runs that on; then into the machine that saved it, and a state of the second machine into the first. The whole machine (CPU, RAM, VRAM, picture, PSG and samples) must be the same each time. All 411 HuCards pass, with the state taken at frame 97 and at frame 900 of scripted play (interpreted). In CI the recompiled `pcetest_random` does the same at frame 100, its states loaded by the interpreter and the other way round; an empty file, a wrong magic number, size or game, a byte missing, added or changed, and a field out of range behind a right checksum are refused. `pce_machine_test` checks that Street Fighter II's bank, the backup RAM and the multitap come back and that the region and six-button settings stay as they are. Through the window's own functions, a state saved in one process and loaded in another gave the same picture 200 frames later in Bonk's Adventure, R-Type, Street Fighter II', Soldier Blade and Populous. Fourteen faults put in `state.c` are each caught, the lost bank and settings only by `pce_machine_test`. Not checked: F2 and F4 pressed in a real window; states from another compiler or version (refused when the struct's size differs, docs/architecture.md). | [runtime/state.c](../runtime/state.c), [tests/headless.c](../tests/headless.c) |
-| P7 | The build contract, with gcc 15.2 (Ninja) on Windows. `ROMS` with Bonk's Adventure, the same with a copier's 512 bytes before it and with its bits reversed, and Street Fighter II' (21 MB of C with the ROM embedded, no warning with `-Wall -Wextra`): each builds its window and `NAME_headless`, plays 900 frames without a ROM given (SDL's dummy drivers), and `--diff` finds no difference in 1,800 frames (99.998% recompiled, Street Fighter II' 81.9%, as in P4). `EMBED_ROM=OFF`: started without a ROM the program stops with its usage, with one it plays. `AUTO_HINTS=OFF`: 73.7% recompiled; 900 frames in the window wrote 2,511 instructions to `NAME.misses`, the same again left the file as it was, and the next build from it recompiled 89.6% (the trace's play differs from the window's, where no button was pressed); played again, one instruction is left for the interpreter. `record_misses = 0` writes none, nor does another game played in the program. `FRONTEND=OFF` builds no window. A HuCard in `ROMS` without `pce` in `SYSTEMS` stops the build with a message. The system adds no option of its own (`test_build_contract`). In CI `pcetest_random_headless -` runs the embedded ROM in lockstep and gives the file's picture, and `pce_machine_test` checks what `.misses` keeps. Not checked: the release kit (P8); the window of a recompiled game on Linux. | [CMakeLists.txt](../CMakeLists.txt), [recomp](../recomp/) |
-| P8 | Release: in the default `SYSTEMS`, the kit, the docs and the site. `make_release.py` with MSVC built the programs, checked the kit by recompiling a HuCard made in the check, and packed the archive (before the CPU change below). `tools/site_data.py` over the user's library (no upload) found 357 of 359 games booting; the two others (Busou Keiji - Cyber Cross, Maniac Pro Wres) hung, and run in MAME. The P2-P3 sweep had missed them: it counted black pixels as matches. `pce_boot.py` now also counts the pixels not black in both ("lit"). Both were traced instruction by instruction beside MAME. (1) RTI restored P before its last cycles, so an interrupt could follow at once; MAME runs one instruction first. Maniac Pro Wres' timer handler, nested, re-entered forever. P is now set after the last sample, as CLI does. (2) An interrupt took 8 cycles to enter, MAME's 7: Cyber Cross polls the vblank flag with interrupts on, and 8 made its loop miss it on every frame. Now 7. Scored on all 411 HuCards at frames 1200 and 2400, at least 50% / 95% / 100% of the lit pixels: before 409 / 397 / 326 and 396 / 379 / 301; RTI alone 410 / 398 / 327 and 397 / 380 / 302; entry alone 410 / 397 / 328 and 402 / 384 / 306; both, taken, 411 / 398 / 329 and 403 / 385 / 307. With both, two frames at 1200 and eleven at 2400 gain more than 5% and one and three lose it (F1 Circus '91 100% to 92%; Sonic Spike 99.5% to 21%, its Japanese version 22% to 97%; Moto Roader (USA); TV Sports Football); no picture is blank where MAME's is not. Under 50% at 2400: Moto Roader (both), New Adventure Island (both), Paranoia, Psychosis, Shougi Shoshinsha Muyou, Sonic Spike; not traced. With the final code: the 640,000 SingleStepTests, the self-check (entry and RTI's delay added), the PC Engine tests, `--state` at frames 97 and 900 on all 411, and all 411 recompiled in lockstep for 1,800 frames without a difference; the site run boots 359 of 359. Not checked: hardware (both rules are MAME's; the corpus does not cover interrupts), the release build on Linux and macOS. | [README](../README.md), [cpu/huc6280](../../../cpu/huc6280/) |
-| Speed | The PSG adds each channel's level for whole runs of clocks between changes of its wave or noise counter, instead of stepping all six channels on every PSG clock (the LFO stays clock by clock); the background is drawn a tile row at a time, its name table entry and planes read once a tile instead of once a dot. All 455 HuCards of the folder (SuperGrafx included) ran 1,500 frames of scripted play on `main` and on this change, every frame and the whole sound hashed: all 455 are the same. The median game runs 2.11 times as fast (1.01 to 3.51); Bonk's Adventure from 10.2 to 17.2 times real time. The PC Engine tests pass. | [runtime/psg.c](../runtime/psg.c) |
+## 2026-12-04 · Docs on the template
+- README rewritten to the system template (status table, playing, controls, recompiling, known gaps); roadmap added with *Remaining* in order of importance and *Done*.
+- Remaining holds only the open items the docs already stated; to be redone against MAME.
+- Every relative link in the README and roadmap checked to resolve to a file and heading.
+
+Docs: [README](../README.md), [roadmap](roadmap.md)
+
+## 2026-12-02 · Speed
+- The PSG adds each channel's level for whole runs of clocks between changes of its wave or noise counter, instead of stepping all six channels on every PSG clock (the LFO stays clock by clock); the background is drawn a tile row at a time, its name table entry and planes read once a tile instead of once a dot.
+- All 455 HuCards of the folder (SuperGrafx included) ran 1,500 frames of scripted play on `main` and on this change, every frame and the whole sound hashed: all 455 are the same.
+- The median game runs 2.11 times as fast (1.01 to 3.51);
+- Bonk's Adventure from 10.2 to 17.2 times real time.
+- The PC Engine tests pass.
+
+Docs: [runtime/psg.c](../runtime/psg.c)
+
+## 2026-12-01 · P8
+- Release: in the default `SYSTEMS`, the kit, the docs and the site.
+- `make_release.py` with MSVC built the programs, checked the kit by recompiling a HuCard made in the check, and packed the archive (before the CPU change below).
+- `tools/site_data.py` over the user's library (no upload) found 357 of 359 games booting; the two others (Busou Keiji - Cyber Cross, Maniac Pro Wres) hung, and run in MAME.
+- The P2-P3 sweep had missed them: it counted black pixels as matches.
+- `pce_boot.py` now also counts the pixels not black in both ("lit").
+- Both were traced instruction by instruction beside MAME.
+- (1)
+- RTI restored P before its last cycles, so an interrupt could follow at once;
+- MAME runs one instruction first.
+- Maniac Pro Wres' timer handler, nested, re-entered forever.
+- P is now set after the last sample, as CLI does.
+- (2)
+- An interrupt took 8 cycles to enter, MAME's 7:
+- Cyber Cross polls the vblank flag with interrupts on, and 8 made its loop miss it on every frame.
+- Now 7.
+- Scored on all 411 HuCards at frames 1200 and 2400, at least 50% / 95% / 100% of the lit pixels: before 409 / 397 / 326 and 396 / 379 / 301;
+- RTI alone 410 / 398 / 327 and 397 / 380 / 302; entry alone 410 / 397 / 328 and 402 / 384 / 306; both, taken, 411 / 398 / 329 and 403 / 385 / 307.
+- With both, two frames at 1200 and eleven at 2400 gain more than 5% and one and three lose it (F1 Circus '91 100% to 92%;
+- Sonic Spike 99.5% to 21%, its Japanese version 22% to 97%;
+- Moto Roader (USA);
+- TV Sports Football); no picture is blank where MAME's is not.
+- Under 50% at 2400:
+- Moto Roader (both), New Adventure Island (both), Paranoia, Psychosis, Shougi Shoshinsha Muyou, Sonic Spike; not traced.
+- With the final code: the 640,000 SingleStepTests, the self-check (entry and RTI's delay added), the PC Engine tests, `--state` at frames 97 and 900 on all 411, and all 411 recompiled in lockstep for 1,800 frames without a difference; the site run boots 359 of 359.
+- Not checked: hardware (both rules are MAME's; the corpus does not cover interrupts), the release build on Linux and macOS.
+
+Docs: [README](../README.md), [cpu/huc6280](../../../cpu/huc6280/)
+
+## 2026-12-01 · P7
+- The build contract, with gcc 15.2 (Ninja) on Windows.
+- `ROMS` with Bonk's Adventure, the same with a copier's 512 bytes before it and with its bits reversed, and Street Fighter II' (21 MB of C with the ROM embedded, no warning with `-Wall -Wextra`): each builds its window and `NAME_headless`, plays 900 frames without a ROM given (SDL's dummy drivers), and `--diff` finds no difference in 1,800 frames (99.998% recompiled, Street Fighter II' 81.9%, as in P4).
+- `EMBED_ROM=OFF`: started without a ROM the program stops with its usage, with one it plays.
+- `AUTO_HINTS=OFF`:
+- 73.7% recompiled;
+- 900 frames in the window wrote 2,511 instructions to `NAME.misses`, the same again left the file as it was, and the next build from it recompiled 89.6% (the trace's play differs from the window's, where no button was pressed); played again, one instruction is left for the interpreter.
+- `record_misses = 0` writes none, nor does another game played in the program.
+- `FRONTEND=OFF` builds no window.
+- A HuCard in `ROMS` without `pce` in `SYSTEMS` stops the build with a message.
+- The system adds no option of its own (`test_build_contract`).
+- In CI `pcetest_random_headless -` runs the embedded ROM in lockstep and gives the file's picture, and `pce_machine_test` checks what `.misses` keeps.
+- Not checked: the release kit (P8); the window of a recompiled game on Linux.
+
+Docs: [CMakeLists.txt](../CMakeLists.txt), [recomp](../recomp/)
+
+## 2026-12-01 · P6
+- Save states (`state.c`):
+- `pce_headless --state` saves, runs 120 frames on, loads the state into a machine just made, whose RAM and VRAM hold other bytes, and runs that on; then into the machine that saved it, and a state of the second machine into the first.
+- The whole machine (CPU, RAM, VRAM, picture, PSG and samples) must be the same each time.
+- All 411 HuCards pass, with the state taken at frame 97 and at frame 900 of scripted play (interpreted).
+- In CI the recompiled `pcetest_random` does the same at frame 100, its states loaded by the interpreter and the other way round; an empty file, a wrong magic number, size or game, a byte missing, added or changed, and a field out of range behind a right checksum are refused.
+- `pce_machine_test` checks that Street Fighter II's bank, the backup RAM and the multitap come back and that the region and six-button settings stay as they are.
+- Through the window's own functions, a state saved in one process and loaded in another gave the same picture 200 frames later in Bonk's Adventure, R-Type, Street Fighter II', Soldier Blade and Populous.
+- Fourteen faults put in `state.c` are each caught, the lost bank and settings only by `pce_machine_test`.
+- Not checked:
+- F2 and F4 pressed in a real window; states from another compiler or version (refused when the struct's size differs, docs/architecture.md).
+
+Docs: [runtime/state.c](../runtime/state.c), [tests/headless.c](../tests/headless.c)
+
+## 2026-12-01 · P5
+- The window (`frontend.c`), run as the window runs it (`System.open`, `frame`, `close`) on copies of all 411 HuCards for 1,200 frames: every one opens and runs (47,727 samples a second in the ten looked at), and the pictures are 224 to 376 dots wide at two dot clocks.
+- The picture's columns are quarters of a 5.37 MHz dot (4, 3 or 2 to a dot), so every width keeps its proportions;
+- 360 dots and up (Morita Shougi PC, Yo, Bro, Shougi Shoshinsha Muyou) lose the columns past 352, as Yo, Bro does in MAME.
+- Looked at:
+- Bonk's Adventure (256), R-Type (336), Yo, Bro (368).
+- `retrocast` and a recompiled Bonk (`ROMS`) ran 300 frames with SDL's dummy drivers; the recompiled one ran 1,800 frames in lockstep (99.998% recompiled).
+- Backup RAM:
+- 30 games wrote theirs to `ROM.sav` in those 1,200 frames;
+- Soldier Blade's file came back unchanged on a second run, and a byte changed in it was kept.
+- The port has a multitap: against the build before it, 1,800 frames of scripted play, all 411 games give the same pictures (13 a game) and sound when every read is answered as pad 1; with pads 2-5 absent 87 differ, as they read them (the old build gave every player pad 1's buttons).
+- The first version lost player 1's pad in Youkai Douchuuki, which never raises CLR, the multitap's reset; until a game does, only pad 1 is read.
+- 335 games read all five pads.
+- Player 2's pad changed Bomberman '93's path, and in Street Fighter II' (six-button pads)
+- III, IV and I gave three different attacks.
+- The detector and the CMake rule name all 411 `pce`, and `test_detect` has ten made-up cases.
+- `pce_machine_test` checks the multitap's and six-button scans: eight faults put in the port are each caught.
+- All of `retrocast`'s systems are in one program, so the PSG and video functions got a `pce_` prefix (`psg_write` was also the Genesis's).
+- Not checked: a real gamepad, a screen, hardware; the sound by ear; a width or dot clock changed in mid-frame (drawn with one a frame);
+- `.7z` and `.zip` files (not read); save states (P6);
+- `EMBED_ROM` and the `.misses` file written while playing (P7).
+
+Docs: [frontend.c](../frontend.c), [runtime/detect.c](../runtime/detect.c)
+
+## 2026-12-01 · P4
+- `pcerecomp` makes C from the interpreter's own templates, keyed by the 8 KB ROM page and the address.
+- `tools/pce_diff.py` traced, recompiled and compiled all 411 HuCards of the P2-P3 sweep and ran each for 1,800 frames of scripted play with the interpreter beside it (gcc 15.2, `-O1`): no difference in any, the whole machine compared byte by byte after every frame (CPU, RAM, VRAM, picture, PSG and samples; pointers and the coverage counters left out).
+- Share of CPU cycles run recompiled, on the same play that was traced: median 99.999%, at least 99% in 372 games, at least 90% in 406; lowest Street Fighter II' (81.9%) and Andre Panza Kick Boxing (87.9%).
+- In Street Fighter II' no ROM code was interpreted: the rest is code in RAM, which is not recompiled.
+- The machine now runs only when a point of the line or the timer is due, or the I/O page is accessed, instead of on every CPU cycle.
+- Against the build before that change, all 411 games gave the same pictures (one every 60 frames) and the same sound over 1,800 frames, so the comparison with MAME above stands; the first run of that check found 8 games one sample short, as a frame ending inside an instruction left its last clocks unrun.
+- The 640,000 SingleStepTests and the CPU's self-check pass.
+- CI (gcc, clang, MSVC) runs `pcetest_random`: four pages of random instructions switched by TAM, loops, block transfers, calls and interrupts, 300 frames in lockstep with over 99.9% recompiled.
+- Eleven deliberate faults were tried in the generated code and its runtime: ten make it fail (the TAM page check, either stop condition, T set or cleared, a free opcode or operand fetch, the PC, an unchecked goto, the page ignored in the lookup); chaining to the wrong block does not, as that block does not know the address and returns.
+- Speed (Bonk's Adventure, 1,800 frames, gcc 15.2 `-O2`):
+- 3.36 s with the per-cycle clock, 2.22 s interpreted and 2.02 s recompiled with the new one; with the sound left out 1.05 s and 0.84 s.
+- The PSG and the video take most of the time, so recompiling gains 9%.
+- Compiling a game takes up to 90 s and 1 GB (2.5 MB of ROM:
+- 8 MB of C).
+- Not checked: hardware; code reached only by play the trace did not see (it runs in the interpreter);
+- `ROMS`, which needs P5's detector.
+
+Docs: [recomp](../recomp/), [tools/pce_diff.py](../../../tools/pce_diff.py)
+
+## 2026-12-01 · P2-P3 sweep
+- `tools/pce_boot.py` ran all 411 HuCards of the No-Intro folder (the Wii U Virtual Console copies left out), unpacked from their `.7z`, to frame 1200 in `pce_headless` and in MAME 0.289 (`pce`, or `tg16` for US dumps;
+- `tools/pce_mame_snap.lua`), and compared the pictures (MAME's columns 4, 3 or 2 to ours by the dot clock, the best offset, an edge MAME clips allowed up to 5% of the width; a pixel matches within 12 of MAME's per channel, as MAME's 3-to-8-bit colour levels differ; shares counted before rounding).
+- Result:
+- 326 frames match every compared pixel, 408 at least 95%, all 411 at least 90% (corrected in P8: two of them were a black picture, hung, against a dark one).
+- Under 95%:
+- Battle Royale (90.6%), Barunba (92.8%) and Paranoia (93.6%: its demo draws random numbers from the count of video interrupts, which still differs on some frames).
+- The sweep found twelve faults, each traced against MAME (Lua taps on the VDC ports and RAM, `trace` logs compared instruction by instruction, RAM compared at the same frame):
+- (1) the picture kept 8 lines lower than MAME's screen (MAME's frame starts 4 lines into vsync, its screen 18 lines after;
+- `PCE_FIRST_LINE` 22);
+- (2) the raster counter counted only displayed lines, so compare values past the display never fired (Yo, Bro waited forever);
+- (3) raster and vblank flags were raised together, so a raster handler's status read cleared the vblank (Power Tennis stuck); each now has its own point of the line, as in MAME;
+- (4) the SAT DMA flag came with the vblank flag, MAME's 4 lines later (Kore ga Pro Yakyuu '90 kept the status it read);
+- (5) the I/O port's bit 7 read 1;
+- MAME always reads 0 (the CD-ROM signal), and Kore ga Pro Yakyuu '89 and '90 stop on 1;
+- (6) no backup RAM:
+- MAME's PC Engine has the CD-ROM interface's 2 KB at bank $F7 (and 64 KB at $80-$87), with its lock at $1803/$1807, starting formatted (`HUBM`);
+- Boxyboy, Soukoban World and Lady Sword said none was connected;
+- (7)
+- Populous' 32 KB of card RAM at banks $40-$43 (by CRC, as MAME's software list);
+- (8) a block transfer took X, A and Y back from the stack it had overwritten;
+- MAME keeps them (Battle Royale clears all RAM with TAI); the 640,000 SingleStepTests still pass, none moving over the stack;
+- (9) the timer: a counter at 0 reads $7F in the last 5 cycles before it expires (Mesen2's rule;
+- Battle Royale waits for it with a reload of 0);
+- (10) a write to the interrupt mask ($1402) took effect before the CPU sampled the interrupts of that cycle:
+- After Burner II's timer handler unmasks the timer just before acknowledging it, re-entered and froze at frame 99 (14.4% to 100%);
+- (11) the raster counter is now latched to 64 one line before the display, as MAME notes, lines are drawn early in the line (with the vblank point) rather than at its end, and a BYR write sets the next background line itself (Paranoia 8.7% to 93.6%;
+- Stratego 98.0% to 96.9%, the largest drop);
+- (12) the comparator missed MAME clipping the last 16 of Yo, Bro's 368 columns (86.2% to 100%).
+- Tried and left out:
+- CLI taking effect at once, as MAME does, lowered the matches (379 at 95%, from 398), so CLI keeps the one-instruction delay.
+- `test_pce_boot` and `pce_machine_test` check the comparison, the mask write and the counter's latch; the PC Engine tests, the CPU corpus and its self-check pass.
+
+Docs: [tools/pce_boot.py](../../../tools/pce_boot.py)
+
+## 2026-12-01 · P3
+- The PSG follows MAME 0.289's `c6280` and was compared with MAME's own build in two ways.
+- (1)
+- The model alone: a Lua tap logged every PSG write MAME made in 30 s of Street Fighter II' (`pce`, 401,671 writes, music with direct D/A samples and noise), and the writes were replayed through `psg.c` at the same times.
+- Against MAME's WAV of the same run, each second (best offset within 1 s) correlated at a median of 0.9985 (minimum 0.98), at the same loudness (0.998).
+- (2)
+- The whole machine:
+- 30 s from power-on in `pce_headless` and in MAME (`tg16` or `pce`, `-wavwrite`).
+- Bonk's Adventure: median 0.996, minimum 0.936, loudness within 1% every second.
+- Street Fighter II': the same loudness every half second and the music starting at 5 s in both, but correlation falls from 0.99 to about 0.85 after the first seconds.
+- Its samples are written at times the machine's timing sets, which differs from MAME's; the replay shows the PSG itself matches.
+- Splatterhouse's attract mode is silent in both.
+- The remaining offset between the WAVs grows 5 ppm: the WAV header holds 47,727 Hz for 47,727.27.
+- `pce_psg_test` (CI) checks a square wave's pitch (437 Hz) and peak level, a balance of 0 muting a side, volume 0, direct D/A and noise.
+- 30 s of Bonk with sound ran in 3.4 s (gcc).
+
+Docs: [runtime](../runtime/)
+
+## 2026-12-01 · P2
+- `pce_headless` ran 56 HuCards (9 picked, 48 taken evenly from the No-Intro folder, Bonk's Adventure in both;
+- US and Japanese) for 1,200 frames each.
+- All 56 reached a title, a menu or the attract mode.
+- Four that were black or mid-fade at frame 1,200 were run to 2,400 frames with a picture every 150-300 frames:
+- Blazing Lazers (intro, then title at 1,050, Run starts Area 1 with scrolling and sprites), Andre Panza Kick Boxing (title, then menu, 320 pixels wide), Susanoou Densetsu (title, story scenes).
+- Street Fighter II' (2.5 MB) reached its title through the $1FF0 mapper.
+- The US dumps were all stored unreversed; with the region bit set (PC Engine), the US Hudson games stopped at one loop ($4DBC) before setting up the display, and with it clear (TurboGrafx-16) all 56 ran, Japanese ones included.
+- Frames were checked by eye, not against MAME or Mesen2.
+- `pce_machine_test` (CI, no game) runs a HuCard made in the test: the VCE colours, a tile at the display's first line (2 + 1 + 15 + 2 lines after vsync), the backdrop beside it, the black border above, two vblank interrupts in two frames, and 110-117 timer interrupts in two frames (116.9 expected).
+- 3,600 frames of Bonk's Adventure ran in 2.5 s (gcc, about 24 times real time).
+- Not checked: sprite collision and overflow interrupts, HSR's horizontal position, mid-frame scroll splits against a reference.
+
+Docs: [runtime](../runtime/)
+
+## 2026-12-01 · P1
+- `huc6280_tests` ran SingleStepTests huc6280 (`v1`, commit `4ce378e0`, generated from Mesen2): all 640,000 tests passed (2,500 for each of the 256 opcodes).
+- Each test compared A, X, Y, S, P, PC, the eight MPRs, the RAM listed, the cycle count and the bus access of every cycle (read or write, physical address, data; the dummy pin not modelled).
+- The first run failed 10 opcodes.
+- TSB and TRB: the corpus takes Z from A AND the byte and N and V from the byte before the change, so the core follows it (Mesen2's current code takes Z from the result).
+- TMA #0 reads the last value TAM wrote, which the corpus does not record, so the runner takes it from the expected A.
+- Block transfers longer than 500 cycles: the corpus keeps at most 500 cycles and 500 RAM bytes, so those tests replay their recorded reads and are checked on the cycle count and recorded cycles only.
+- ST0-2 write the VDC, which the corpus logs as idle cycles.
+- `huc6280_tests self` checks what the corpus does not: reset (MPR7 = 0, slow, I set, D and T clear), the interrupt entry (8 cycles, B clear, T and D pushed), timer before IRQ1, a timer request dropped since the sample, and CLI's one-instruction delay. gcc, clang and MSVC pass in CI.
+- Not checked against hardware: the corpus is Mesen2's behaviour.
+
+Docs: [cpu/huc6280](../../../cpu/huc6280/)
