@@ -45,6 +45,14 @@ class TestInes(unittest.TestCase):
         rom[7:16] = b"DiskDude!"  # byte 7 'D' would add $40 to the mapper
         self.assertIn("mapper 2,", info(bytes(rom))[1])
 
+    def test_nes2_exponent_size(self):  # Galaxian (Japan): PRG $34 with byte 9 $0F = 2^13 bytes
+        rom = make_rom(f6=0x01, f7=0x08)
+        header = bytearray(rom[:16])
+        header[4], header[9] = 0x34, 0x0F
+        code, text = info(bytes(header) + rom[16 + 0x2000:16 + 0x4000] + rom[16 + 0x4000:])
+        self.assertEqual(code, 0, text)
+        self.assertIn("mapper 0, PRG 8 KB, CHR 8 KB", text)
+
     def test_truncated(self):
         code, text = info(make_rom()[:-1])
         self.assertEqual(code, 2)

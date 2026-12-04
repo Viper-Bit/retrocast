@@ -5,6 +5,32 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-04 · Every game against Mesen2; NES 2.0 exponent sizes
+- **How**: `tools/reference/nes_mesen_sweep.py` runs each `.nes` from power-on
+  with no input in Mesen2 2.1.1 (test-runner mode, RAM zero at power-on) and in
+  `nes_headless`, and compares frames 120 and 600: CPU RAM byte for byte (each
+  Mesen frame matched to the closest of ours by RAM, within 10) and the
+  picture, scored after mapping each of our colours to the Mesen colour it
+  most often covers. Mesen's frame ends at vblank, so its RAM pairs with our
+  frame g but its picture with our frame g-1; the harness scores both.
+- **Result** (4,026 files; 590 not run: 577 unlicensed or pirate, 13 licensed
+  listed below): at frame 600 RAM identical in 1,541, 1-16 bytes off in 1,760, more
+  in 135; pictures 99.9% or better in 3,300, below 90% in 39. Licensed games
+  only: 2,512 compared, RAM identical in 1,194 and 1-16 bytes off in 1,217
+  (mostly stack bytes $1E0-$1FF: return addresses the NMI pushes a few cycles
+  apart), pictures 99.9% or better in 2,439, below 90% in 26.
+- **Fixed**: NES 2.0 headers whose size nibble is F (2^E x (2M+1) bytes) were
+  refused: Galaxian (Japan, both) and the Controller Test Program now load,
+  and an 8 KB PRG mirrors into its 16 KB window. Galaxian's picture now
+  matches Mesen2. Test: `test_nes2_exponent_size`.
+- **Open** (roadmap): Kaijuu Monogatari's logo (RAM identical, banks
+  $68-$73 switched mid-frame by the Namco 163 IRQ; no $E0+ banks, so not the
+  nametable-RAM CHR shortcut), Tecmo Super Bowl, Family BASIC, Bionic
+  Commando (Capcom Classics Mini Mix) and Ganbare Goemon Gaiden (Virtual
+  Console, mapper 25, jams at frame 7), the boards 96/105/547/555. KickMaster
+  differs slightly in colour; Zelda II, Terminator 2, Super Cars and G.I. Joe
+  drift from random seeds.
+
 ## 2026-11-18 Â· MMC5 vertical split ($5200-$5202)
 - **What**: tile columns on one side of $5200 & 31 take ExRAM as their
   nametable, their own Y scroll ($5201 + scanline, mod 240) and CHR bank
