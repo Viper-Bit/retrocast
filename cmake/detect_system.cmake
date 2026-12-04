@@ -243,8 +243,18 @@ function(detect_system file out)
         endif()
     endif()
     # Atari 2600: a cartridge size and a reset vector into $1000-$1FFF
-    if(size EQUAL 2048 OR size EQUAL 4096 OR size EQUAL 8192 OR size EQUAL 16384 OR size EQUAL 32768)
-        math(EXPR at "${size} - 3")
+    # (detect.c): also F0's 64 KB, DPC's 8 KB + 2 KB graphics (+ up to 256 bytes),
+    # and Supercharger images (6 KB, or whole 8448-byte loads) at 20
+    math(EXPR sc_rest "${size} % 8448")
+    if(size EQUAL 6144 OR (size GREATER_EQUAL 8448 AND sc_rest EQUAL 0))
+        set(a26 20)
+    elseif(size EQUAL 2048 OR size EQUAL 4096 OR size EQUAL 8192 OR size EQUAL 16384 OR size EQUAL 32768
+           OR size EQUAL 65536 OR (size GREATER_EQUAL 10240 AND size LESS_EQUAL 10496))
+        set(last ${size})
+        if(size GREATER_EQUAL 10240 AND size LESS_EQUAL 10496)
+            set(last 8192)
+        endif()
+        math(EXPR at "${last} - 3")
         file(READ "${file}" vec OFFSET ${at} LIMIT 1 HEX)
         math(EXPR hi "0x${vec} & 16")
         if(hi)

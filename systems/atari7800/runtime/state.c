@@ -34,7 +34,7 @@ static int sane(const A78Machine *s, const A78Machine *m) {
     if (s->riot.divider != 1 && s->riot.divider != 8 && s->riot.divider != 64 && s->riot.divider != 1024) return 0;
     /* as a26_load */
     if (t->x >= 228 || t->y >= A26_HEIGHT || t->sample_count > 2048 || t->pf_pixel > 1 || t->pf_reflect > 1 ||
-        t->rsync_skip > t->x || t->next_hmove > 6 || t->motion_counter > 15 || t->moving > 0x1f || t->audio_clock >= 228 ||
+        t->rsync_skip > t->x || t->next_hmove > 6 || t->motion_counter > 16 || t->moving > 0x1f || t->audio_clock >= 228 ||
         (t->next_hmove && t->next_hmove <= t->pending_delay[0x2a])) return 0;
     for (unsigned i = 0; i < 5; ++i)
         if ((unsigned)t->position[i] >= A26_WIDTH) return 0;

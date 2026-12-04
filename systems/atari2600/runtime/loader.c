@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-enum { MAX_ROM_SIZE = 32768 };
+enum { MAX_ROM_SIZE = 512 * 1024 };
 
 int a26_load_rom(const char *path, uint8_t **data, size_t *size, char *err, size_t errlen) {
     *data = NULL;

@@ -15,7 +15,7 @@
 static const SettingOption SETTINGS[] = {
     {"region", "Region", "auto=From the ROM|ntsc=NTSC|pal=PAL", "auto",
      "The TV standard the game runs on: auto = from the game itself; ntsc or pal.", 0},
-    {"mapper", "Mapper", "auto=From the ROM|2k|4k|f8|f6|f4|f8sc|f6sc|f4sc|fa|e0|e7|3f", "auto",
+    {"mapper", "Mapper", "auto=From the ROM|2k|4k|f8|f6|f4|f8sc|f6sc|f4sc|fa|e0|e7|3f|fe|f0|ua|cv|dpc|3e|sc", "auto",
      "The cartridge's bank switching: auto = found from the ROM; set it for a\n"
      "game found wrong.", 0},
     {"controllers", "Controllers", "auto=Auto|joysticks=Joysticks|left-paddles=Left paddles|right-paddles=Right paddles|paddles=Both paddles",
@@ -44,7 +44,7 @@ static int sys_setting(const char *key, const char *value) {
         return 1;
     }
     if (!strcmp(key, "mapper")) {
-        static const char *const names[] = {"auto", "2k", "4k", "f8", "f6", "f4", "f8sc", "f6sc", "f4sc", "fa", "e0", "e7", "3f"};
+        static const char *const names[] = {"auto", "2k", "4k", "f8", "f6", "f4", "f8sc", "f6sc", "f4sc", "fa", "e0", "e7", "3f", "fe", "f0", "ua", "cv", "dpc", "3e", "sc"};
         for (unsigned i = 0; i < sizeof names / sizeof names[0]; i++) {
             if (!strcmp(value, names[i])) { mapper = (A26CartType)i; return 1; }
         }
@@ -104,7 +104,7 @@ static int sys_frame(const InputFrame *input, uint32_t *rgb, float *samples, int
     unsigned lines = selected_pal ? 274 : 228;
     for (unsigned i = 0; i < A26_WIDTH * lines; i++) {
         uint8_t pixel = machine.tia.frame[top * A26_WIDTH + i];
-        rgb[i] = (pixel & 1) ? 0 : a26_palette_color(pixel, selected_pal);
+        rgb[i] = a26_palette_color((pixel & 1) ? 0 : pixel, selected_pal);
     }
     return a26_tia_samples(&machine.tia, samples, max);
 }

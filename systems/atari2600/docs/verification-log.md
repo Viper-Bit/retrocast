@@ -5,6 +5,55 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-04 · Atari 2600 cartridge hardware and attract-mode timing
+- Compared RAM and frames with Stella 7.0c using the Atari 2600 reference
+  harness. Kool-Aid Man first diverged at Stella frame 249, when HMOVE
+  overflow caused a false player collision. Frames 248, 249, 250, 300 and
+  600 now match all 128 RAM bytes and all pixels. River Raid also matched
+  exactly at frames 60, 300 and 900. With Berzerk Enhanced Edition's two RNG
+  seed bytes aligned in Stella at frame 3, frames 7, 30, 120, 240 and 600
+  matched all RAM bytes and pixels.
+- Added DPC fetchers, music timing and RNG. Pitfall II matched 127 of 128 RAM
+  bytes and 99.25% of pixels at aligned Stella frames 60, 120 and 600.
+  Saving at iteration 100 and resuming to 200 reproduced the uninterrupted
+  state counters and PPM.
+- Added Supercharger tape loads and timed writes with Stella's replacement
+  loader source. All 17 local images completed 120 headless frame iterations
+  without a CPU jam. At Stella frames 60 and 120, Official Frogger matched all
+  RAM bytes and pixels and Phaser Patrol matched all RAM bytes and 99.46%
+  of pixels. Dragonstomper matched 99.05-99.97% of pixels and its saved run
+  resumed to the same picture. Stella timed out on Escape from the Mindmaster.
+- FE Decathlon and Robot Tank matched all RAM bytes and 99.95% and 99.47%
+  of pixels, respectively, at Stella frames 30 and 120. F0 MegaBoy matched
+  all RAM bytes and pixels at frame 120. UA Funky Fish matched all RAM bytes
+  and pixels at frames 30 and 120. CV MagiCard reached 98.46% with colours
+  mapped at frame 120. Synthetic tests cover FE bus cycles, UA mirrors,
+  F0 bank wrap, CV RAM windows and 3E RAM and ROM selection.
+- PAL blanking uses palette entry zero. Adventure (Europe) improved from
+  70.45% to 99.63% exact pixels at Stella frame 120.
+- MSVC Release with TESTS=ON, Atari 2600 Python suite (16 tests), the
+  cartridge, runtime and bus C suites, and Atari 7800 CTest (8 tests).
+- Full sweep, `a2600_stella_sweep.py --jobs 6` (six Stella copies at once:
+  about 15 minutes for the set) at frames 120 and 600: 838 of 841 compared
+  (before: 820); fail the 32 in 1 multicart, a bad dump and Escape from the
+  Mindmaster (Stella times out). RAM identical at both frames in 738 games
+  (before: 502), within 10 bytes in 43, more in 57. Pictures with colours
+  mapped: 361 at 99.9% or more, 771 at 99% or more (before: 308, 710).
+- The sweep showed 9 games #203 had made worse: it started every game's
+  difficulty switches in B, where Stella's DefProps.hxx starts some in A
+  (Amidar, Berenstain Bears, Masters of the Universe, Mission Survive, Omega
+  Race, Steeplechase (Europe), Stone Age, Treasure Below). A CRC table now
+  starts those in A: all 9 match Stella's RAM at frame 600.
+- Still worse than before #203, not looked into: Cross Force (USA) 9 to 63
+  RAM bytes, China Syndrome (Europe), MagiCard (now CV; was run as 2K),
+  Stellar Track, Berzerk (Europe), all with pictures still 96% or more alike;
+  Garfield (prototype) went from 100% to 86% of pixels.
+- Save states round-trip (600 frames straight against 300, saved, loaded,
+  300 more: the same picture) on Pitfall II, Phaser Patrol, Robot Tank and
+  MegaBoy. `cmake/detect_system.cmake` takes the new sizes as detect.c does.
+- Not checked: DPC audio waveform, 3E retail software, or a full Supercharger
+  playthrough spanning multiple loads.
+
 ## 2026-12-04 · Atari 2600 paddles, picture regressions and automatic region
 - Paddles use VBLANK discharge, INPT0-3 charge timing and SWCHA fire pins.
   Synthetic tests check the resistance endpoints, button pin mapping, and

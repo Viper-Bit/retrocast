@@ -65,7 +65,7 @@ int main(int argc, char **argv) {
             controllers = a26_controller_mode(argv[++i]);
             if (controllers == -2) { fprintf(stderr, "invalid controllers: %s\n", argv[i]); return 2; }
         } else if (!strcmp(argv[i], "--mapper") && i + 1 < argc) {
-            static const char *const names[] = {"auto", "2k", "4k", "f8", "f6", "f4", "f8sc", "f6sc", "f4sc", "fa", "e0", "e7", "3f"};
+            static const char *const names[] = {"auto", "2k", "4k", "f8", "f6", "f4", "f8sc", "f6sc", "f4sc", "fa", "e0", "e7", "3f", "fe", "f0", "ua", "cv", "dpc", "3e", "sc"};
             const char *value = argv[++i];
             unsigned j;
             for (j = 0; j < sizeof names / sizeof names[0]; j++) if (!strcmp(value, names[j])) break;
@@ -163,7 +163,7 @@ int main(int argc, char **argv) {
         static uint32_t rgb[A26_WIDTH * A26_HEIGHT];
         for (unsigned i = 0; i < A26_WIDTH * A26_HEIGHT; i++) {
             uint8_t pixel = machine.tia.frame[i];
-            rgb[i] = (pixel & 1) ? 0 : a26_palette_color(pixel, pal);
+            rgb[i] = a26_palette_color((pixel & 1) ? 0 : pixel, pal);
         }
         if (capture_ppm(ppm, rgb, A26_WIDTH, A26_HEIGHT, A26_WIDTH)) goto done;
     }

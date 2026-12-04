@@ -45,6 +45,16 @@ static void test_scanline(void) {
     assert(tia.position[0] == 0 && !tia.hmove_blank);
     while (tia.x < 33) a26_tia_tick(&tia);
     assert(tia.position[0] == 152 && !tia.moving && !tia.hmove_blank);
+
+    a26_tia_init(&tia);
+    a26_tia_write(&tia, 0x2A, 0);
+    while (tia.x < 34) a26_tia_tick(&tia);
+    a26_tia_write(&tia, 0x20, 0xD0); /* Target 5 is already past. */
+    for (unsigned i = 0; i < 228; i++) a26_tia_tick(&tia);
+    assert(tia.motion_counter == 16 && (tia.moving & 1));
+    a26_tia_write(&tia, 0x20, 0x80);
+    for (unsigned i = 0; i < 5; i++) a26_tia_tick(&tia);
+    assert(!(tia.moving & 1));
 }
 
 static void test_paddles(void) {
@@ -143,8 +153,39 @@ static void test_variable_frames(void) {
     assert(machine.bus.cpu.cycles - second == second - first + 76);
 }
 
+static void test_dpc(void) {
+    A26Dpc dpc;
+    uint8_t display[2048] = {0};
+    a26_dpc_reset(&dpc);
+    assert(a26_dpc_sane(&dpc, 3579545));
+    a26_dpc_clock_random(&dpc);
+    assert(a26_dpc_read(&dpc, display, 0) == 3);
+    a26_dpc_write(&dpc, 0x70, 0);
+    assert(dpc.random == 1);
+
+    a26_dpc_write(&dpc, 0x40, 4);
+    a26_dpc_write(&dpc, 0x48, 3);
+    a26_dpc_write(&dpc, 0x50, 4);
+    a26_dpc_write(&dpc, 0x58, 1);
+    display[2047 - 260] = 0xA5;
+    display[2047 - 259] = 0x5A;
+    assert(a26_dpc_read(&dpc, display, 0x10) == 0xA5);
+    assert(a26_dpc_read(&dpc, display, 0x10) == 0);
+    a26_dpc_write(&dpc, 0x50, 3);
+    assert(a26_dpc_read(&dpc, display, 0x08) == 0x5A);
+
+    a26_dpc_write(&dpc, 0x45, 2);
+    a26_dpc_write(&dpc, 0x5D, 0x10);
+    a26_dpc_write(&dpc, 0x55, 0);
+    for (unsigned i = 0; i < 60; i++) a26_dpc_tick(&dpc, 3579545);
+    assert(dpc.counter[5] == 1 && a26_dpc_read(&dpc, display, 4) == 4);
+    for (unsigned i = 0; i < 60; i++) a26_dpc_tick(&dpc, 3579545);
+    assert(dpc.counter[5] == 0 && a26_dpc_read(&dpc, display, 4) == 0);
+}
+
 int main(int argc, char **argv) {
     assert(argc == 2);
+    test_dpc();
     test_scanline();
     test_paddles();
     test_paddle_controls(argv[1]);

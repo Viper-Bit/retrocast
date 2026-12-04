@@ -9,7 +9,7 @@ program ([recompiling](#recompiling)).
 | Part | State | Notes |
 |---|---|---|
 | CPU (6507) | ✅ works | the shared 6502 core, NMOS decimal mode |
-| Cartridges | 🟡 partial | 2K, 4K, F8, F6, F4, Superchip RAM, FA, E0, E7, 3F; no Supercharger or DPC (Pitfall II) |
+| Cartridges | 🟡 partial | 2K, 4K, F8, F6, F4, Superchip RAM, FA, E0, E7, 3F, FE, 3E, F0, UA, CV, DPC and Starpath Supercharger |
 | RIOT | ✅ works | RAM, ports, timer |
 | Picture (TIA) | ✅ works | matches Stella 7.0 on the games compared; a few motion quirks differ |
 | Sound (TIA) | ✅ works | not compared with a reference recording |
@@ -47,7 +47,7 @@ assigned in console port order.
 
 | Key | Values |
 |---|---|
-| `mapper` | `auto`, `2k`, `4k`, `f8`, `f6`, `f4`, `f8sc`, `f6sc`, `f4sc`, `fa`, `e0`, `e7`, `3f` |
+| `mapper` | `auto`, `2k`, `4k`, `f8`, `f6`, `f4`, `f8sc`, `f6sc`, `f4sc`, `fa`, `e0`, `e7`, `3f`, `fe`, `f0`, `ua`, `cv`, `dpc`, `3e`, `sc` |
 | `controllers` | `auto`, `joysticks`, `left-paddles`, `right-paddles`, `paddles` |
 | `region` | `auto`, `ntsc`, `pal` |
 
@@ -68,8 +68,7 @@ See the [root guide](../../docs/recompiling.md). For the 2600:
 
 ## Known gaps
 
-- Pitfall II, Supercharger tapes and FE-scheme games (Decathlon, Robot Tank)
-  don't load or don't run right.
+- DPC+, CDF and multicarts are still unsupported.
 - A game whose controllers are found wrong needs Controllers set by hand.
 - The difficulty and colour switches have no key.
 
