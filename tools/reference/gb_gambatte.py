@@ -88,8 +88,8 @@ def cases(base, only=None):
     out = []
     for d, _, files in os.walk(os.path.join(base, "gambatte")):
         for f in sorted(files):
-            if f.endswith((".gb", ".gbc")) and (not only or only in f):
-                rel = os.path.relpath(os.path.join(d, f), base).replace(os.sep, "/")
+            rel = os.path.relpath(os.path.join(d, f), base).replace(os.sep, "/")
+            if f.endswith((".gb", ".gbc")) and (not only or only in rel):
                 out += [(rel, m, digits) for m, digits in expected(f)]
     return sorted(out)
 

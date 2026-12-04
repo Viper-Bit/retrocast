@@ -40,7 +40,7 @@ typedef struct Gb {
      * no partner: SB reads $FF. Bytes sent are kept for the test runner. */
     uint8_t sb, sc;
     uint16_t speed_wait;       /* M-cycles left in a CGB speed switch */
-    int serial_left;           /* M-cycles until the transfer ends; 0 = none */
+    uint8_t serial_clk, serial_bits, serial_ofs;  /* the internal serial clock (DIV bit 7, halved) and bits shifted */
     char serial_out[4096];
     int serial_n;
     /* joypad: P1 select bits, buttons held (core/input_log.h PAD_* bits) */

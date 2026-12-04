@@ -33,6 +33,18 @@ static uint8_t dma_peek(Gb *g, uint16_t a) {
     return g->wram[wram_at(g, a)];
 }
 
+/* DIV fell from `old` to `now`: the serial clock (SameBoy's GB_serial_master_edge)
+ * toggles on each fall of bit 7 (bit 2 for the Color's fast clock) and an
+ * internal-clock transfer shifts a bit in (1s, no partner) as it goes low. */
+static void serial_edge(Gb *g) {
+    if ((g->serial_clk ^= 1) || (g->sc & 0x81) != 0x81) return;
+    g->sb = (uint8_t)(g->sb << 1 | 1);
+    if (++g->serial_bits == 8) g->serial_bits = 0, g->sc &= 0x7F, g->ifl |= INT_SERIAL;
+}
+static void serial_div(Gb *g, uint16_t old, uint16_t now) {
+    if (old & ~now & (g->cgb && !g->compat && (g->sc & 2) ? 4 : 0x80)) serial_edge(g);
+}
+
 static void tick(Gb *g);
 /* A TAC write after its cycle's tick (d0: DIV before it, old: TAC before). Switching
  * the selected bit or disabling can make a falling edge; so does enabling a bit that
@@ -75,7 +87,7 @@ static void tick(Gb *g) {
         else apu_frame_step(g);
     }
 
-    if (g->serial_left && !--g->serial_left) g->sb = 0xFF, g->sc &= 0x7F, g->ifl |= INT_SERIAL;
+    serial_div(g, (uint16_t)(old + g->serial_ofs), (uint16_t)(g->div + g->serial_ofs));
 
     if (g->dma_start && !--g->dma_start) g->dma_on = 1, g->dma_pos = 0, g->dma_src = g->dma_next;
     if (g->dma_on) {  /* 160 cycles that each move a byte; the bus is free after the last */
@@ -104,7 +116,7 @@ static uint8_t io_read(Gb *g, uint16_t a) {
         return (uint8_t)(0xC0 | g->p1 | low);
     }
     case 0xFF01: return g->sb;
-    case 0xFF02: return g->sc | 0x7E;
+    case 0xFF02: return g->sc | 0x7C | (g->cgb && !g->compat ? 0 : 2);
     case 0xFF04: return (uint8_t)(g->div >> 8);
     case 0xFF05: return g->tima;
     case 0xFF06: return g->tma;
@@ -144,18 +156,19 @@ static void io_write(Gb *g, uint16_t a, uint8_t v) {
     case 0xFF00: g->p1 = v & 0x30; return;
     case 0xFF01: g->sb = v; return;
     case 0xFF02:
-        g->sc = v & 0x81;
-        if ((v & 0x81) == 0x81) {  /* internal clock: send SB */
-            if (g->serial_n < (int)sizeof g->serial_out - 1) g->serial_out[g->serial_n++] = (char)g->sb;
-            g->serial_left = (512 - (g->div & 511)) / 4 + 7 * 128 - 1;  /* the first bit goes at DIV's next bit-8 fall; -1 as measured by boot_sclk_align */
-        }
+        g->serial_bits = 0;
+        if (g->cgb && g->serial_clk) serial_edge(g);  /* Color: the clock goes low now, with the old SC (SameBoy); the DMG's keeps its phase (mooneye boot_sclk_align) */
+        g->sc = v & (g->cgb && !g->compat ? 0x83 : 0x81);
+        if ((v & 0x81) == 0x81 && g->serial_n < (int)sizeof g->serial_out - 1)  /* internal clock: send SB */
+            g->serial_out[g->serial_n++] = (char)g->sb;
         return;
     case 0xFF04: {  /* reset the counter; a falling edge on the way counts */
         int before = timer_bit(g->div, g->tac);
         unsigned apu_bit = g->double_speed ? 0x2000 : 0x1000;
         if ((g->div & apu_bit) && !(g->double_speed && g->apu.ds_delay &&
                                    (g->div & (apu_bit * 2 - 1)) == apu_bit)) apu_frame_step(g);
-        g->div = 0;
+        serial_div(g, (uint16_t)(g->div + g->serial_ofs), 0);
+        g->div = 0, g->serial_ofs = 0;
         if (before) timer_inc(g);
         return;
     }
@@ -298,6 +311,12 @@ void gb_write(GbCpu *c, uint16_t a, uint8_t v) {
         timer_tac_write(g, v, d0, old);
         return;
     }
+    if (a == 0xFF02) {  /* SC takes effect before the cycle's serial clock edge */
+        io_write(g, a, v);
+        tick(g);
+        hdma_poll(g);
+        return;
+    }
     tick(g);
     hdma_poll(g);
     if (g->dma_on && a >= 0xFE00 && a < 0xFF00) return;
@@ -394,6 +413,7 @@ void gb_step(Gb *g) {
             uint64_t left = g->frame_end - c->cycles;
             g->frame_end = c->cycles + (g->double_speed ? (left + 1) / 2 : left * 2);
         }
+        serial_div(g, g->div, 0);
         g->double_speed ^= 1, g->half = 0, g->div = 0;
         if (g->double_speed && g->apu.power) g->apu.ds_delay ^= 1;
         g->key1 = 0, c->stopped = 0, c->pc++;
@@ -449,6 +469,11 @@ int gb_load_model(Gb *g, const uint8_t *rom, size_t size, int model, char *err, 
     c->d = BOOT[m].r[4], c->e = BOOT[m].r[5], c->h = BOOT[m].r[6], c->l = BOOT[m].r[7];
     c->sp = 0xFFFE, c->pc = 0x0100;
     g->div = g->compat ? BOOT[m].div_compat : BOOT[m].div;
+    /* shortcut: the DMG's serial clock runs a cycle ahead of DIV until DIV is
+     * written (mooneye boot_sclk_align vs boot_div and Gambatte's serial tests);
+     * replace with the real counters' relation if one is found. */
+    g->serial_ofs = g->cgb ? 0 : 4;
+    g->serial_clk = (uint16_t)(g->div + g->serial_ofs) >> 8 & 1;
     if (g->cgb) memset(g->bg_pal, 0xFF, sizeof g->bg_pal);  /* the boot ROM leaves the background white */
     if (g->compat) {  /* the boot ROM picked the palettes; B = title checksum (AGB: + 1), DE = $0008, HL = $007C */
         memset(g->obj_pal, 0xFF, sizeof g->obj_pal);
