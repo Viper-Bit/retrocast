@@ -38,12 +38,17 @@ unsigned sms_mapper(const uint8_t *rom, size_t size) {
     }
 }
 
+/* A .gg is a Game Gear cartridge and a .sms a Master System one, whatever the
+ * header's region says, as Emulicious runs them: Star Wars, Wolfchild and other
+ * Game Gear games carry a Master System region, OutRun Europa (Master System)
+ * a Game Gear one. The region decides for other names. */
 int sms_gg_mode(const uint8_t *data, size_t size, const char *path) {
+    size_t n = path ? strlen(path) : 0;
+    if (n >= 3 && path[n - 3] == '.' && (path[n - 2] | 32) == 'g' && (path[n - 1] | 32) == 'g') return 1;
+    if (n >= 4 && path[n - 4] == '.' && (path[n - 3] | 32) == 's' && (path[n - 2] | 32) == 'm' && (path[n - 1] | 32) == 's') return 0;
     long h = sms_header(data, size);
     unsigned region = h >= 0 ? data[h + 15] >> 4 : 0;
-    if (region >= 3 && region <= 7) return region >= 5;
-    size_t n = path ? strlen(path) : 0;
-    return n >= 3 && (path[n - 3] == '.') && (path[n - 2] | 32) == 'g' && (path[n - 1] | 32) == 'g';
+    return region >= 5 && region <= 7;
 }
 
 uint32_t sms_cart_addr(const SmsCart *c, uint16_t a) {

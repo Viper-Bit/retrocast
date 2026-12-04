@@ -29,8 +29,10 @@ build/retrocast path/to/game.sms
 
 A cartridge is recognised by its "TMR SEGA" header; one without a header
 needs the `.sms` or `.gg` extension, or `--system sms` / `gg`. A Game Gear
-cartridge is told apart by its header's region (or the `.gg` name); a
-Master System cartridge runs in Master System mode, as on the console.
+cartridge is told apart by the `.gg` name (a `.sms` is a Master System
+one), or by its header's region for other names: some games carry the
+other system's region. A Master System cartridge runs in Master System
+mode, as on the console.
 
 ## Controls and settings
 
@@ -60,6 +62,7 @@ the interpreter: drawing the picture costs far more than the Z80.
 - Games using the FM sound unit play its PSG music only.
 - The Game Gear's stereo is mono.
 - The light phaser and paddles aren't there.
+- Colour changes within a frame (Madou Monogatari A's fade) are lost.
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.
 

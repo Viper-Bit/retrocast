@@ -5,6 +5,40 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-04 � Every game against Emulicious; .gg and .sms decide the mode
+- **How**: `tools/reference/sms_emulicious_sweep.py` runs each `.sms` and `.gg`
+  from power-on with no input in Emulicious (its core classes driven by
+  `SmsEmulicious.java`, no BIOS) and in `sms_headless`, and compares frames
+  120 and 600: work RAM byte for byte (each frame matched to the closest of
+  ours by RAM, within 10) and the picture (Emulicious's active area at a fixed
+  place in its 342 x 262 frame), scored after mapping each of our colours to
+  Emulicious's it most often covers; our pictures from two frames before to
+  two after are tried.
+- **Fixed**: the header's region decided the Game Gear mode before the file
+  name, so Star Wars, Wolfchild, James Pond II, Tesserae and Doraemon (.gg
+  with a Master System region) ran as Master System games, with wrong colours
+  or black, and OutRun Europa (.sms with a Game Gear region) as a Game Gear
+  game. Now `.gg` and `.sms` decide, as Emulicious does; the region only for
+  other names. Star Wars, Wolfchild and OutRun Europa then match Emulicious
+  in RAM and every pixel. `sms_tests.c` checks the rule.
+- **Result** (1,394 files, every one run by both; licensed games at frame 600):
+
+  | | Master System | Game Gear |
+  |---|---|---|
+  | Compared | 435 | 439 |
+  | RAM identical | 48 | 77 |
+  | RAM 1-16 bytes off | 276 | 278 |
+  | RAM more | 111 | 84 |
+  | Picture 99.9% or better | 364 | 365 |
+  | Picture below 90% | 32 | 17 |
+
+- **Open**: Madou Monogatari A's fade changes colour within the frame in
+  Emulicious, not in ours; Micro Machines 2 (Game Gear) is scrolled
+  differently; Power Strike II and GG Aleste II drift far apart by frame
+  600. The Brazilian Mega Drive 4 built-in games (Fabrica de Chocolate and
+  others) score low because Emulicious draws them garbled; ours shows their
+  title screens.
+
 ## 2026-11-23 · S4 · the Game Gear mode
 - **Self-checks** (`sms_tests`): the mode from the header and the file
   name, two-byte palette writes to colours 3 and 31, ----BBBBGGGGRRRR

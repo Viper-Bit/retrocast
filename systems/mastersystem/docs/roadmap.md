@@ -6,10 +6,10 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | The 13 sampled games that don't reach a title | the known failures, from the sample of every 5th game |
+| 1 | Line-interrupt and raster timing: Micro Machines 2 (Game Gear) scrolled differently, Power Strike II and GG Aleste II apart from Emulicious by frame 600 | the licensed games furthest from Emulicious |
 | 2 | Public test ROMs: ZEXALL on the console, FluBBa's VDP tests, the SMS Test Suite | the picture is checked by unit tests and games only |
 | 3 | The FM sound unit | Japanese games have FM music |
-| 4 | Palette changes within a frame | colours are taken at the frame's end, so raster effects are lost |
+| 4 | Palette changes within a frame | colours are taken at the frame's end, so raster effects are lost (Madou Monogatari A's fade) |
 | 5 | Game Gear stereo (port $06) | sound is mono |
 | 6 | The SMS2's 224- and 240-line modes | a few games use them |
 | 7 | The light phaser, paddles | their games can't be played |

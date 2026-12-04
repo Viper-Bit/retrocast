@@ -115,10 +115,12 @@ int main(int argc, char **argv) {
     if (wav && (!w || fseek(w, 44, SEEK_SET))) { perror(wav); return 2; }
     long samples = 0;
     int failed = 0;
+    FILE *ram_log = getenv("SMS_RAM") ? fopen(getenv("SMS_RAM"), "wb") : NULL;  /* work RAM after every frame */
     for (long i = 0; i < frames && !failed; i++) {
         if (i == state_at && sms_save(&s, state_out)) { perror(state_out); return 2; }
         uint16_t pad = play ? scripted(i, gg) : 0;
         sms_frame(&s, pad, 0);
+        if (ram_log) fwrite(s.ram, 1, sizeof s.ram, ram_log);
         if (diff) {
             sms_frame(&reference, pad, 0);
             const char *what = differs(&s, &reference);
@@ -133,6 +135,7 @@ int main(int argc, char **argv) {
             fwrite(&v, 2, 1, w);
         }
     }
+    if (ram_log) fclose(ram_log);
     if (w && (write_wav(w, samples) || fclose(w))) { perror(wav); return 2; }
     unsigned w0 = gg ? GG_WIDTH : SMS_WIDTH, h0 = gg ? GG_HEIGHT : SMS_HEIGHT, x0 = gg ? GG_X : 0, y0 = gg ? GG_Y : 0;
     static uint8_t seen[4096];

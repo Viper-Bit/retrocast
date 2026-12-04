@@ -139,10 +139,11 @@ static void test_vdp_ports(void) {
 static void test_gamegear(void) {
     memset(rom, 0, sizeof rom);
     memcpy(rom + 0x7FF0, "TMR SEGA", 8);
-    rom[0x7FFF] = 0x6C;                                     /* GG export */
-    assert(sms_gg_mode(rom, 0x8000, "x.sms") == 1);
-    rom[0x7FFF] = 0x4C;                                     /* an SMS cartridge runs as one */
-    assert(sms_gg_mode(rom, 0x8000, "x.gg") == 0);
+    rom[0x7FFF] = 0x6C;                                     /* GG export: the region decides without a known name */
+    assert(sms_gg_mode(rom, 0x8000, "x.bin") == 1 && sms_gg_mode(rom, 0x8000, NULL) == 1);
+    assert(sms_gg_mode(rom, 0x8000, "x.sms") == 0);         /* the name wins (OutRun Europa) */
+    rom[0x7FFF] = 0x4C;                                     /* SMS export */
+    assert(sms_gg_mode(rom, 0x8000, "x.bin") == 0 && sms_gg_mode(rom, 0x8000, "x.gg") == 1);  /* Star Wars */
     rom[0x7FFF] = 0;
     memset(rom + 0x7FF0, 0, 8);
     assert(sms_gg_mode(rom, 0x8000, "x.GG") == 1 && sms_gg_mode(rom, 0x8000, "x.sms") == 0);
