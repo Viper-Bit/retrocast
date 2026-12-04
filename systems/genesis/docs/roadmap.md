@@ -10,11 +10,11 @@ In order of importance: the first item is the next one to do.
 | 2 | Triple Play 96 and Triple Play Gold | their cartridge maps its own ROM; they don't run |
 | 3 | Phantasy Star Fukkokuban | the 68000 halts |
 | 4 | Arcade Legends (black where BlastEm shows the Radica logo), The Lawnmower Man, X-Men, Side Pocket | licensed games far from BlastEm's picture early, or with RAM close to it |
-| 5 | Public test ROMs: the 240p Test Suite, Nemesis' sprite tests, flamewing's 68k-bcd-verifier (Nemesis' VDP test ROM is in: 113 of 122) | the VDP and the machine are checked by self-tests and games only; licences to check first |
+| 5 | Public test ROMs: the 240p Test Suite, Nemesis' sprite tests, flamewing's 68k-bcd-verifier | more hardware coverage beyond Nemesis' VDP test ROM; licences to check first |
 | 6 | Compare sound with a reference (Genesis Plus GX or a console recording) | FM matches ymfm through the shared core; the whole mix isn't compared |
 | 7 | SSG-EG, CSM, the busy flag, the DAC's ladder effect | games that use them sound off |
 | 8 | Interlace mode | Sonic 2's two-player mode, a few others |
-| 9 | The VDP's slots: DMA fills that run while the 68000 writes, 68000 DMA through the FIFO slot by slot, exact H counter positions, the HV counter latch, the sprite attribute cache | Nemesis' VDP test ROM fails 9 of 122 on these; timing-sensitive games |
+| 9 | The VDP's exact slot timing: blanking and DMA access timing, per-byte VRAM writes, exact H counter positions, the sprite attribute cache | timing-sensitive games |
 | 10 | The console's colour levels, CRAM dots, the low-pass filter | small picture and sound differences |
 | 11 | Codemasters' J-Cart EEPROM | a few Codemasters games don't save |
 | 12 | Mode 4 (Master System mode) | Master System games run in `retrocast` as Master System games |

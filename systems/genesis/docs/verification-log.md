@@ -5,6 +5,67 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-05 · Follow-up sweep for the VDP changes
+- **How**: compared the same 2,272 Genesis files with the cached BlastEm
+  frames at 120 and 600, using the reference harness's RAM alignment and
+  five-frame picture window in one headless run per ROM. Rebuilt PR 213
+  and BlastEm (`1935a96`) for separate Eternal Champions traces.
+- **Sweep result**: the 2,241 files with reference comparisons reproduced
+  the earlier 122/122 results. Against PR 213, frame 600 pictures at
+  99.9% or better rose from 2,079 to 2,086 and pictures below 90% fell
+  from 71 to 64. Frame 120 pictures at 99.9% or better rose from 2,163
+  to 2,167. Exact RAM matches at frames 120 and 600 were 604 and 231,
+  compared with 629 and 226 on PR 213.
+- **Eternal Champions (Japan, Korea)**: reproduces at frame 600 (94.32%,
+  1,746 RAM bytes off, versus 100% and five bytes on PR 213). The game
+  adds the live HV counter to its RNG before selecting the attract
+  sequence. It samples around scanline 48 in the VDP build and around
+  scanline 80 in BlastEm. The resulting fighter-data pointers differ.
+  The sprite table and referenced tiles are populated in both local
+  builds. The 448-word active VRAM DMA takes about 50 lines here and
+  in BlastEm, versus about 25 lines on PR 213.
+- **Timing experiments**: a three-slot 68000 DMA startup delay and
+  source fetches that wait for FIFO space restored the Crack Down USA
+  frame-600 picture (89.41% to 100%, 43 RAM bytes off to one). A 376-file
+  candidate sweep showed a shift in the released Dynamite Headdy title
+  animation. A separate Bubble and Squeak USA check showed a different
+  boot screen at frame 600. The candidate still passed Nemesis' suite.
+  The attract mismatch remained, so the experimental runtime changes
+  were reverted.
+- **Largest picture losses at frame 600** (against PR 213's `out-vdp`):
+  X-Men 2 - Clone Wars betas 1994-12-07 to 12-09 (-38.2 points; the
+  12-10 beta gained 40.3), Dynamite Headdy beta 1994-06-22 (-14.7),
+  Crack Down USA (-10.6), Mazin Saga USA (-7.1), Eternal Champions Japan
+  and its beta (-5.7). Largest gains: MUSHA and Musha Aleste (+33.9 and
+  +32.1), Ninja Burai Densetsu (+33.2), Ichidanto-R (+32.5).
+- **Frame-120 RAM**: 93 former exact matches became inexact, and 68
+  became exact. All 93 retained at least 99.9% picture agreement,
+  and 69 differed by just one RAM byte.
+- **Tests**: the retained Release build passed `md_tests` and seven
+  Genesis Python tests, including all 122 Nemesis checks. The licensed
+  boot sample skipped because the configured archive or 7z was unavailable.
+- **Not checked**: physical hardware or input-driven playthroughs.
+
+## 2026-12-05 · All Nemesis VDP checks
+- **What changed**: FIFO writes use the active-display external slots in
+  H32 and H40, 68000 DMA feeds the FIFO and releases the CPU when its source
+  reads finish, and fills give queued writes priority and use the latest FIFO
+  contents. The HV counter latches on the register 0 enable edge.
+  Genesis save states are now version 6. Fill and blanking slots still
+  use average spacing, and 68000 source pacing is rounded to CPU cycles.
+- **How**: Release Genesis build with tests, `build-gen/md_tests.exe`,
+  `RETROCAST_BUILD=build-gen python -m unittest discover -s tests/genesis -t .`
+  and `tools/reference/genesis_vdptest.py` with the local BlastEm libretro
+  core (source reference `1935a96`). Compared frames near 120 and 600
+  with `tools/reference/genesis_blastem.py` for Monster World IV (Japan),
+  Fatal Rewind (USA, Europe), and Gunstar Heroes (USA).
+- **Result**: Nemesis' hardware-recorded checks improved from 113/122 to
+  122/122 (BlastEm 121/122). The C machine tests and seven Python tests passed. The Python boot
+  sample skipped because the configured archive or 7z was unavailable. All six game picture comparisons matched
+  at the harness-selected frames. Fatal Rewind's RAM matched at both points.
+- **Not checked**: the full licensed game sweep, physical hardware, or the
+  other public ROMs in the roadmap.
+
 ## 2026-12-05 · The VDP FIFO's contents, against Nemesis' VDP test ROM
 - **What changed**, each from the test ROM's expected values (recorded on
   consoles) and BlastEm's `vdp.c`: a data port write waits in a 4-entry

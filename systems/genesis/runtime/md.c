@@ -352,7 +352,7 @@ uint32_t md_rom_hash(const Md *m) {
     return h;
 }
 
-enum { STATE_VERSION = 5 };  /* 2: the EEPROM; 3: the FM key latch; 4: the VDP FIFO, IPL latency; 5: its contents */
+enum { STATE_VERSION = 6 };  /* 2: the EEPROM; 3: the FM key latch; 4: the VDP FIFO, IPL latency; 5: its contents; 6: HV latch and scheduled fills */
 typedef struct { char magic[4]; uint32_t version, size, rom_hash; } StateHeader;
 
 int md_state_save(const Md *m, const char *path) {
