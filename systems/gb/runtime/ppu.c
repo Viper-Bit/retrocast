@@ -20,11 +20,31 @@ int ppu_mode(const Gb *g) { return g->lcdc & 0x80 ? g->mode : 0; }
  * interrupts use the real one. */
 int ppu_vmode(const Gb *g) { return g->lcdc & 0x80 ? g->mode_seen : 0; }
 
+static int ly_at_dot(const Gb *g, int dot) {
+    return g->ly == 153 && g->dot >= dot ? 0 : g->ly;
+}
+
+int ppu_read_ly(const Gb *g) {
+    /* The counter wraps early on the final VBlank line. */
+    if (g->double_speed && g->dot == 455) return (g->ly + 1) % 154;
+    return ly_at_dot(g, g->cgb ? 8 : 6);
+}
+
+static int ly_matches(const Gb *g) {
+    /* The coincidence circuit reaches zero at dot 12, after FF44 does. */
+    if (!g->cgb && g->ly == 153 && g->dot >= 8 && g->dot < 12) return 0;
+    return ly_at_dot(g, 12) == g->lyc;
+}
+
+int ppu_coincidence(const Gb *g) {
+    return g->lcdc & 0x80 ? g->ly_seen == g->ly && ly_matches(g) : g->coin_hold;
+}
+
 /* The STAT interrupt line is the OR of its enabled sources; it fires on a rising edge.
  * DMG: the mode 2 source also pulses as vblank begins, line 144's first cycle (mooneye vblank_stat_intr). */
 static int stat_line(const Gb *g, uint8_t stat) {
     int mode = ppu_mode(g);
-    return (g->lcdc & 0x80) && (((stat & 0x40) && g->ly == g->lyc) || ((stat & 0x20) && (mode == 2 || (!g->cgb && g->ly == 144 && g->dot < 4))) ||
+    return (g->lcdc & 0x80) && (((stat & 0x40) && ly_matches(g)) || ((stat & 0x20) && (mode == 2 || (!g->cgb && g->ly == 144 && g->dot < 4))) ||
                                 ((stat & 0x10) && mode == 1) || ((stat & 0x08) && mode == 0));
 }
 void ppu_stat_update(Gb *g) {
@@ -46,7 +66,7 @@ void ppu_stat_write(Gb *g, uint8_t v) {
 
 void ppu_lcdc_write(Gb *g, uint8_t v) {
     if ((g->lcdc & 0x80) && !(v & 0x80)) {  /* LCD off: line 0, a blank screen; the LY=LYC flag stays as it is */
-        g->coin_hold = (uint8_t)(g->ly_seen == g->ly && g->ly == g->lyc);
+        g->coin_hold = (uint8_t)ppu_coincidence(g);
         g->ly = 0, g->dot = 0, g->mode = 0;
         for (int i = 0; i < 160 * 144; i++) g->frame[i] = g->cgb ? 0x7FFF : 0;  /* white */
         g->frame_count++;

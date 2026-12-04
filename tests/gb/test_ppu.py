@@ -59,11 +59,11 @@ def png_rgb(path):
 
 
 @built(RUNNER, "build gb_headless first")
-class TestCgbTiming(unittest.TestCase):
-    def run_program(self, program):
+class TestGbTiming(unittest.TestCase):
+    def run_program(self, program, cgb=True):
         rom = bytearray(0x8000)
         rom[0x100:0x103] = bytes.fromhex("c3 50 01")  # JP $0150
-        rom[0x143] = 0x80  # CGB
+        rom[0x143] = 0x80 if cgb else 0
         program += bytes.fromhex("e0 01 3e 81 e0 02 18 fe")  # Send A over serial.
         rom[0x150:0x150 + len(program)] = program
         with tempfile.TemporaryDirectory() as tmp:
@@ -76,11 +76,17 @@ class TestCgbTiming(unittest.TestCase):
 
     def test_ly_wraps_during_vblank(self):
         program = bytes.fromhex(
-            "f0 44 fe 99 20 fa "  # Wait for LY = 153.
+            "3e 40 e0 41 "        # Enable the LYC=0 STAT interrupt.
+            "f0 44 fe 98 20 fa "  # Wait for LY = 152.
+            "af e0 0f "           # Clear any earlier interrupt.
             "f0 44 b7 20 fb "     # Wait for LY = 0.
-            "f0 41 e6 03 c6 30"   # Read STAT mode as an ASCII digit.
+            "f0 41 e6 07 47 "     # Keep STAT mode and coincidence.
+            "f0 0f e6 02 80 c6 30"  # Add the STAT interrupt flag and encode as ASCII.
         )
-        self.assertEqual(self.run_program(program), "1")
+        for cgb, double_speed in ((False, False), (True, False), (True, True)):
+            with self.subTest(cgb=cgb, double_speed=double_speed):
+                switch_speed = bytes.fromhex("3e 01 e0 4d 10 00") if double_speed else b""
+                self.assertEqual(self.run_program(switch_speed + program, cgb), "7")
 
     def test_vram_access_after_boot(self):
         # The delay puts the VRAM write in mode 3 if startup begins at line 0.

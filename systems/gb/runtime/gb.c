@@ -108,14 +108,10 @@ static uint8_t io_read(Gb *g, uint16_t a) {
     case 0xFF07: return g->tac | 0xF8;
     case 0xFF0F: return g->ifl | 0xE0;
     case 0xFF40: return g->lcdc;
-    case 0xFF41: return (uint8_t)(0x80 | g->stat | ((g->lcdc & 0x80 ? g->ly_seen == g->ly && g->ly == g->lyc : g->coin_hold) ? 4 : 0) | ppu_vmode(g));
+    case 0xFF41: return (uint8_t)(0x80 | g->stat | (ppu_coincidence(g) ? 4 : 0) | ppu_vmode(g));
     case 0xFF42: return g->scy;
     case 0xFF43: return g->scx;
-    case 0xFF44:
-        /* CGB exposes LY=0 before the last VBlank line finishes. */
-        if (g->cgb && g->ly == 153 && g->dot >= 8) return 0;
-        /* In double speed an odd-aligned read sees the next LY on the last dot. */
-        return (uint8_t)(g->double_speed && g->dot == 455 ? (g->ly + 1) % 154 : g->ly);
+    case 0xFF44: return (uint8_t)ppu_read_ly(g);
     case 0xFF45: return g->lyc;
     case 0xFF46: return g->dma_reg;
     case 0xFF47: case 0xFF48: case 0xFF49: return g->io[a & 0x7F];
@@ -427,7 +423,7 @@ int gb_load_model(Gb *g, const uint8_t *rom, size_t size, int model, char *err, 
     g->ifl = INT_VBLANK;
     g->lcdc = 0x91;
     g->mode = 2;
-    /* The CGB boot ROM hands off during VBlank, with VRAM accessible. */
+    /* SameBoy CGB-E reaches the cartridge entry point in VBlank. */
     if (m == GB_MODEL_CGB && !g->compat) {
         g->ly = g->ly_seen = 146;
         g->dot = 177;

@@ -41,10 +41,19 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
   eight ROMs had the same run errors. The sole lower score was Minnie &
   Friends (Japan) at frame 600, from 100% to 99.85%. RAM pairing selected
   retrocast frame 598. Retrocast frame 600 still matches at 100%.
-- Not checked: the remaining ROMs in the full sweep, later gameplay, or
-  physical hardware.
-  FF44 follows the CGB-E schedule. Line 153 STAT coincidence timing and
-  earlier CGB revisions were outside this check.
+- After review, FF44 wraps at line 153 dot 6 on DMG and dot 8 on CGB-E.
+  STAT coincidence and its interrupt use the comparator's later wrap at
+  dot 12. The CGB-E threshold is in PPU dots at either CPU speed. The
+  synthetic ROM test passed on DMG, normal-speed CGB and double-speed CGB.
+  Repeated the 156 .gbc sample with identical scores, plus 75 .gb files
+  (every 24th in name order). Of the .gb snapshots, 147 held and one
+  improved. One ROM had the same run error as before.
+- The SameBoy trace at cartridge entry ($0100) in Trouballs and Q-bert
+  showed VBlank line 146, dot 177. An idle native CGB ROM still advanced
+  by 17,556 M-cycles per host frame from the first call. The PPU phase
+  changes within that interval, so older .rcin recordings can diverge.
+- Not checked: the full catalog, later gameplay, physical hardware,
+  earlier CGB revisions, or replaying a recording from before this change.
 
 ## 2026-12-04 · Every game against SameBoy
 - **How**: `tools/reference/gb_sameboy_sweep.py` runs each `.gb` and `.gbc`
