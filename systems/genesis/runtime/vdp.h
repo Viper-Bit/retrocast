@@ -25,6 +25,8 @@ typedef struct Vdp {
     uint8_t odd;             /* interlace: this frame's field */
     int hcount;              /* H interrupt counter */
     uint64_t dma_end;        /* master clock when the running fill or copy ends (the status' DMA bit) */
+    uint64_t fifo[4];        /* master clock when each FIFO entry reaches memory */
+    uint8_t fifo_i;          /* the oldest entry */
     int frame_w, frame_h;    /* of `frame`: 256 or 320 by 224 or 240 */
     uint32_t fb[320 * 240];  /* the frame being drawn, 0xRRGGBB */
     uint32_t frame[320 * 240];  /* the last whole frame (copied at vertical blank) */

@@ -55,6 +55,7 @@ typedef struct M68k {
     uint8_t ipl_seen;     /* level 7 is taken on its edge */
     uint8_t trace;        /* T was set when the instruction began */
     int8_t ae_adj;        /* an address error pushes pc + ae_adj (-2 unless the instruction says) */
+    uint8_t ipl_late;     /* 1 + the level seen for one more instruction (a raise is seen late); 0: none */
     uint64_t cycles;      /* clocks since power-on */
     void *bus;            /* the owner's context for the functions below */
     jmp_buf abort;        /* an address error ends the instruction */

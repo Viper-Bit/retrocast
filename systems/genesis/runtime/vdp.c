@@ -23,9 +23,12 @@ static void update_ipl(Md *m) {
     Vdp *d = &m->vdp;
     m->cpu.ipl = (uint8_t)(d->vint && (R(1) & 0x20) ? 6 : d->hint && (R(0) & 0x10) ? 4 : 0);
 }
+/* The acknowledge clears what is asserted then, V before H, whatever level
+ * the 68000 took (BlastEm's vdp_int_ack; Fatal Rewind depends on it). */
 void vdp_iack(Md *m, int level) {
-    if (level == 6) m->vdp.vint = 0;
-    else if (level == 4) m->vdp.hint = 0;
+    (void)level;
+    if (m->vdp.vint && (R(1) & 0x20)) m->vdp.vint = 0;
+    else if (m->vdp.hint && (R(0) & 0x10)) m->vdp.hint = 0;
     update_ipl(m);
 }
 
@@ -150,6 +153,13 @@ void vdp_port_write(Md *m, uint32_t a, uint16_t v) {
     Vdp *d = &m->vdp;
     a &= 0x1E;
     if (a < 4) {
+        /* the 4-entry FIFO empties one word per access slot: the 68000 waits
+         * while it is full (BlastEm's vdp_data_port_write; the slots as DMA's) */
+        uint64_t now = md_now(m), *oldest = &d->fifo[d->fifo_i];
+        if (*oldest > now) m->cpu.cycles = (*oldest + 6) / 7, now = md_now(m);
+        uint64_t last = d->fifo[(d->fifo_i + 3) & 3];
+        *oldest = (last > now ? last : now) + MD_LINE_CLOCKS / dma_rate(m);
+        d->fifo_i = (d->fifo_i + 1) & 3;
         d->pending = 0;
         store(m, v);
         if (d->fill) fill(m, v);
@@ -170,7 +180,9 @@ void vdp_port_write(Md *m, uint32_t a, uint16_t v) {
     } else if ((v & 0xC000) == 0x8000) {  /* a register */
         unsigned r = v >> 8 & 0x1F;
         if (r < 24) R(r) = (uint8_t)v;
+        uint8_t was = m->cpu.ipl;
         update_ipl(m);
+        if (m->cpu.ipl > was && !m->cpu.ipl_late) m->cpu.ipl_late = (uint8_t)(was + 1);  /* a raise is seen one instruction later */
     } else {  /* the first word: address bits 13-0, code bits 1-0 */
         d->pending = 1;
         d->addr = (uint16_t)((d->addr & 0xC000) | (v & 0x3FFF));

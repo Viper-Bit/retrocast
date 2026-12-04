@@ -91,7 +91,7 @@ void m68k_reset(M68k *c) {
 
 /* An interrupt above the mask (level 7 always, on its edge). */
 static int interrupt(M68k *c) {
-    int level = c->ipl, mask = c->sr >> 8 & 7;
+    int level = c->ipl_late ? c->ipl_late - 1 : c->ipl, mask = c->sr >> 8 & 7;
     int nmi = level == 7 && !c->ipl_seen;
     c->ipl_seen = level == 7;
     if (level <= mask && !nmi) return 0;
@@ -124,7 +124,9 @@ void m68k_step(M68k *c) {
         (void)m68k_exception(c, 9, c->pc - 4, 4);
         return;
     }
-    if ((c->ipl || c->ipl_seen) && interrupt(c)) return;
+    int taken = (c->ipl || c->ipl_seen) && interrupt(c);
+    c->ipl_late = 0;
+    if (taken) return;
     if (c->stopped) { idle(c, 4); return; }
     c->trace = (c->sr & M68K_T) != 0;
     c->op = c->ir;

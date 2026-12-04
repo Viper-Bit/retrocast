@@ -8,8 +8,8 @@ In order of importance: the first item is the next one to do.
 |---|---|---|
 | 1 | Mid-line VDP changes | games that change scroll or colours within a line draw wrong |
 | 2 | Triple Play 96 and Triple Play Gold | their cartridge maps its own ROM; they don't run |
-| 3 | Phantasy Star Fukkokuban and Fatal Rewind | the 68000 halts (Fatal Rewind before frame 600, with PC at $000004) |
-| 4 | Monster World IV, Arcade Legends (black where BlastEm shows the Radica logo), The Lawnmower Man, X-Men, Side Pocket | licensed games far from BlastEm's picture early, or with RAM close to it |
+| 3 | Phantasy Star Fukkokuban | the 68000 halts |
+| 4 | Monster World IV (its title from about frame 400 to 800: plane B scrolled by VSRAM $780 with a band where BlastEm shows the whole picture), Arcade Legends (black where BlastEm shows the Radica logo), The Lawnmower Man, X-Men, Side Pocket | licensed games far from BlastEm's picture early, or with RAM close to it |
 | 5 | Public test ROMs: the 240p Test Suite, Nemesis' sprite tests, flamewing's 68k-bcd-verifier | the VDP and the machine are checked by self-tests and games only; licences to check first |
 | 6 | Compare sound with a reference (Genesis Plus GX or a console recording) | FM matches ymfm through the shared core; the whole mix isn't compared |
 | 7 | SSG-EG, CSM, the busy flag, the DAC's ladder effect | games that use them sound off |

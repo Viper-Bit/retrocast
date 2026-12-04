@@ -5,7 +5,31 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
-## 2026-12-04 � Every game against BlastEm
+## 2026-12-04 · Interrupt acknowledge, IPL latency, the VDP FIFO
+- **What changed**, each from BlastEm's source: the interrupt acknowledge
+  clears whichever VDP interrupt is asserted then (V before H), not the
+  level the 68000 took (`vdp_int_ack`); a level raised by a VDP register
+  write is seen by the 68000 one instruction later; data port writes go
+  through a 4-entry FIFO that empties one word per access slot (the DMA
+  rates), the 68000 waiting while it is full. Save states: version 4.
+- **Why**: Fatal Rewind enables H then V interrupts with a stale V pending
+  and a null V handler; on hardware the H acknowledge clears the V. Without
+  the FIFO it reached that code about 7 lines before vertical blank instead
+  of after it, and the next V interrupt came before its handler was set.
+- **How**: `genesis_blastem_sweep.py` over the same 2,272 files as the
+  entry below; `md_tests`, `tests/genesis`, the 68000 SingleStepTests
+  corpus (TAS and TRAPV by state).
+- **Result**: Fatal Rewind (both revisions) runs, RAM identical to
+  BlastEm's at frames 120 and 600. All files, picture 99.9% or better:
+  frame 120 2,133 → 2,135, frame 600 1,943 → 1,984; below 90%: 15 → 14
+  and 120 → 112; RAM identical: 551 → 577 and 169 → 181. Lower by over 5
+  points: Musha Aleste (Switch Online), Bonkers, International Rugby, LHX
+  Attack Chopper (Japan), all with RAM hundreds of bytes from BlastEm's.
+- **Open**: Monster World IV's title (frames 450 and 600 at 30%, 300 and
+  900 identical): the game writes VSRAM $780 to both planes at frame 386;
+  BlastEm shows plane B unscrolled. Not found.
+
+## 2026-12-04 · Every game against BlastEm
 - **How**: `tools/reference/genesis_blastem_sweep.py` runs each `.md` and
   `.bin` from power-on with no input in BlastEm's libretro core (nightly
   build, `tools/reference/libretro_dump.c` loading it) and in
