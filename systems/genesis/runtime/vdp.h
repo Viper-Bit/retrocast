@@ -17,6 +17,7 @@ typedef struct Vdp {
     uint16_t vsram[40];
     uint8_t reg[24];
     uint16_t addr;
+    uint16_t addr_latch;     /* address bits 15-14 from the last second word */
     uint8_t code;            /* CD5-CD0: target and direction, bit 5 DMA */
     uint8_t pending;         /* the first word of a command was written */
     uint8_t fill;            /* a VRAM fill waits for its data word */
@@ -25,8 +26,12 @@ typedef struct Vdp {
     uint8_t odd;             /* interlace: this frame's field */
     int hcount;              /* H interrupt counter */
     uint64_t dma_end;        /* master clock when the running fill or copy ends (the status' DMA bit) */
-    uint64_t fifo[4];        /* master clock when each FIFO entry reaches memory */
-    uint8_t fifo_i;          /* the oldest entry */
+    struct {                 /* the 4-entry write FIFO: a word with its own address and code */
+        uint64_t done;       /* master clock when it reaches memory */
+        uint16_t addr, value;
+        uint8_t code;
+    } fifo[4];
+    uint8_t fifo_w, fifo_n;  /* the entry written next; entries waiting */
     int frame_w, frame_h;    /* of `frame`: 256 or 320 by 224 or 240 */
     uint32_t fb[320 * 240];  /* the frame being drawn, 0xRRGGBB */
     uint32_t frame[320 * 240];  /* the last whole frame (copied at vertical blank) */

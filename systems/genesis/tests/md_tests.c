@@ -275,6 +275,8 @@ static void vdp(void) {
     cmd(1, 0x0000, 0), w16(0xC00000, 0), w16(0xC00000, 0);  /* tile 0 blank again: the empty cells show it */
     cmd(3, 0x0022, 0);
     w16(0xC00000, 0xFFFF);
+    uint64_t t = m.cpu.cycles;
+    m.cpu.cycles += 1000, (void)r16(0xC00004), m.cpu.cycles = t;  /* the FIFO writes it at its slot: look past it */
     CHECK(m.vdp.cram[0x11] == 0x0EEE, "CRAM keeps 9 bits: $%04X", m.vdp.cram[0x11]);
     /* DMA: 16 words of $11 from work RAM to tile 1 */
     for (int i = 0; i < 32; i++) w8(0xFF0100 + (unsigned)i, 0x11);

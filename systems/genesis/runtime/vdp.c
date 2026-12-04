@@ -51,19 +51,45 @@ static int v_count(const Md *m, int line) {
 }
 
 /* ---- the data port ---- */
-static void store(Md *m, uint16_t v) {
-    Vdp *d = &m->vdp;
-    unsigned i = d->addr >> 1 & 0x3F;
-    switch (d->code & 0xF) {
+static void put(Vdp *d, uint16_t addr, uint8_t code, uint16_t v) {
+    unsigned i = addr >> 1 & 0x3F;
+    switch (code & 0xF) {
     case 1:  /* VRAM: an odd address swaps the bytes */
-        if (d->addr & 1) v = (uint16_t)(v >> 8 | v << 8);
-        d->vram[d->addr & 0xFFFE] = (uint8_t)(v >> 8);
-        d->vram[(d->addr & 0xFFFE) + 1] = (uint8_t)v;
+        if (addr & 1) v = (uint16_t)(v >> 8 | v << 8);
+        d->vram[addr & 0xFFFE] = (uint8_t)(v >> 8);
+        d->vram[(addr & 0xFFFE) + 1] = (uint8_t)v;
         break;
     case 3: d->cram[i] = v & 0x0EEE; break;
     case 5: if (i < 40) d->vsram[i] = v & 0x07FF; break;
     }
+}
+static void store(Md *m, uint16_t v) {
+    Vdp *d = &m->vdp;
+    put(d, d->addr, d->code, v);
     d->addr = (uint16_t)(d->addr + R(15));
+}
+
+/* The FIFO (BlastEm's fifo_entry): a data port write waits in it, with the
+ * address and code it was written with, until its access slot; the 68000
+ * waits when all 4 are taken. Its words stay after they are written: a CRAM,
+ * VSRAM or 8-bit VRAM read fills the bits memory lacks from the entry
+ * written next (Nemesis' FIFO Buffer Size test). */
+static void fifo_run(Md *m, uint64_t until) {
+    Vdp *d = &m->vdp;
+    while (d->fifo_n) {
+        unsigned o = (d->fifo_w - d->fifo_n) & 3;
+        if (d->fifo[o].done > until) break;
+        put(d, d->fifo[o].addr, d->fifo[o].code, d->fifo[o].value);
+        d->fifo_n--;
+    }
+}
+/* The 68000 waits for the FIFO to empty. */
+static void fifo_wait(Md *m) {
+    Vdp *d = &m->vdp;
+    if (!d->fifo_n) return;
+    uint64_t last = d->fifo[(d->fifo_w - 1) & 3].done;
+    if (last > md_now(m)) m->cpu.cycles = (last + 6) / 7;
+    fifo_run(m, last);
 }
 
 static unsigned dma_length(const Md *m) { unsigned n = R(19) | R(20) << 8; return n ? n : 0x10000; }
@@ -78,23 +104,26 @@ static void fill(Md *m, uint16_t v) {
     unsigned n = dma_length(m);
     for (unsigned k = 0; k < n; k++) {
         if ((d->code & 0xF) == 1) d->vram[d->addr ^ 1] = (uint8_t)(v >> 8);  /* the data's upper byte, to the other half */
-        else store(m, v), d->addr = (uint16_t)(d->addr - R(15));  /* CRAM, VSRAM: the whole word */
+        else put(d, d->addr, d->code, d->fifo[d->fifo_w].value);  /* CRAM, VSRAM: the FIFO's next entry, not the data (Nemesis' DMA Fill to CRAM) */
         d->addr = (uint16_t)(d->addr + R(15));
     }
+    unsigned src = (R(21) | R(22) << 8) + n;  /* the source registers count too (BlastEm's vdp_advance_dma) */
     R(19) = R(20) = 0;
+    R(21) = (uint8_t)src, R(22) = (uint8_t)(src >> 8);
     d->dma_end = md_now(m) + (uint64_t)n * MD_LINE_CLOCKS / dma_rate(m);
     d->fill = 0;
 }
 
 static uint16_t data_read(Md *m) {
     Vdp *d = &m->vdp;
+    fifo_wait(m);
     unsigned i = d->addr >> 1 & 0x3F;
-    uint16_t v;
+    uint16_t v, rest = d->fifo[d->fifo_w].value;  /* the bits memory lacks */
     switch (d->code & 0xF) {
     case 0: v = vram16(d, d->addr); break;
-    case 4: v = i < 40 ? d->vsram[i] : d->vsram[0]; break;
-    case 8: v = d->cram[i]; break;
-    case 0xC: v = d->vram[d->addr ^ 1]; break;  /* 8-bit VRAM read (undocumented); shortcut: the upper byte is open bus, read as 0 */
+    case 4: v = (uint16_t)((i < 40 ? d->vsram[i] : d->vsram[0]) | (rest & 0xF800)); break;
+    case 8: v = (uint16_t)(d->cram[i] | (rest & ~0x0EEE)); break;
+    case 0xC: v = (uint16_t)(d->vram[d->addr ^ 1] | (rest & 0xFF00)); break;  /* 8-bit VRAM read (undocumented) */
     default: v = 0;
     }
     d->addr = (uint16_t)(d->addr + R(15));
@@ -119,7 +148,7 @@ static void dma_copy(Md *m) {
     Vdp *d = &m->vdp;
     unsigned n = dma_length(m), src = R(21) | R(22) << 8;
     for (unsigned k = 0; k < n; k++, src++) {
-        d->vram[d->addr] = d->vram[src & 0xFFFF];
+        d->vram[d->addr ^ 1] = d->vram[(src & 0xFFFF) ^ 1];  /* byte by byte, each address's other half (Nemesis' DMA Copy) */
         d->addr = (uint16_t)(d->addr + R(15));
     }
     R(19) = R(20) = 0;
@@ -138,7 +167,8 @@ uint16_t vdp_port_read(Md *m, uint32_t a) {
     int line = line_now(m), h = h_now(m);
     if (a < 8) {  /* status; the upper 6 bits are open bus */
         int hblank = h40(m) ? h >= 0xB3 || h < 0x06 : h >= 0x93 || h < 0x05;
-        uint16_t s = (uint16_t)((m->cpu.ir & 0xFC00) | 0x0200 | d->vint << 7 | d->spr_status | d->odd << 4 |
+        fifo_run(m, md_now(m));
+        uint16_t s = (uint16_t)((m->cpu.irc & 0xFC00) | (d->fifo_n == 0) << 9 | (d->fifo_n == 4) << 8 | d->vint << 7 | d->spr_status | d->odd << 4 |
                                 (line >= vdp_height(m) || !display_on(m)) << 3 | hblank << 2 |
                                 (md_now(m) < d->dma_end) << 1 | m->pal);
         d->pending = 0;
@@ -153,40 +183,52 @@ void vdp_port_write(Md *m, uint32_t a, uint16_t v) {
     Vdp *d = &m->vdp;
     a &= 0x1E;
     if (a < 4) {
-        /* the 4-entry FIFO empties one word per access slot: the 68000 waits
-         * while it is full (BlastEm's vdp_data_port_write; the slots as DMA's) */
-        uint64_t now = md_now(m), *oldest = &d->fifo[d->fifo_i];
-        if (*oldest > now) m->cpu.cycles = (*oldest + 6) / 7, now = md_now(m);
-        uint64_t last = d->fifo[(d->fifo_i + 3) & 3];
-        *oldest = (last > now ? last : now) + MD_LINE_CLOCKS / dma_rate(m);
-        d->fifo_i = (d->fifo_i + 1) & 3;
+        /* one entry per access slot (the DMA rates); VRAM takes a slot a byte */
+        uint64_t now = md_now(m);
+        fifo_run(m, now);
+        if (d->fifo_n == 4) {
+            uint64_t t = d->fifo[d->fifo_w].done;
+            m->cpu.cycles = (t + 6) / 7, now = md_now(m);
+            fifo_run(m, now);
+        }
+        uint64_t last = d->fifo_n ? d->fifo[(d->fifo_w - 1) & 3].done : 0;
+        uint64_t slot = MD_LINE_CLOCKS / dma_rate(m) * ((d->code & 0xF) == 1 ? 2 : 1);
+        d->fifo[d->fifo_w].done = (last > now ? last : now) + slot;
+        d->fifo[d->fifo_w].addr = d->addr, d->fifo[d->fifo_w].value = v, d->fifo[d->fifo_w].code = d->code;
+        d->fifo_w = (d->fifo_w + 1) & 3, d->fifo_n++;
+        d->addr = (uint16_t)(d->addr + R(15));
         d->pending = 0;
-        store(m, v);
-        if (d->fill) fill(m, v);
+        if (d->fill) fifo_run(m, UINT64_MAX), fill(m, v);
         return;
     }
     if (a >= 8) return;
-    if (d->pending) {  /* the second word: address bits 15-14, code bits 5-2 */
+    if (d->pending) {  /* the second word: address bits 15-14, code bits 5-2 (5 only with DMA enabled) */
         d->pending = 0;
-        d->addr = (uint16_t)((d->addr & 0x3FFF) | (v & 3) << 14);
-        d->code = (uint8_t)((d->code & 3) | (v >> 2 & 0x3C));
+        d->addr_latch = (uint16_t)((v & 3) << 14);
+        d->addr = (uint16_t)((d->addr & 0x3FFF) | d->addr_latch);
+        uint8_t keep = R(1) & 0x10 ? 0x03 : 0x23;
+        d->code = (uint8_t)((d->code & keep) | (v >> 2 & 0x3C & ~keep));
         if ((d->code & 0x20) && (R(1) & 0x10)) {
+            if ((R(23) >> 6) != 2) fifo_wait(m);  /* shortcut: a DMA starts once the FIFO is empty */
             switch (R(23) >> 6) {
             case 2: d->fill = 1; break;
             case 3: dma_copy(m); break;
             default: dma_68k(m);
             }
         }
-    } else if ((v & 0xC000) == 0x8000) {  /* a register */
+    } else {  /* the first word: address bits 13-0, code bits 1-0; a register write sets them too
+               * (BlastEm's vdp_control_port_write; Nemesis' Register Writes and Code Reg) */
+        d->addr = (uint16_t)(d->addr_latch | (v & 0x3FFF));
+        d->code = (uint8_t)((d->code & 0x3C) | v >> 14);
+        if ((v & 0xC000) != 0x8000) {
+            d->pending = (R(1) & 4) != 0;  /* mode 4 takes one word */
+            return;
+        }
         unsigned r = v >> 8 & 0x1F;
-        if (r < 24) R(r) = (uint8_t)v;
+        if (r < (R(1) & 4 ? 24u : 11u)) R(r) = (uint8_t)v;  /* mode 4: the SMS registers only */
         uint8_t was = m->cpu.ipl;
         update_ipl(m);
         if (m->cpu.ipl > was && !m->cpu.ipl_late) m->cpu.ipl_late = (uint8_t)(was + 1);  /* a raise is seen one instruction later */
-    } else {  /* the first word: address bits 13-0, code bits 1-0 */
-        d->pending = 1;
-        d->addr = (uint16_t)((d->addr & 0xC000) | (v & 0x3FFF));
-        d->code = (uint8_t)((d->code & 0x3C) | v >> 14);
     }
 }
 
@@ -365,6 +407,7 @@ void vdp_vblank(Md *m) {
 
 void vdp_line_end(Md *m, int line) {
     Vdp *d = &m->vdp;
+    fifo_run(m, md_now(m));
     int h = vdp_height(m);
     if (line < h) draw_line(m, line);
     /* the counter runs on the picture's lines and the first below; reloaded on the others */

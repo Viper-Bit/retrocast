@@ -14,7 +14,7 @@ from tools.reference.genesis_vdptest import ours
 BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 RUNNER = os.path.join(BUILD, "genesis_headless" + (".exe" if os.name == "nt" else ""))
 ROM = os.path.join(ROMS, "genesis", "VDPFIFOTesting.bin")
-PASSED = 48  # BlastEm: 121
+PASSED = 113  # BlastEm: 121
 
 
 @built(RUNNER, "build genesis_headless first")
