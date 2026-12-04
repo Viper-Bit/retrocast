@@ -2,6 +2,33 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-04 · Gaps redone against A7800, on 124 cartridges
+
+- `tools/reference/a7800.py` runs a game in A7800 5.2 and in ours from
+  power-on through the BIOS, with no input, and compares RAM ($1800-$27FF,
+  `A78_RAM` logs ours after every frame) and the picture at given frames.
+  A headerless dump gets an .a78 header with the board ours picks
+  (`image.c`'s CRC table), so both run the same board. Each A7800 frame is
+  matched to the closest of our frames by RAM, and the picture is scored with
+  each of our colours mapped to A7800's. `a7800_sweep.py` ran the No-Intro set.
+- 123 compared; the Development Card fails in ours (a jam opcode, as known).
+- Frame 120 is still the BIOS logo in every game; its colour cycle is a
+  frame or so apart, so scores there are 99.4%.
+- Frame 600: RAM identical in 12 games, 1-10 bytes in 71, more in 40. Our
+  matching frame is 5 before to 7 after A7800's. Pictures: 93 at 99.9% or
+  more with colours mapped, 110 at 99% or more.
+- Looked at the lowest: Food Fight (Europe) is on its title where A7800 is in
+  the demo (565 bytes; the USA versions match). Tomcat, Joust, Sentinel,
+  Xevious and the Monitor Cart show the same picture in other colours, and
+  Pit Fighter is a few frames apart. The High Score Cartridge prototype's
+  stripes are out of step.
+- A7800 5.2's default NTSC palette isn't the "Hot" table ours takes from its
+  source (every colour of the Monitor Cart's grid differs a little, e.g.
+  $01 0x1e1e1e here, 0x0d0d0d there). Hot was chosen on purpose, so this is
+  noted, not listed as a gap.
+- PAL and NTSC drift alike (PAL: 9 of 49 identical, 13 over 10 bytes).
+- Not checked: input, sound, frames past 600, the cause of each drift.
+
 ## 2026-12-03 · Headerless dumps
 
 No-Intro's 7800 set is headerless `.bin`, which scored 10 (below the 30 a

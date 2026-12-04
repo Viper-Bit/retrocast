@@ -195,10 +195,12 @@ int main(int argc, char **argv) {
         if (capture) fclose(capture);
         return 1;
     }
+    FILE *ram_log = getenv("A78_RAM") ? fopen(getenv("A78_RAM"), "wb") : NULL;  /* the RAM after every frame */
     int failed = 0;
     for (unsigned long i = 0; i < frames; ++i) {
         play(&machine, i);
         if (diff) play(&reference, i);
+        if (ram_log) fwrite(machine.ram, 1, sizeof machine.ram, ram_log);
         if (a78_diff_frame(&machine, diff ? &reference : NULL)) {
             failed = 1;
             break;
@@ -224,6 +226,7 @@ int main(int argc, char **argv) {
             }
         }
     }
+    if (ram_log) fclose(ram_log);
     if (capture && fclose(capture)) {
         perror(indices);
         failed = 1;
