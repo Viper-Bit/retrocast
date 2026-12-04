@@ -57,8 +57,7 @@ small for now: the sound chips and the Z80 take most of the time.
 
 ## Known gaps
 
-- Triple Play 96, Triple Play Gold, Phantasy Star Fukkokuban and Fatal
-  Rewind don't run.
+- Triple Play 96, Triple Play Gold and Phantasy Star Fukkokuban don't run.
 - Monster World IV's title screen differs from BlastEm's.
 - Effects that change the picture in the middle of a line are drawn from
   the line's end state.
