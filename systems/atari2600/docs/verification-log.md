@@ -43,6 +43,13 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
   height of Stella's frames agree with Stella (Phantom UFO, Raumpatrouille,
   Star Voyager and Super Baseball are PAL; River Raid, Parachute, Vogel Flieh
   and Buck Rogers "(Europe)" are NTSC), except Decathlon (FE, unsupported).
+- Fixed after that: a CRC table in `paddle_ports()` takes the controllers
+  of 20 cartridges from Stella 7.0's DefProps.hxx (Casino, Black Jack,
+  Bachelor Party, Bachelorette Party, Astroblast, Bumper Bash paddles; Action
+  Man, See Saw joysticks; Big Bird's Egg Catch, Oscar's Trash Race keypads;
+  Bionic Breakthrough MindLink), plus Warplock's paddles. Rerun over the set:
+  every cartridge that DefProps gives controllers for now agrees with it,
+  except Decathlon (Europe), left out (FE, unsupported). Not played to check.
 - Not checked: the full cartridge sweep, physical paddles, or audio against
   Stella. The paddle model assumes full discharge and fixed resistance between
   reads. Attract-mode drift remains tracked on the roadmap.

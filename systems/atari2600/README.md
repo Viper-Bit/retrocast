@@ -70,8 +70,7 @@ See the [root guide](../../docs/recompiling.md). For the 2600:
 
 - Pitfall II, Supercharger tapes and FE-scheme games (Decathlon, Robot Tank)
   don't load or don't run right.
-- A few paddle games (Casino, Warplock, Bachelor Party) aren't recognised, and a
-  few joystick games are taken for paddle ones: set Controllers by hand.
+- A game whose controllers are found wrong needs Controllers set by hand.
 - The difficulty and colour switches have no key.
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.

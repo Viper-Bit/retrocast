@@ -1,4 +1,5 @@
 #include "atari.h"
+#include "zip.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -15,6 +16,24 @@ static void connect_tia(Atari2600 *a) {
 /* shortcut: look for common paddle polling instructions, extend the signatures
    for cartridges that use a different input loop. */
 static unsigned paddle_ports(const uint8_t *rom, size_t size) {
+    /* Cartridges the signatures get wrong, by CRC-32: their controllers as
+       Stella 7.0's DefProps.hxx gives them (Warplock: paddles, left blank there). */
+    static const struct { uint32_t crc; uint8_t ports; } known[] = {
+        {0xa1df435e, 1}, {0x1de25331, 1}, {0xd214f241, 1}, /* Astroblast */
+        {0xd9cd6c95, 1}, {0xe8189eeb, 1},                   /* Bachelor Party, Bachelorette Party */
+        {0x7125a8b9, 1}, {0x4b0ee010, 1},                   /* Black Jack */
+        {0x863248fc, 1}, {0xb1a6a23e, 1},                   /* Bumper Bash */
+        {0xe914b8ca, 1}, {0x5f6c32c3, 1},                   /* Canyon Bomber, Steeplechase: both on the left */
+        {0x675c7f84, 1}, {0x420b8248, 1},                   /* Casino */
+        {0x6531d4e1, 1},                                    /* Warplock */
+        {0x896446cf, 0},                                    /* Action Man: joysticks */
+        {0x9de03520, 0}, {0x34721d7b, 0},                   /* Big Bird's Egg Catch, Oscar's Trash Race: keypads */
+        {0x928e4b47, 0},                                    /* Bionic Breakthrough: MindLink */
+        {0x6c6c3249, 0},                                    /* See Saw: joysticks */
+    };
+    uint32_t crc = zip_crc32(rom, size);
+    for (size_t i = 0; i < sizeof known / sizeof known[0]; i++)
+        if (known[i].crc == crc) return known[i].ports;
     unsigned paddles = 0, joysticks = 0;
     for (size_t i = 0; i + 2 < size; i++) {
         unsigned op = rom[i], address = rom[i + 1], branch = rom[i + 2];
