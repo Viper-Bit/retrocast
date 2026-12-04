@@ -2,6 +2,28 @@
 
 What was checked, how, and the result. Newest first.
 
+## 2026-12-04 · Every HuCard against Mednafen
+- **How**: `tools/reference/pce_mednafen_sweep.py` runs each `.pce` from
+  power-on with no input in Mednafen's libretro core (mednafen_pce, nightly
+  build, through `tools/reference/libretro_dump.c`) and in `pce_headless`
+  (a Japanese name runs ours as a PC Engine, the rest as a TurboGrafx-16),
+  and compares frames 120 and 600: the 8 KB of work RAM byte for byte (each
+  frame matched to the closest of ours by RAM, within 10) and the picture,
+  scored after mapping each of our colours to Mednafen's it most often
+  covers, over the lines both show (ours moved up to 12 lines either way:
+  the two show different ranges of lines; which matches the console isn't
+  checked).
+- **Result** (415 files, every one run by both; 401 licensed at frame 600):
+  RAM identical in 4, 1-16 bytes off in 163 (mostly the stack, $1E5-$1F0),
+  more in 234; pictures 99.9% or better in 343, below 90% in 31. In the
+  256-dot mode 338 of 364 games reach 99.9%. Mednafen's core resamples the
+  wider modes to 343 dots, so 32 of the 37 games using them (Jack Nicklaus,
+  the TV Sports games, Legend of Hero Tonma) can't be compared pixel for
+  pixel and score low.
+- **Open** (roadmap): Genpei Toumaden, Saigo no Nindou, Battle Royale,
+  Populous and Champions Forever Boxing are the 256-dot games furthest from
+  Mednafen's picture.
+
 ## 2026-12-04 · Docs on the template
 - README rewritten to the system template (status table, playing, controls, recompiling, known gaps); roadmap added with *Remaining* in order of importance and *Done*.
 - Remaining holds only the open items the docs already stated; to be redone against MAME.

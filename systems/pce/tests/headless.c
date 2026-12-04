@@ -4,7 +4,7 @@
  * frame 300 (0 releases). PCE_EVERY=N: also OUT-<frame>.ppm every N frames.
  * PCE_WAV=PATH: the sound, as a WAV (stereo, PSG_RATE). PCE_REGION=japan:
  * a PC Engine's region bit (default: a TurboGrafx-16's, pce.h).
- * PCE_SIX=1: six-button pads.
+ * PCE_SIX=1: six-button pads. PCE_RAM=PATH: the work RAM after every frame.
  * ROM "-": the one a recompiled program embeds.
  * OUT.ppm "-": no picture. Anywhere after it: --play (scripted pad: Run and
  * I taps, then Right and I), --misses FILE (the ROM code interpreted, for
@@ -145,6 +145,7 @@ int main(int argc, char **argv) {
     FILE *wav = wav_path ? capture_wav_open(wav_path) : NULL;
     if (wav_path && !wav) { perror(wav_path); return 1; }
     static int16_t sound[2 * PCE_AUDIO_MAX];
+    FILE *ram_log = getenv("PCE_RAM") ? fopen(getenv("PCE_RAM"), "wb") : NULL;  /* work RAM after every frame */
     for (long f = 0; f < frames; f++) {
         for (int i = 4; i < argc; i++) {
             long at;
@@ -153,6 +154,7 @@ int main(int argc, char **argv) {
         }
         if (play) pad = scripted(f);
         pce_frame(&m, pad);
+        if (ram_log) fwrite(m.ram, 1, sizeof m.ram, ram_log);
         if (diff) {
             pce_frame(&reference, pad);
             long at = differs(&m, &reference);
@@ -170,6 +172,7 @@ int main(int argc, char **argv) {
             if (save(path)) return 1;
         }
     }
+    if (ram_log) fclose(ram_log);
     if (wav && capture_wav_close(wav, PSG_RATE, 2)) { perror(wav_path); return 1; }
     int r = strcmp(argv[3], "-") ? save(argv[3]) : 0;
     printf("%s: %ld frames, PC $%04X, %dx%d\n", argv[1], frames, m.cpu.pc, m.video.width, PCE_HEIGHT);
