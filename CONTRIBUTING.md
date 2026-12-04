@@ -16,7 +16,10 @@ python tests/fetch_test_roms.py --sst      # optional, ~1 GB: per-opcode CPU tes
 python -m unittest discover -s tests -t .  # everything; one system: -s tests/gb
 ```
 
-No Python packages are needed.
+The tests need no Python packages; the few that use numpy or Pillow skip
+without them. Some tools (the reference comparisons, the generators) need
+them: run those with [uv](https://docs.astral.sh/uv/), e.g.
+`uv run --with numpy --with pillow python tools/reference/a2600_stella.py ...`.
 
 | Setting | Effect |
 |---|---|
