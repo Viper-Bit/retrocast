@@ -3,7 +3,7 @@
 The sets of MAME 0.289's `cps1.cpp` that the game table (`runtime/games.c`)
 leaves out, with the reason. `tools/arcade/cps1_gen_games.py --left` writes these rows;
 the website lists them as not yet. Which sets run, and how each boots: the
-[website](https://viper-bit.github.io/retrocast/cps1/).
+[website](https://retrocast.github.io/cps1/).
 
 
 | Set | Game | Why |

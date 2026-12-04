@@ -19,7 +19,7 @@ window, for tests. `cps1recomp` turns one into a native program
 | Saves | ✅ works | the 93C46 EEPROM in `GAME.eeprom`; save states F2, F4 in `GAME.state` |
 | Recompiler | ✅ works | the 68000 as C; lockstep `--diff` clean on ffight, sf2, wof and dino; the Z80 is interpreted |
 
-Which sets boot, and how: the [website](https://viper-bit.github.io/retrocast/cps1/).
+Which sets boot, and how: the [website](https://retrocast.github.io/cps1/).
 
 ## Playing
 

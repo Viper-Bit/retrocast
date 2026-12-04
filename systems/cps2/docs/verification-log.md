@@ -26,7 +26,7 @@ Docs: [Status](../README.md#status)
 - The combined SDL build detected `ssf2.zip`, ran 120 frames, and wrote a 128-byte EEPROM file.
 - The compatibility asset contains 44 thumbnails and results for all 324 sets.
 
-Docs: [Frontend and site](https://github.com/Viper-Bit/retrocast/pull/96)
+Docs: [Frontend and site](https://github.com/retrocast/retrocast/pull/96)
 
 ## 2026-11-28 · P6
 - Regenerating from MAME 0.289 reported no changes.
@@ -54,18 +54,18 @@ Docs: [Compatibility list](compatibility.md)
 - First audible output was within 5 ms.
 - Later writes diverged and the captures used different rates.
 
-Docs: [QSound](https://github.com/Viper-Bit/retrocast/pull/92)
+Docs: [QSound](https://github.com/retrocast/retrocast/pull/92)
 
 ## 2026-11-28 · P2
 - `ssf2` and `ssf2u` reached a playable round using scripted controls.
 - One title-sequence frame per set matched MAME 0.289 after alignment.
 - Continuous frame comparison remains open.
 
-Docs: [Machine and video](https://github.com/Viper-Bit/retrocast/pull/91)
+Docs: [Machine and video](https://github.com/retrocast/retrocast/pull/91)
 
 ## 2026-11-28 · P1
 - MAME 0.289 opcode hashes matched for `ssf2` and `ssf2u`.
 - The C loader assembled 323 catalog sets.
 - Region CRCs matched the provisional loader for `ssf2`, `ssf2u`, `progear`, and `vsav2`.
 
-Docs: [Decryptor](https://github.com/Viper-Bit/retrocast/pull/89), [loader](https://github.com/Viper-Bit/retrocast/pull/90)
+Docs: [Decryptor](https://github.com/retrocast/retrocast/pull/89), [loader](https://github.com/retrocast/retrocast/pull/90)

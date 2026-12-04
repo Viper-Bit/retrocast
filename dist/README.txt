@@ -1,7 +1,7 @@
 retrocast - static recompiler for NES, Famicom Disk System, Game Boy, Game Boy Color,
 Genesis / Mega Drive, Atari 2600, 5200 and 7800, Master System, Game Gear, PC Engine /
 TurboGrafx-16, Neo Geo and Capcom arcade games (CPS-1 and CPS-2)
-https://github.com/Viper-Bit/retrocast
+https://github.com/retrocast/retrocast
 
 No games are included. Use your own legally dumped games (.nes, .fds, .gb, .gbc,
 .md, .a26, .sms, .gg, .pce, .a78, .a52; CPS-1: the game's .zip as MAME and FBNeo name it).
@@ -145,7 +145,7 @@ looked for in the parent's zip, then in every zip in the same folder. The
 Q-Sound games (Warriors of Fate, Cadillacs and Dinosaurs, The Punisher,
 Slam Masters, Muscle Bomber) also need qsound.zip in that folder; they
 keep their settings in game.eeprom next to the zip, as Pang! 3 does.
-Which sets run: https://viper-bit.github.io/retrocast/cps1/
+Which sets run: https://retrocast.github.io/cps1/
 
 
 NES AND FAMICOM DISK SYSTEM
