@@ -165,6 +165,7 @@ int main(int argc, char **argv) {
     if (misses && !(g.misses = calloc(gb_miss_slots(&g), 1))) { perror("misses"); return 2; }
     FILE *w = wav ? capture_wav_open(wav) : NULL;
     if (wav && !w) { perror(wav); return 2; }
+    FILE *ram_log = getenv("GB_RAM") ? fopen(getenv("GB_RAM"), "wb") : NULL;  /* WRAM and HRAM after every frame */
     int r = 0;
     for (long i = 0; i < frames && !(r = result(&g)) && !g.cpu.jammed; i++) {
         if (i == state_at && gb_state_save(&g, state_out) != 0) { perror(state_out); return 2; }
@@ -176,6 +177,7 @@ int main(int argc, char **argv) {
         }
         if (!diff) gb_run_frame(&g);
         else if (frame_diff(&g, &ref, i) != 0) return 1;
+        if (ram_log) { fwrite(g.wram, 1, sizeof g.wram, ram_log); fwrite(g.hram, 1, sizeof g.hram, ram_log); }
         ref.apu.buf_len = 0;  /* drained as g is below */
         float buf[GB_APU_BUF * 2];
         int n = 2 * gb_apu_take_samples(&g, buf, GB_APU_BUF);  /* floats: left, right, ... */
@@ -185,6 +187,7 @@ int main(int argc, char **argv) {
             capture_wav_samples(w, &v, 1);
         }
     }
+    if (ram_log) fclose(ram_log);
     if (w && capture_wav_close(w, 48000, 2)) { perror(wav); return 2; }  /* stereo, 48000 Hz */
     if (pgm) {  /* the last whole frame; shade 0 (light) = 255, as dmg-acid2's reference */
         FILE *o = fopen(pgm, "wb");

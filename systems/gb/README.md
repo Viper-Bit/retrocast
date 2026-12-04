@@ -81,6 +81,8 @@ See the [root guide](../../docs/recompiling.md). For the Game Boy:
 - In compatibility mode, the palettes picked by holding buttons at power-on
   aren't there.
 - No link cable, infrared or Super Game Boy features.
+- Hi-colour Color games (Tomb Raider, Xena, Q-bert) show torn lines.
+- The Game Boy Camera and Net de Get (MBC6) don't load.
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.
 

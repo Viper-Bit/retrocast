@@ -5,6 +5,29 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-04 · Every game against SameBoy
+- **How**: `tools/reference/gb_sameboy_sweep.py` runs each `.gb` and `.gbc`
+  from power-on with no input in SameBoy 1.0.5's core (`gb_sameboy.c`, built
+  with gcc against its source; DMG B or CGB E as the header asks, its random
+  power-on state off, colour correction off) and in `gb_headless`, and
+  compares frames 120 and 600 counted from the end of SameBoy's boot ROM (ours
+  starts in the state it leaves): WRAM and HRAM byte for byte (each frame
+  matched to the closest of ours by RAM, within 10) and the picture, scored
+  after mapping each of our colours to SameBoy's it most often covers.
+- **Result** (3,564 files; 128 not run, 6 of them licensed: the Game Boy
+  Camera and Pocket Camera, Net de Get (MBC6), a Tamagotchi cart and Action
+  Replay Pro): at frame 600, licensed games only, 2,832 compared; RAM
+  identical in 515, 1-16 bytes off in 1,256, more in 1,061 (median 51; 1,134
+  of all such games still show SameBoy's exact picture: counters and timing
+  drift); pictures 99.9% or better in 2,526, below 90% in 61.
+- **Below 90%**: mostly hi-colour Color games that rewrite palettes every
+  line (Tomb Raider and Q-bert with RAM identical, Xena, Trouballs, Tiny Toon
+  Adventures, NASCAR Heat): ours tears lines. Letting palette writes through
+  in mode 3, and an HBlank HDMA started in hblank doing its first block at
+  once (as SameBoy), changed neither; not fixed. Some others (Harvest Moon
+  2, Pyramids of Ra) are the same picture 1 pixel scrolled: a mid-frame
+  scroll the harness's frame pairing can't match.
+
 ## 2026-11-19 Â· Game Boy: PPU drawn a dot at a time, PPU timing tests
 - **cgb-acid-hell**: 0 of 23,040 pixels differ from the reference
   (`tests/gb/test_ppu.py`); before, 2 differed (one pixel on each of two
