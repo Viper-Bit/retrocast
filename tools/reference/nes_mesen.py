@@ -71,6 +71,8 @@ def main():
     subprocess.run([headless, game, "--frames", str(max(frames) + 10)], env={**os.environ, "NES_RAM": ram_log},
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     log = open(ram_log, "rb").read() if os.path.exists(ram_log) else b""
+    if log:
+        os.remove(ram_log)  # tens of MB per game: a sweep would fill the disk
     our_ram = [log[i:i + 2048] for i in range(0, len(log), 2048)]
     if not our_ram:
         raise SystemExit("ours ran no frame")

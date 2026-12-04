@@ -6,14 +6,16 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | A full pixel FIFO | the mealybug-tearoom tests (mid-line writes, exact fetch dots) don't match |
-| 2 | Compatibility mode: the boot ROM's button palettes and the logo tilemap | some games need the tilemap; players can't pick a palette |
-| 3 | Speed-switch interrupt edge cases | AGE's edge-case tests remain open |
-| 4 | Recompile code run from WRAM | two sampled games run 29% and 74% recompiled |
-| 5 | Catch up the PPU and APU lazily, as the NES does | recompiled games run no faster than the interpreter |
-| 6 | A Color game's boot DIV; the DMG0's start position in the frame | unchecked, or known only within a test's window |
-| 7 | The link cable (a serial partner) | two-player games |
-| 8 | HuC3 infrared and tone generator | a few Hudson games |
+| 1 | Hi-colour pictures: games that rewrite palettes every line (Tomb Raider, Xena, Q-bert, Trouballs, Tiny Toon Adventures, NASCAR Heat) show torn lines; SameBoy draws them whole, often with identical RAM | about 60 licensed Color games below 90% of SameBoy's picture |
+| 2 | A full pixel FIFO | the mealybug-tearoom tests (mid-line writes, exact fetch dots) don't match |
+| 3 | Compatibility mode: the boot ROM's button palettes and the logo tilemap | some games need the tilemap; players can't pick a palette |
+| 4 | Speed-switch interrupt edge cases | AGE's edge-case tests remain open |
+| 5 | Recompile code run from WRAM | two sampled games run 29% and 74% recompiled |
+| 6 | Catch up the PPU and APU lazily, as the NES does | recompiled games run no faster than the interpreter |
+| 7 | A Color game's boot DIV; the DMG0's start position in the frame | unchecked, or known only within a test's window |
+| 8 | The link cable (a serial partner) | two-player games |
+| 9 | HuC3 infrared and tone generator | a few Hudson games |
+| 10 | The Game Boy Camera and MBC6 (Net de Get) boards | the licensed carts that don't load |
 
 ## Done
 
