@@ -324,6 +324,33 @@ def fetch_gb_test_roms():
     return base
 
 
+VDP_TEST_URL = ("https://web.archive.org/web/2020id_/"
+                "http://nemesis.hacking-cult.org/MegaDrive/Roms/Test/Mine/VDP/VDPFIFOTesting.zip")
+VDP_TEST_SHA = "6bb1354be1bb05afa8bcb8a276ab7ba5126fb743bc091b50404c7ad353345e6a"
+
+
+def fetch_vdp_test():
+    """Return the path of Nemesis' Mega Drive VDP test ROM (VDPFIFOTesting.bin,
+    2013; its first host is gone, so the Internet Archive's copy), taking only
+    the ROM from the zip (it also holds the sources and an assembler)."""
+    import io
+    import zipfile
+    path = os.path.join(ROMS, "genesis", "VDPFIFOTesting.bin")
+    if os.path.exists(path):
+        return path
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    req = urllib.request.Request(VDP_TEST_URL, headers={"User-Agent": "retrocast-tests"})
+    data = urllib.request.urlopen(req, timeout=120).read()
+    if hashlib.sha256(data).hexdigest() != VDP_TEST_SHA:
+        raise RuntimeError("VDPFIFOTesting.zip: hash mismatch")
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        rom = z.read("VDPFIFOTesting/VDPFIFOTesting.bin")
+    with open(path + ".tmp", "wb") as f:
+        f.write(rom)
+    os.replace(path + ".tmp", path)
+    return path
+
+
 SM83_UNUSED ={0xCB, 0xD3, 0xDB, 0xDD, 0xE3, 0xE4, 0xEB, 0xEC, 0xED, 0xF4, 0xFC, 0xFD}  # no file
 SM83_FILES = ["%02x" % i for i in range(256) if i not in SM83_UNUSED] + ["cb %02x" % i for i in range(256)]
 
@@ -405,6 +432,8 @@ if __name__ == "__main__":
     for p in NTR_FILES:
         print(p, "->", fetch_ntr(p))
     print("game-boy-test-roms ->", fetch_gb_test_roms())
+    print("VDPFIFOTesting ->", fetch_vdp_test())
+    print("VDPFIFOTesting ->", fetch_vdp_test())
     if "--sst" in sys.argv:  # ~1 GB download, ~150 MB on disk after conversion
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(8) as ex:

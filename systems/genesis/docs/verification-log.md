@@ -5,6 +5,33 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-05 · The VDP FIFO's contents, against Nemesis' VDP test ROM
+- **What changed**, each from the test ROM's expected values (recorded on
+  consoles) and BlastEm's `vdp.c`: a data port write waits in a 4-entry
+  FIFO with its own address and code until its access slot (VRAM: two, a
+  byte each); reads wait for it to empty, and CRAM, VSRAM and 8-bit VRAM
+  reads take the bits memory lacks from the next entry; a DMA fill to CRAM
+  or VSRAM writes that entry, not the data; the status shows FIFO empty and
+  full, and its bits 15-10 are the 68000's last prefetched word; a DMA copy
+  moves byte `src ^ 1` to `addr ^ 1`; a fill advances the source registers;
+  register writes also set the address and code, bits 15-14 come from a
+  latch, CD5 changes only with DMA enabled, and mode 4 takes one-word
+  commands and registers 0-10 only. Save states: version 5.
+- **How**: `tools/reference/genesis_vdptest.py` runs the ROM through its 22
+  pages (Start pressed every 300 frames) and reads its counters, in ours
+  and in BlastEm's libretro core; `genesis_blastem_sweep.py` over the same
+  2,272 files as before; `md_tests`, `tests/genesis`.
+- **Result**: the ROM: 48 → 113 of 122 (BlastEm 121). All files, picture
+  99.9% or better: frame 120 2,135 → 2,163, frame 600 1,984 → 2,079; below
+  90%: 14 → 14 and 112 → 71; RAM identical: 577 → 629 and 181 → 226.
+  Monster World IV's title now matches. Lower by over 5 points at frame
+  600: MUSHA (Switch Online, 100% → 66%) and Musha Aleste (Switch Online),
+  the same picture with the parallax at another phase; Super Fantasy Zone
+  and two Castlevania betas, a few points.
+- **Open**: 9 of the ROM's checks: DMA fills running while the 68000
+  writes (31-33, 36, 38), 68000 DMA through the FIFO (3, 16), the H
+  counter latch (17), DMA source wrapping (20).
+
 ## 2026-12-04 · Interrupt acknowledge, IPL latency, the VDP FIFO
 - **What changed**, each from BlastEm's source: the interrupt acknowledge
   clears whichever VDP interrupt is asserted then (V before H), not the
