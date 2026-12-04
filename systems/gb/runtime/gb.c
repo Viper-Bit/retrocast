@@ -80,7 +80,10 @@ static void tick(Gb *g) {
     if (g->dma_start && !--g->dma_start) g->dma_on = 1, g->dma_pos = 0, g->dma_src = g->dma_next;
     if (g->dma_on) {  /* 160 cycles that each move a byte; the bus is free after the last */
         if (g->dma_pos == 0xA0) g->dma_on = 0;
-        else g->oam[g->dma_pos] = dma_peek(g, (uint16_t)(g->dma_src + g->dma_pos)), g->dma_pos++;
+        else {  /* the Color's DMA unit reads $FF from $E000 up; the DMG's reaches WRAM */
+            uint16_t s = (uint16_t)(g->dma_src + g->dma_pos);
+            g->oam[g->dma_pos++] = g->cgb && s >= 0xE000 ? 0xFF : dma_peek(g, s);
+        }
     }
 
     int dots = g->double_speed ? 2 : 4;
@@ -239,8 +242,24 @@ static void bus_write(Gb *g, uint16_t a, uint8_t v) {
  * while it waits for one in HRAM) and the other way round. */
 static int video_bus(uint16_t a) { return a >= 0x8000 && a < 0xA000; }
 static int bus_of(const Gb *g, uint16_t a) { return video_bus(a) ? 1 : g->cgb && a >= 0xC000 ? 2 : 0; }
+/* After SameBoy's is_addr_in_dma_use: src is the next byte the DMA reads. */
 static int dma_conflict(const Gb *g, uint16_t a) {
-    return g->dma_on && a < 0xFF00 && (a >= 0xFE00 || bus_of(g, a) == bus_of(g, g->dma_src));
+    if (!g->dma_on || a >= 0xFE00 || g->dma_pos == 0) return 0;
+    uint16_t src = (uint16_t)(g->dma_src + g->dma_pos);
+    if (src == a || (src >= 0xE000 && (src & ~0x2000) == a)) return 0;
+    if (g->cgb) {
+        if (a >= 0xC000) return !video_bus(src);
+        if (src >= 0xE000) return !video_bus(a);
+    }
+    return bus_of(g, a) == bus_of(g, src);
+}
+/* The address a conflicting access reaches instead, or -1: no access. */
+static int dma_redirect(const Gb *g, uint16_t a) {
+    uint16_t src = (uint16_t)(g->dma_src + g->dma_pos);
+    if (g->cgb && bus_of(g, a) == 0 && src >= 0xE000) return -1;  /* reads $FF (cartridge-specific) */
+    if (g->cgb && a >= 0xC000 && (bus_of(g, src) != 2 || src >= 0xE000))
+        return ((src - 1) & 0x1000) | (a & 0xFFF) | 0xC000;
+    return (uint16_t)(src - 1);
 }
 /* The PPU owns VRAM in mode 3 and OAM in modes 2 and 3: the CPU reads $FF
  * and its writes are lost (Pan Docs "Accessing VRAM and OAM"). Reads are
@@ -260,7 +279,12 @@ uint8_t gb_read(GbCpu *c, uint16_t a) {
     Gb *g = c->bus;
     tick(g);
     hdma_poll(g);
-    if (dma_conflict(g, a)) return a >= 0xFE00 ? 0xFF : dma_peek(g, (uint16_t)(g->dma_src + g->dma_pos));
+    if (g->dma_on && a >= 0xFE00 && a < 0xFF00) return 0xFF;
+    if (dma_conflict(g, a)) {
+        int r = dma_redirect(g, a);
+        if (r < 0) return 0xFF;
+        a = (uint16_t)r;
+    }
     if (ppu_owns(g, a, 0)) return 0xFF;
     return bus_read(g, a);
 }
@@ -276,7 +300,21 @@ void gb_write(GbCpu *c, uint16_t a, uint8_t v) {
     }
     tick(g);
     hdma_poll(g);
-    if (!dma_conflict(g, a) && !ppu_owns(g, a, 1)) bus_write(g, a, v);
+    if (g->dma_on && a >= 0xFE00 && a < 0xFF00) return;
+    if (dma_conflict(g, a)) {  /* SameBoy's GB_write_memory for CGB C/E and DMG */
+        int r = dma_redirect(g, a);
+        uint16_t src = (uint16_t)(g->dma_src + g->dma_pos);
+        if (r < 0) return;
+        if (g->cgb && a >= 0xC000 && src < 0xC000) { a = (uint16_t)r; goto write; }
+        a = (uint16_t)r;
+        if (g->cgb || a >= 0xA000) {
+            if (a < 0xA000) g->oam[g->dma_pos - 1] = 0;
+            else if (!g->cgb) g->oam[g->dma_pos - 1] &= v;
+            if (g->cgb < 2 || a >= 0xA000) return;
+        }
+    }
+write:
+    if (!ppu_owns(g, a, 1)) bus_write(g, a, v);
 }
 void gb_idle(GbCpu *c) {
     Gb *g = c->bus;
