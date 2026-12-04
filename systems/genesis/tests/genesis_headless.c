@@ -95,6 +95,7 @@ int main(int argc, char **argv) {
     FILE *w = wav ? capture_wav_open(wav) : NULL;
     if (wav && !w) { fprintf(stderr, "%s: cannot write\n", wav); return 2; }
     static float buf[2 * SND_BUF];
+    FILE *ram_log = getenv("GEN_RAM") ? fopen(getenv("GEN_RAM"), "wb") : NULL;  /* 68000 RAM after every frame */
     for (int f = 0; f < frames && !m.cpu.halted && !(boot && m.vdp_writes); f++) {
         m.pad[0] = 0;
         for (int k = 0; k < npress; k++)
@@ -117,12 +118,14 @@ int main(int argc, char **argv) {
         } else {
             md_run_frame(&m);
         }
+        if (ram_log) fwrite(m.wram, 1, sizeof m.wram, ram_log);
         int n = snd_take(&m.snd, buf, SND_BUF);
         for (int k = 0; w && k < 2 * n; k++) {
             int16_t s = (int16_t)(buf[k] * 32767);
             capture_wav_samples(w, &s, 1);
         }
     }
+    if (ram_log) fclose(ram_log);
     if (w && capture_wav_close(w, (unsigned)md_sample_rate(&m), 2)) { fprintf(stderr, "%s: cannot write\n", wav); return 2; }
     if (ppm) {
         if (capture_ppm(ppm, m.vdp.frame, m.vdp.frame_w, m.vdp.frame_h, 320)) { fprintf(stderr, "%s: cannot write\n", ppm); return 2; }

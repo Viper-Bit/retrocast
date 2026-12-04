@@ -5,6 +5,38 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-04 · Every game against BlastEm
+- **How**: `tools/reference/genesis_blastem_sweep.py` runs each `.md` and
+  `.bin` from power-on with no input in BlastEm's libretro core (nightly
+  build, `tools/reference/libretro_dump.c` loading it) and in
+  `genesis_headless`, and compares frames 120 and 600: 68000 RAM byte for
+  byte (each frame matched to the closest of ours by RAM, within 10; ours
+  usually 1-4 frames behind in numbering) and the picture, scored after
+  mapping each of our colours to BlastEm's it most often covers. The core's
+  picture and RAM are up to two frames apart, so our pictures from two
+  frames before to two after are tried; with one, Alisia Dragoon, Desert
+  Strike and Puyo Puyo scored 47-64% with identical pictures.
+- **Result** (2,272 files; 32 not run, 18 licensed: BlastEm stops on Virtua
+  Racing (SVP), Triple Play 96 and Gold, the Sega Channel programs, Game no
+  Kanzume, Madden NFL 98, Dungeons & Dragons, Carmen Sandiego (Brazil) and
+  the Sonic & Knuckles lock-on file; ours halts on Phantasy Star Fukkokuban
+  and Fatal Rewind). Licensed games, 1,473 compared:
+
+  | | Frame 120 | Frame 600 |
+  |---|---|---|
+  | RAM identical | 402 | 120 |
+  | RAM 1-16 bytes off | 677 | 567 |
+  | RAM more | 394 | 786 |
+  | Picture 99.9% or better | 1,420 | 1,313 |
+  | Picture below 90% | 6 | 59 |
+
+- **Open**: below 90% at frame 120: Marble Madness (Japan) (RAM apart),
+  Vectorman (its background wave at another phase), Arcade Legends (black
+  where BlastEm shows the Radica logo), Brian Lara Cricket. At frame 600 with
+  RAM within 16 bytes: The Lawnmower Man, Alisia Dragoon (Europe), X-Men,
+  Side Pocket, Mega Turrican. Monster World IV's title shows a stripe
+  BlastEm doesn't (29%).
+
 ## 2026-12-02 Â· Speed
 - **What changed**: the planes are drawn a run of pixels at a time, each
   tile row decoded once from its 4 bytes (it was read again for every
