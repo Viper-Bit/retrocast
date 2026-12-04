@@ -18,9 +18,11 @@ static const SettingOption SETTINGS[] = {
     {"mapper", "Mapper", "auto=From the ROM|2k|4k|f8|f6|f4|f8sc|f6sc|f4sc|fa|e0|e7|3f", "auto",
      "The cartridge's bank switching: auto = found from the ROM; set it for a\n"
      "game found wrong.", 0},
+    {"controllers", "Controllers", "auto=Auto|joysticks=Joysticks|left-paddles=Left paddles|right-paddles=Right paddles|paddles=Both paddles",
+     "auto", "Override cartridge controller detection on the next launch.", 0},
     {NULL, NULL, NULL, NULL, NULL, 0},
 };
-static int region = -1;
+static int region = -1, controllers = -1;
 static A26CartType mapper = A26_CART_AUTO;
 static Atari2600 machine;
 static uint8_t *rom;
@@ -33,6 +35,12 @@ static int sys_setting(const char *key, const char *value) {
         else if (!strcmp(value, "ntsc")) region = 0;
         else if (!strcmp(value, "pal")) region = 1;
         else return 0;
+        return 1;
+    }
+    if (!strcmp(key, "controllers")) {
+        int mode = a26_controller_mode(value);
+        if (mode == -2) return 0;
+        controllers = mode;
         return 1;
     }
     if (!strcmp(key, "mapper")) {
@@ -55,13 +63,14 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
         if (!rom) { snprintf(err, errlen, "out of memory"); return 1; }
         memcpy(rom, a26_recomp_program.code->image, rom_size);
     } else if (a26_load_rom(path, &rom, &rom_size, err, errlen)) return 1;
-    selected_pal = region < 0 ? (a26_recomp_program.code ? a26_recomp_program.pal :
-        (strstr(path, "(Europe)") != NULL || strstr(path, "(PAL)") != NULL)) : region;
+    selected_pal = region < 0 && a26_recomp_program.code ? a26_recomp_program.pal : region;
     if (mapper == A26_CART_AUTO && a26_recomp_program.code) mapper = (A26CartType)a26_recomp_program.mapper;
     if (a26_init(&machine, rom, rom_size, mapper, selected_pal)) {
         snprintf(err, errlen, "unsupported ROM size for selected mapper");
         free(rom); rom = NULL; return 1;
     }
+    selected_pal = machine.pal;
+    if (controllers >= 0) machine.paddle_ports = (unsigned)controllers;
     if (a26_recomp_program.code && !machine.program) {
         snprintf(err, errlen, "ROM or hardware configuration does not match compiled code");
         free(rom); rom = NULL; return 1;
@@ -76,12 +85,18 @@ static int sys_open(const char *path, const Settings *settings, SysInfo *info, c
     info->height = info->lines = selected_pal ? 274 : 228; // Stella 7.0's window (FrameManager.hxx)
     info->fps = selected_pal ? 50.0 : 60.0;
     info->aspect = 2.0 * info->height / 240;  // Stella's correct_aspect: the window fills 320x240 (4:3)
+    info->analog = machine.paddle_ports != 0;
+    info->players = 2 + (int)(machine.paddle_ports & 1) + (int)(machine.paddle_ports >> 1);
     info->sample_rate = 44100;
     info->channels = 1;
     return 0;
 }
 
-static void sys_reset(void) { (void)a26_init(&machine, rom, rom_size, mapper, selected_pal); }
+static void sys_reset(void) {
+    unsigned paddle_ports = machine.paddle_ports;
+    (void)a26_init(&machine, rom, rom_size, mapper, selected_pal);
+    machine.paddle_ports = paddle_ports;
+}
 
 static int sys_frame(const InputFrame *input, uint32_t *rgb, float *samples, int max) {
     a26_frame(&machine, input);

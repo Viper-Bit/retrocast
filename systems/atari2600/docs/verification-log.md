@@ -5,6 +5,55 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-04 · Atari 2600 paddles, picture regressions and automatic region
+- Paddles use VBLANK discharge, INPT0-3 charge timing and SWCHA fire pins.
+  Synthetic tests check the resistance endpoints, button pin mapping, and
+  saved paddle position. Replaying opposite stick positions in Breakout,
+  Kaboom!, and Warlords changed 128, 495, and 104 pixels respectively at frame
+  120. Re-recording the inputs reproduced each version 4 RCIN file exactly.
+- The region probe samples up to 61 startup frames and discards the probe
+  state. Headless output in auto mode matched forced NTSC for Artillery Duel
+  and River Raid (Europe), and forced PAL for Angriff der Luftflotten (Germany)
+  and BMX Air Master (Australia). Stella 7.0c snapshots had the corresponding
+  228- or 274-line window. The recompiler also passed a renamed-ROM test.
+- Compared baseline and revised headless captures with Stella 7.0c using
+  `tools/reference/a2600_stella.py`. The first material baseline differences
+  appeared at Stella frame 7 in Venture, and frame 3 in Video Checkers,
+  Kool-Aid Man and Berzerk Enhanced Edition. The TIA input reads and difficulty
+  defaults fix the early RAM divergence on the three 4K cartridges.
+  Booting F4 from bank 0 fixes Berzerk Enhanced's startup loop.
+- At Stella frame 600, Venture was 100% exact. Video Checkers was 99.56%
+  exact and the pieces matched, with the difference confined to the last
+  line. Kool-Aid Man reached 99.61% exact with frame alignment. Berzerk
+  Enhanced matched at Stella frame 3 after skipping startup-only frames,
+  and reached 96.62% with colours mapped at frame 600. Two runs of Stella
+  itself scored 95.84% exact against one another at Berzerk's frame 600.
+- MSVC Release `cmake -S . -B build-headless -DTESTS=ON -DSYSTEMS=atari2600 -DFRONTEND=OFF`
+  and `cmake --build build-headless --config Release` passed. The Atari 2600
+  Python suite and the cartridge, bus, and runtime C tests passed. The SDL
+  frontend recorded 30 Breakout frames. The Atari 7800 build and CTest passed
+  all 8 tests for the shared TIA code.
+- Detection over the 820 cartridges of the No-Intro set that load (a probe
+  calling `a26_init` with region -1): 46 found as paddle games, most of them
+  right (Breakout, Kaboom!, Warlords, Night Driver, Street Racer, Circus
+  Atari). Missed: Casino (both), Bachelor Party, Bachelorette Party, Warplock.
+  Probably wrong: Activision Decathlon, Action Man (joystick), Big Bird's Egg
+  Catch, Oscar's Trash Race (Kids keypad); not played to confirm. The region
+  differs from the file name on 33 cartridges; the ones checked against the
+  height of Stella's frames agree with Stella (Phantom UFO, Raumpatrouille,
+  Star Voyager and Super Baseball are PAL; River Raid, Parachute, Vogel Flieh
+  and Buck Rogers "(Europe)" are NTSC), except Decathlon (FE, unsupported).
+- Fixed after that: a CRC table in `paddle_ports()` takes the controllers
+  of 20 cartridges from Stella 7.0's DefProps.hxx (Casino, Black Jack,
+  Bachelor Party, Bachelorette Party, Astroblast, Bumper Bash paddles; Action
+  Man, See Saw joysticks; Big Bird's Egg Catch, Oscar's Trash Race keypads;
+  Bionic Breakthrough MindLink), plus Warplock's paddles. Rerun over the set:
+  every cartridge that DefProps gives controllers for now agrees with it,
+  except Decathlon (Europe), left out (FE, unsupported). Not played to check.
+- Not checked: the full cartridge sweep, physical paddles, or audio against
+  Stella. The paddle model assumes full discharge and fixed resistance between
+  reads. Attract-mode drift remains tracked on the roadmap.
+
 ## 2026-12-04 · Atari 2600: gaps redone against Stella, on 841 cartridges
 - `tools/reference/a2600_stella_sweep.py` ran every cartridge of a No-Intro
   set (830 `.a26`, 11 `.bin`) through `a2600_stella.py` at Stella 7.0c's
@@ -28,7 +77,7 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
   PaletteHandler.cxx: it reproduces our NTSC table exactly and changes 12 PAL
   entries, each to the value Stella's snapshots show. Adventure (Europe)
   went from 17% to 70% of pixels in the exact same colour; the rest is the
-  blank lines (roadmap #12).
+  blank PAL lines.
 - 16 "(Europe)" cartridges run 262 lines and Stella shows them in NTSC
   colours (Artillery Duel, River Raid): we choose PAL from the file name.
 - Not checked: input, sound, games past frame 600, the cause of each drift.

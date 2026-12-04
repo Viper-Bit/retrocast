@@ -20,6 +20,14 @@ static void make_banked(uint8_t *rom, unsigned banks, uint8_t first, uint8_t las
     rom[final + 0x10] = 0xAD; rom[final + 0x11] = first; rom[final + 0x12] = 0xFF;
     rom[0x13] = 0xAD; rom[0x14] = last; rom[0x15] = 0xFF;
     rom[final + 0x16] = 0x4C; rom[final + 0x17] = 0x00; rom[final + 0x18] = 0xF0;
+    if (banks == 8) {
+        /* F4 boots in bank 0. Read the last-bank hotspot, then enter its usual loop. */
+        const uint8_t boot[] = {0xAD, 0xFB, 0xFF};
+        const uint8_t jump[] = {0x4C, 0x00, 0xF0};
+        memcpy(rom + 0x20, boot, sizeof boot);
+        memcpy(rom + final + 0x23, jump, sizeof jump);
+        rom[0xFFC] = 0x20; rom[0xFFD] = 0xF0;
+    }
     if (banks == 2) {
         /* The immediate operand and the next opcode each hit a hotspot. */
         rom[final + 0x17] = 0xF7; rom[final + 0x18] = 0xFF;

@@ -26,14 +26,14 @@ int main(void) {
     const unsigned first[] = {0xFF8, 0xFF6, 0xFF4};
     for (unsigned type = 0; type < 3; type++) {
         assert(a26_cart_init(&cart, rom, sizes[type], A26_CART_AUTO) == 0);
-        assert(cart.bank == counts[type] - 1);
+        assert(cart.bank == (sizes[type] == 32768 ? 0 : counts[type] - 1));
         for (unsigned bank = 0; bank < counts[type]; bank++) {
             assert(a26_cart_read(&cart, (uint16_t)(0x1000 + first[type] + bank)) == bank);
             a26_cart_write(&cart, (uint16_t)(0xF000 + first[type] + bank), 0);
             assert(cart.bank == bank);
         }
         a26_cart_reset(&cart);
-        assert(cart.bank == counts[type] - 1);
+        assert(cart.bank == (sizes[type] == 32768 ? 0 : counts[type] - 1));
     }
     assert(a26_cart_init(&cart, rom, 4096, A26_CART_F8) == -1);
     assert(a26_cart_init(&cart, rom, 1234, A26_CART_AUTO) == -1);

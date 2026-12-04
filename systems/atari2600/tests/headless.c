@@ -25,10 +25,10 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: atari2600_headless ROM [--frames N] [--record FILE] [--replay FILE] [--diff] [--coverage]\n");
         return 2;
     }
-    const char *name = path ? path : a26_recomp_program.code->name;
     int frames = 60, play = 0, diff = 0, coverage = 0;
-    int pal = a26_recomp_program.code ? a26_recomp_program.pal : (strstr(name, "(Europe)") != NULL || strstr(name, "(PAL)") != NULL);
+    int pal = a26_recomp_program.code ? a26_recomp_program.pal : -1;
     A26CartType mapper = A26_CART_AUTO;
+    int controllers = -1;
     if (a26_recomp_program.code) mapper = (A26CartType)a26_recomp_program.mapper;
     const char *ppm = NULL, *trace_path = NULL, *load_path = NULL, *save_path = NULL;
     const char *record_path = NULL, *replay_path = NULL;
@@ -59,9 +59,11 @@ int main(int argc, char **argv) {
             const char *value = argv[++i];
             if (!strcmp(value, "ntsc")) pal = 0;
             else if (!strcmp(value, "pal")) pal = 1;
-            else if (!strcmp(value, "auto")) pal = a26_recomp_program.code ? a26_recomp_program.pal :
-                (strstr(name, "(Europe)") != NULL || strstr(name, "(PAL)") != NULL);
+            else if (!strcmp(value, "auto")) pal = a26_recomp_program.code ? a26_recomp_program.pal : -1;
             else { fprintf(stderr, "invalid region: %s\n", value); return 2; }
+        } else if (!strcmp(argv[i], "--controllers") && i + 1 < argc) {
+            controllers = a26_controller_mode(argv[++i]);
+            if (controllers == -2) { fprintf(stderr, "invalid controllers: %s\n", argv[i]); return 2; }
         } else if (!strcmp(argv[i], "--mapper") && i + 1 < argc) {
             static const char *const names[] = {"auto", "2k", "4k", "f8", "f6", "f4", "f8sc", "f6sc", "f4sc", "fa", "e0", "e7", "3f"};
             const char *value = argv[++i];
@@ -84,11 +86,16 @@ int main(int argc, char **argv) {
     } else if (a26_load_rom(path, &rom, &size, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 1; }
     Atari2600 machine;
     if (a26_init(&machine, rom, size, mapper, pal)) { fprintf(stderr, "unsupported cartridge\n"); free(rom); return 1; }
+    pal = machine.pal;
+    unsigned paddle_ports = controllers < 0 ? machine.paddle_ports : (unsigned)controllers;
+    machine.paddle_ports = paddle_ports;
+    int analog = paddle_ports != 0;
     if (a26_recomp_program.code && !machine.program) { fprintf(stderr, "ROM or hardware configuration does not match compiled code\n"); free(rom); return 1; }
     Atari2600 reference;
     if (diff) {
         if (!machine.program) { fprintf(stderr, "--diff needs recompiled code\n"); free(rom); return 2; }
         if (a26_init(&reference, rom, size, mapper, pal)) { free(rom); return 1; }
+        reference.paddle_ports = paddle_ports;
         reference.program = NULL;
         machine.reference = &reference;
     }
@@ -106,7 +113,7 @@ int main(int argc, char **argv) {
         goto done;
     }
     if (replay_path && !frame_limit) frames = (int)replay.count;
-    if (record_path && !(record = input_log_create(record_path, "a26", 2, 0))) {
+    if (record_path && !(record = input_log_create(record_path, "a26", 2, analog))) {
         fprintf(stderr, "cannot create recording: %s\n", record_path);
         goto done;
     }
@@ -115,15 +122,17 @@ int main(int argc, char **argv) {
         InputFrame input = {0};
         if (i < replay.count) input = replay.frames[i];
         else if (play) input = scripted_input(i);
-        if (record) input_log_write(record, input, 2, 0);
+        if (record) input_log_write(record, input, 2, analog);
         if (input.flags & INPUT_RESET) {
             uint64_t compiled = machine.compiled_cycles, total = machine.total_cycles;
             if (a26_init(&machine, rom, size, mapper, pal) ||
                 (diff && a26_init(&reference, rom, size, mapper, pal))) goto done;
+            machine.paddle_ports = paddle_ports;
             machine.trace = trace_path ? &trace : NULL;
             machine.compiled_cycles = compiled;
             machine.total_cycles = total;
             if (diff) {
+                reference.paddle_ports = paddle_ports;
                 reference.program = NULL;
                 machine.reference = &reference;
             }
