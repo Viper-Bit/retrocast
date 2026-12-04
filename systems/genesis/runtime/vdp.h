@@ -16,16 +16,18 @@ typedef struct Vdp {
     uint16_t cram[64];       /* ----BBB-GGG-RRR- */
     uint16_t vsram[40];
     uint8_t reg[24];
+    uint16_t hv_latch;
     uint16_t addr;
     uint16_t addr_latch;     /* address bits 15-14 from the last second word */
     uint8_t code;            /* CD5-CD0: target and direction, bit 5 DMA */
     uint8_t pending;         /* the first word of a command was written */
-    uint8_t fill;            /* a VRAM fill waits for its data word */
+    uint8_t fill;            /* DMA fill armed, waiting for the FIFO to drain */
     uint8_t vint, hint;      /* pending (vint is also the status' F flag) */
     uint8_t spr_status;      /* status bits 6 (too many sprites on a line) and 5 (collision) */
     uint8_t odd;             /* interlace: this frame's field */
     int hcount;              /* H interrupt counter */
-    uint64_t dma_end;        /* master clock when the running fill or copy ends (the status' DMA bit) */
+    uint64_t fill_next;      /* next fill slot, zero while idle */
+    uint64_t dma_end;        /* master clock when the running copy ends (the status' DMA bit) */
     struct {                 /* the 4-entry write FIFO: a word with its own address and code */
         uint64_t done;       /* master clock when it reaches memory */
         uint16_t addr, value;

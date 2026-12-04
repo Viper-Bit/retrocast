@@ -284,8 +284,10 @@ static void vdp(void) {
     for (unsigned i = 0; i < 5; i++) w16(0xC00004, dma[i]);
     uint64_t before = m.cpu.cycles;
     cmd(1, 0x0020, 1);
-    CHECK(m.vdp.vram[0x20] == 0x11 && m.vdp.vram[0x3F] == 0x11 && m.vdp.vram[0x40] == 0, "DMA to VRAM");
-    CHECK(m.cpu.cycles > before, "the 68000 waits for the DMA");
+    CHECK(m.cpu.cycles > before, "the 68000 waits for DMA source reads");
+    cmd(0, 0x0020, 0);
+    CHECK(r16(0xC00000) == 0x1111, "DMA to VRAM through the FIFO");
+    CHECK(m.vdp.vram[0x3F] == 0x11 && m.vdp.vram[0x40] == 0, "DMA ends at the programmed length");
     /* the picture: plane A cell (0,0) = tile 1 in red; sprite 0 = tile 1, palette 1 (green), at (16, 16) */
     cmd(3, 0x0002, 0), w16(0xC00000, 0x000E);
     cmd(3, 0x0022, 0), w16(0xC00000, 0x00E0);

@@ -1,7 +1,7 @@
 /* The VDP (vdp.h). Sources: Charles MacDonald's genvdp.txt, plutiedev.com,
  * the Sega Retro wiki and Genesis Plus GX's behaviour, from memory
  * (docs/sources.md); checked by systems/genesis/tests/md_tests.c and the contact
- * sheet of the licensed set, not yet by public test ROMs. */
+ * sheet of the licensed set, and by Nemesis' VDP test ROM. */
 #include <stdint.h>
 #include <string.h>
 
@@ -63,10 +63,32 @@ static void put(Vdp *d, uint16_t addr, uint8_t code, uint16_t v) {
     case 5: if (i < 40) d->vsram[i] = v & 0x07FF; break;
     }
 }
-static void store(Md *m, uint16_t v) {
+static unsigned dma_length(const Md *m) { unsigned n = R(19) | R(20) << 8; return n ? n : 0x10000; }
+
+static unsigned dma_rate(const Md *m, uint64_t clock) {
+    unsigned line = (unsigned)((clock - m->frame_start) / MD_LINE_CLOCKS);
+    int blank = line >= (unsigned)vdp_height(m) || !display_on(m);
+    return h40(m) ? (blank ? 205 : 18) : (blank ? 167 : 16);
+}
+
+static void fill_slot(Md *m) {
     Vdp *d = &m->vdp;
-    put(d, d->addr, d->code, v);
+    unsigned last = (d->fifo_w - 1) & 3;
+    uint8_t code = d->fifo[last].code;
+    if ((code & 0xF) == 1) d->vram[d->addr ^ 1] = (uint8_t)(d->fifo[last].value >> 8);
+    else put(d, d->addr, code, d->fifo[d->fifo_w].value);
     d->addr = (uint16_t)(d->addr + R(15));
+    if (++R(21) == 0) ++R(22);
+    unsigned left = dma_length(m) - 1;
+    R(19) = (uint8_t)left;
+    R(20) = (uint8_t)(left >> 8);
+    if (!left) {
+        d->fill_next = 0;
+        d->code &= 0xF;
+    } else {
+        /* shortcut: fills use average slot spacing until DMA shares the external slot schedule. */
+        d->fill_next += MD_LINE_CLOCKS / dma_rate(m, d->fill_next);
+    }
 }
 
 /* The FIFO (BlastEm's fifo_entry): a data port write waits in it, with the
@@ -78,40 +100,66 @@ static void fifo_run(Md *m, uint64_t until) {
     Vdp *d = &m->vdp;
     while (d->fifo_n) {
         unsigned o = (d->fifo_w - d->fifo_n) & 3;
-        if (d->fifo[o].done > until) break;
+        uint64_t at = d->fifo[o].done;
+        if (at > until) return;
         put(d, d->fifo[o].addr, d->fifo[o].code, d->fifo[o].value);
         d->fifo_n--;
+        if (!d->fifo_n && (d->fill || d->fill_next)) {
+            d->fill = 0;
+            d->fill_next = at + MD_LINE_CLOCKS / dma_rate(m, at);
+        }
     }
+    while (d->fill_next && d->fill_next <= until) fill_slot(m);
 }
+
 /* The 68000 waits for the FIFO to empty. */
 static void fifo_wait(Md *m) {
     Vdp *d = &m->vdp;
+    fifo_run(m, md_now(m));
     if (!d->fifo_n) return;
     uint64_t last = d->fifo[(d->fifo_w - 1) & 3].done;
     if (last > md_now(m)) m->cpu.cycles = (last + 6) / 7;
     fifo_run(m, last);
 }
 
-static unsigned dma_length(const Md *m) { unsigned n = R(19) | R(20) << 8; return n ? n : 0x10000; }
-/* Words (68000 to VDP) or bytes (fill) a line moves: in the picture, or in blank or with the display off. */
-static unsigned dma_rate(const Md *m) {
-    int blank = line_now(m) >= vdp_height(m) || !display_on(m);
-    return h40(m) ? (blank ? 205 : 18) : (blank ? 167 : 16);
+/* External access slots between the display fetches (BlastEm's mode 5 schedule). */
+static uint64_t fifo_slot(const Md *m, uint64_t after) {
+    static const uint16_t h32_slots[] = {
+        40, 200, 360, 680, 840, 1000, 1320, 1480, 1640, 1960, 2120, 2280,
+        2580, 2600, 2900, 3160
+    };
+    static const uint16_t h40_slots[] = {
+        32, 160, 288, 544, 672, 800, 1056, 1184, 1312, 1568, 1696, 1824,
+        2080, 2208, 2336, 2576, 2592, 2983
+    };
+    const uint16_t *slots = h40(m) ? h40_slots : h32_slots;
+    unsigned count = h40(m) ? sizeof h40_slots / sizeof *h40_slots : sizeof h32_slots / sizeof *h32_slots;
+    unsigned pos = (unsigned)((after - m->frame_start) % MD_LINE_CLOCKS);
+    uint64_t start = after - pos;
+    unsigned rate = dma_rate(m, after);
+    if (rate > count) return after + MD_LINE_CLOCKS / rate;
+    for (unsigned i = 0; i < count; i++)
+        if (slots[i] > pos) return start + slots[i];
+    return start + MD_LINE_CLOCKS + slots[0];
 }
 
-static void fill(Md *m, uint16_t v) {
+static void fifo_push(Md *m, uint16_t v) {
     Vdp *d = &m->vdp;
-    unsigned n = dma_length(m);
-    for (unsigned k = 0; k < n; k++) {
-        if ((d->code & 0xF) == 1) d->vram[d->addr ^ 1] = (uint8_t)(v >> 8);  /* the data's upper byte, to the other half */
-        else put(d, d->addr, d->code, d->fifo[d->fifo_w].value);  /* CRAM, VSRAM: the FIFO's next entry, not the data (Nemesis' DMA Fill to CRAM) */
-        d->addr = (uint16_t)(d->addr + R(15));
+    /* VRAM words occupy two external slots. */
+    uint64_t now = md_now(m);
+    fifo_run(m, now);
+    if (d->fifo_n == 4) {
+        uint64_t t = d->fifo[d->fifo_w].done;
+        m->cpu.cycles = (t + 6) / 7, now = md_now(m);
+        fifo_run(m, now);
     }
-    unsigned src = (R(21) | R(22) << 8) + n;  /* the source registers count too (BlastEm's vdp_advance_dma) */
-    R(19) = R(20) = 0;
-    R(21) = (uint8_t)src, R(22) = (uint8_t)(src >> 8);
-    d->dma_end = md_now(m) + (uint64_t)n * MD_LINE_CLOCKS / dma_rate(m);
-    d->fill = 0;
+    uint64_t last = d->fifo_n ? d->fifo[(d->fifo_w - 1) & 3].done : 0;
+    uint64_t done = fifo_slot(m, last > now ? last : now);
+    if ((d->code & 0xF) == 1) done = fifo_slot(m, done);
+    d->fifo[d->fifo_w].done = done;
+    d->fifo[d->fifo_w].addr = d->addr, d->fifo[d->fifo_w].value = v, d->fifo[d->fifo_w].code = d->code;
+    d->fifo_w = (d->fifo_w + 1) & 3, d->fifo_n++;
+    d->addr = (uint16_t)(d->addr + R(15));
 }
 
 static uint16_t data_read(Md *m) {
@@ -132,16 +180,18 @@ static uint16_t data_read(Md *m) {
 
 /* ---- DMA ---- */
 static void dma_68k(Md *m) {
+    Vdp *d = &m->vdp;
     uint32_t src = (uint32_t)(R(23) & 0x7F) << 17 | R(22) << 9 | R(21) << 1;
     unsigned n = dma_length(m);
     for (unsigned k = 0; k < n; k++) {
-        store(m, md_read16(m, src));
+        m->cpu.cycles += 3;  /* one source word per VDP slot, rounded to 68000 clocks */
+        fifo_push(m, md_read16(m, src));
         src = (src & 0xFE0000) | ((src + 2) & 0x1FFFF);  /* the source wraps within 128 KB */
     }
     R(19) = R(20) = 0;
     R(21) = (uint8_t)(src >> 1), R(22) = (uint8_t)(src >> 9);
-    /* the 68000 waits while the VDP takes its bus. shortcut: at the rate of the line the DMA starts on */
-    m->cpu.cycles += (uint64_t)n * MD_LINE_CLOCKS / dma_rate(m) / 7;
+    /* The CPU gets its bus back while the queued words finish writing. */
+    d->code &= 0xF;
 }
 
 static void dma_copy(Md *m) {
@@ -153,7 +203,7 @@ static void dma_copy(Md *m) {
     }
     R(19) = R(20) = 0;
     R(21) = (uint8_t)src, R(22) = (uint8_t)(src >> 8);
-    d->dma_end = md_now(m) + (uint64_t)n * 2 * MD_LINE_CLOCKS / dma_rate(m);  /* half a fill's rate */
+    d->dma_end = md_now(m) + (uint64_t)n * 2 * MD_LINE_CLOCKS / dma_rate(m, md_now(m));  /* half a fill's rate */
 }
 
 /* ---- the ports ---- */
@@ -170,12 +220,12 @@ uint16_t vdp_port_read(Md *m, uint32_t a) {
         fifo_run(m, md_now(m));
         uint16_t s = (uint16_t)((m->cpu.irc & 0xFC00) | (d->fifo_n == 0) << 9 | (d->fifo_n == 4) << 8 | d->vint << 7 | d->spr_status | d->odd << 4 |
                                 (line >= vdp_height(m) || !display_on(m)) << 3 | hblank << 2 |
-                                (md_now(m) < d->dma_end) << 1 | m->pal);
+                                (d->fill_next || d->fill || md_now(m) < d->dma_end) << 1 | m->pal);
         d->pending = 0;
         d->spr_status = 0;
         return s;
     }
-    /* shortcut: the latch of register 0 bit 1 is not modelled */
+    if ((R(1) & 4) && (R(0) & 2)) return d->hv_latch;
     return (uint16_t)(v_count(m, line) << 8 | h);
 }
 
@@ -183,36 +233,26 @@ void vdp_port_write(Md *m, uint32_t a, uint16_t v) {
     Vdp *d = &m->vdp;
     a &= 0x1E;
     if (a < 4) {
-        /* one entry per access slot (the DMA rates); VRAM takes a slot a byte */
-        uint64_t now = md_now(m);
-        fifo_run(m, now);
-        if (d->fifo_n == 4) {
-            uint64_t t = d->fifo[d->fifo_w].done;
-            m->cpu.cycles = (t + 6) / 7, now = md_now(m);
-            fifo_run(m, now);
-        }
-        uint64_t last = d->fifo_n ? d->fifo[(d->fifo_w - 1) & 3].done : 0;
-        uint64_t slot = MD_LINE_CLOCKS / dma_rate(m) * ((d->code & 0xF) == 1 ? 2 : 1);
-        d->fifo[d->fifo_w].done = (last > now ? last : now) + slot;
-        d->fifo[d->fifo_w].addr = d->addr, d->fifo[d->fifo_w].value = v, d->fifo[d->fifo_w].code = d->code;
-        d->fifo_w = (d->fifo_w + 1) & 3, d->fifo_n++;
-        d->addr = (uint16_t)(d->addr + R(15));
+        fifo_push(m, v);
         d->pending = 0;
-        if (d->fill) fifo_run(m, UINT64_MAX), fill(m, v);
         return;
     }
     if (a >= 8) return;
+    fifo_run(m, md_now(m));
     if (d->pending) {  /* the second word: address bits 15-14, code bits 5-2 (5 only with DMA enabled) */
         d->pending = 0;
         d->addr_latch = (uint16_t)((v & 3) << 14);
         d->addr = (uint16_t)((d->addr & 0x3FFF) | d->addr_latch);
         uint8_t keep = R(1) & 0x10 ? 0x03 : 0x23;
         d->code = (uint8_t)((d->code & keep) | (v >> 2 & 0x3C & ~keep));
+        if (!(d->code & 0x20)) d->fill = 0;
         if ((d->code & 0x20) && (R(1) & 0x10)) {
-            if ((R(23) >> 6) != 2) fifo_wait(m);  /* shortcut: a DMA starts once the FIFO is empty */
-            switch (R(23) >> 6) {
-            case 2: d->fill = 1; break;
-            case 3: dma_copy(m); break;
+            unsigned mode = R(23) >> 6;
+            d->fill = mode == 2;
+            d->fill_next = 0;
+            switch (mode) {
+            case 2: break;
+            case 3: fifo_wait(m); dma_copy(m); break;
             default: dma_68k(m);
             }
         }
@@ -225,6 +265,8 @@ void vdp_port_write(Md *m, uint32_t a, uint16_t v) {
             return;
         }
         unsigned r = v >> 8 & 0x1F;
+        if (r == 0 && (v & 2) && !(R(0) & 2))
+            d->hv_latch = (uint16_t)(v_count(m, line_now(m)) << 8 | h_now(m));
         if (r < (R(1) & 4 ? 24u : 11u)) R(r) = (uint8_t)v;  /* mode 4: the SMS registers only */
         uint8_t was = m->cpu.ipl;
         update_ipl(m);
