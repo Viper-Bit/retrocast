@@ -24,7 +24,7 @@ enum { A12_FILTER_DOTS = 10 };
 static void set_prg16(Cart *c, int window, uint32_t bank16) {  /* window 0: $8000, 1: $C000 */
     uint32_t off = (bank16 * 0x4000) % c->prg_size;
     c->prg_off[window * 2] = off;
-    c->prg_off[window * 2 + 1] = off + 0x2000;
+    c->prg_off[window * 2 + 1] = (off + 0x2000) % c->prg_size;  /* an 8 KB PRG mirrors */
 }
 
 static void set_prg32(Cart *c, uint32_t bank32) {
@@ -1312,6 +1312,14 @@ static void update_banks(Cart *c) {
     }
 }
 
+/* NES 2.0 sizes: byte 9's nibble is the high bits of the count of units, or F:
+ * the low byte is 2^E * (MM*2+1) bytes (EEEEEEMM); past 64 MB counts as too big. */
+static uint32_t nes2_size(uint8_t lsb, unsigned msb, uint32_t unit) {
+    if (msb != 0x0F) return ((uint32_t)msb << 8 | lsb) * unit;
+    if ((lsb >> 2) > 26) return UINT32_MAX;
+    return (1u << (lsb >> 2)) * ((lsb & 3u) * 2 + 1);
+}
+
 int cart_load(Cart *c, const uint8_t *d, size_t size, char *err, size_t errlen) {
     memset(c, 0, sizeof *c);
     if (cart_is_fds(d, size)) return fds_load(c, d, size, err, errlen);
@@ -1331,10 +1339,10 @@ int cart_load(Cart *c, const uint8_t *d, size_t size, char *err, size_t errlen) 
     c->four_screen = (d[6] & 0x08) != 0;
     c->mirroring = c->four_screen ? MIRROR_FOUR : (d[6] & 0x01) ? MIRROR_VERTICAL : MIRROR_HORIZONTAL;
     c->battery = (d[6] & 0x02) != 0;
-    c->prg_size = d[4] * 0x4000u;
-    c->chr_size = d[5] * 0x2000u;
+    c->prg_size = nes2 ? nes2_size(d[4], d[9] & 0x0F, 0x4000) : d[4] * 0x4000u;
+    c->chr_size = nes2 ? nes2_size(d[5], d[9] >> 4, 0x2000) : d[5] * 0x2000u;
     size_t off = 16 + ((d[6] & 0x04) ? 512 : 0);
-    if (c->prg_size == 0 || size < off + c->prg_size + c->chr_size) {
+    if (c->prg_size == 0 || c->prg_size > size || c->chr_size > size || size - off < (size_t)c->prg_size + c->chr_size) {
         snprintf(err, errlen, "file shorter than its header says");
         return -1;
     }

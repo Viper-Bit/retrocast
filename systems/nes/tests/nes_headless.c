@@ -347,6 +347,7 @@ int main(int argc, char **argv) {
     long reset_at = -1, frames_run = 0;
     int reset_armed = 1;  /* $6000 left $81 since the last reset */
     double t0 = timer_seconds();
+    FILE *ram_log = getenv("NES_RAM") ? fopen(getenv("NES_RAM"), "wb") : NULL;  /* the RAM after every frame */
     for (long f = 0; f < frames; f++) {
         InputFrame in = {0};
         if (f < log.count) in = log.frames[f];
@@ -370,6 +371,7 @@ int main(int argc, char **argv) {
             printf("DIVERGENCE (frame image) in frame %ld\n", f);
             return 253;
         }
+        if (ram_log) fwrite(nes.ram, 1, sizeof nes.ram, ram_log);
         if (nes.cpu.jammed) {
             printf("CPU jammed at frame %ld, PC=$%04X\n", f, nes.cpu.pc);
             return 254;
