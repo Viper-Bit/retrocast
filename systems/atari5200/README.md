@@ -64,8 +64,9 @@ every block and frame. Recompiled games run no faster than the interpreter
 
 ## Known gaps
 
-- Pitfall!, Pole Position: they differ from MAME.
-- Some games flicker more than on the console.
+Against Altirra, with no controller input:
+- Many games' RAM drifts from Altirra's within 10 seconds (CPU timing): attract modes and random numbers come out different.
+- H.E.R.O.'s power bar is the wrong colour; Beamrider's title draws its horizon lines at other heights.
 - No trackball games; no players 3 and 4.
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.
