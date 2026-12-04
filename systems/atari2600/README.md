@@ -64,7 +64,12 @@ See the [root guide](../../docs/recompiling.md). For the 2600:
 ## Known gaps
 
 - Paddle games (Breakout, Kaboom!, Warlords) can't be played.
-- Pitfall II and Supercharger tapes don't load.
+- Pitfall II, Supercharger tapes and FE-scheme games (Decathlon, Robot Tank)
+  don't load or don't run right.
+- A few games show a different picture from Stella: Kool-Aid Man, Venture,
+  Video Checkers.
+- NTSC or PAL is chosen from the file name, so some 60 Hz "(Europe)"
+  cartridges get PAL colours.
 - The difficulty and colour switches have no key.
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.

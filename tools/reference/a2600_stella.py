@@ -14,7 +14,8 @@ but the two may not start counting at the same point, so each Stella dump is
 matched to the closest of our frames' RAM (A26_RAM logs ours after every
 frame) and the offset is reported. OUT gets stella/, ours/ and compare.csv:
 per frame the matching frame of ours, the RAM bytes that differ and the share
-of pixels that agree (Stella's snapshot is 2x wide; ours is scaled to it).
+of pixels that agree (Stella's snapshot is 2x wide; ours is scaled to it),
+exactly and with each of our colours mapped to Stella's (agree()).
 """
 import argparse
 import csv
@@ -85,19 +86,27 @@ def picture(rom, frame, path, headless):
 
 
 def agree(ours_ppm, stella_png):
-    """The share of pixels that agree (same palette), and the line of ours at
-    Stella's top: ours is every line at 160 wide, Stella's snapshot the
-    visible ones at 320, so ours is doubled across and slid down to fit."""
+    """(exact, mapped, line): the share of pixels that agree in colour, the
+    share once each of our colours is mapped to the Stella colour it most
+    often sits on (tells a palette difference from a wrong picture), and the
+    line of ours at Stella's top: ours is every line at 160 wide, Stella's
+    snapshot the visible ones at 320, so ours is doubled across and slid down."""
+    import numpy as np
     from PIL import Image
-    b = Image.open(stella_png).convert("RGB")
-    a = Image.open(ours_ppm).convert("RGB")
-    a = a.resize((b.width, a.height), Image.NEAREST)
-    w, h = b.size
-    pb = list(b.getdata())
-    best = (0.0, 0)
-    for dy in range(0, a.height - h + 1):
-        pa = list(a.crop((0, dy, w, dy + h)).getdata())
-        best = max(best, (sum(x == y for x, y in zip(pa, pb)) / (w * h), dy))
+    b = np.asarray(Image.open(stella_png).convert("RGB")).astype(np.int64)
+    a = np.asarray(Image.open(ours_ppm).convert("RGB")).astype(np.int64)
+    b = b[:, :, 0] << 16 | b[:, :, 1] << 8 | b[:, :, 2]
+    a = (a[:, :, 0] << 16 | a[:, :, 1] << 8 | a[:, :, 2]).repeat(-(-b.shape[1] // a.shape[1]), axis=1)[:, :b.shape[1]]
+    h = b.shape[0]
+    best = (0.0, 0.0, 0)
+    for dy in range(0, a.shape[0] - h + 1):
+        o = a[dy:dy + h]
+        exact = float((o == b).mean())
+        keys, counts = np.unique(o << 24 | b, return_counts=True)
+        top = {}
+        for k, c in zip(keys >> 24, counts):
+            top[k] = max(top.get(k, 0), c)
+        best = max(best, (exact, sum(top.values()) / b.size, dy), key=lambda t: (t[1], t[0]))
     return best
 
 
@@ -120,12 +129,13 @@ def main():
         cands = [(sum(x != y for x, y in zip(our_ram[g - 1], ram)), g) for g in range(max(1, f - 10), min(len(our_ram), f + 10) + 1)]
         diff, g = min(cands, key=lambda c: (c[0], abs(c[1] - f)))
         first = [f"{0x80 + i:02X}" for i, (x, y) in enumerate(zip(our_ram[g - 1], ram)) if x != y][:8]
-        share, dy = agree(picture(rom, g, os.path.join(a.out, "ours", f"f{g}.ppm"), a.headless), snap) if snap else (None, 0)
-        rows.append([f, g, diff, " ".join(first), f"{share:.4f}" if share is not None else "", dy])
-        print(f"stella frame {f}: our frame {g}, {diff} RAM bytes differ {' '.join(first)}, pixels agree {rows[-1][4]} (our line {dy} at Stella's top)")
+        share, mapped, dy = agree(picture(rom, g, os.path.join(a.out, "ours", f"f{g}.ppm"), a.headless), snap) if snap else (None, None, 0)
+        rows.append([f, g, diff, " ".join(first), f"{share:.4f}" if snap else "", dy, f"{mapped:.4f}" if snap else ""])
+        print(f"stella frame {f}: our frame {g}, {diff} RAM bytes differ {' '.join(first)}, pixels agree {rows[-1][4]}, "
+              f"{rows[-1][6]} with colours mapped (our line {dy} at Stella's top)")
     with open(os.path.join(a.out, "compare.csv"), "w", newline="") as c:
         w = csv.writer(c)
-        w.writerow(["stella_frame", "our_frame", "ram_differ", "first_addresses", "pixels_agree", "our_top_line"])
+        w.writerow(["stella_frame", "our_frame", "ram_differ", "first_addresses", "pixels_agree", "our_top_line", "pixels_mapped"])
         w.writerows(rows)
 
 

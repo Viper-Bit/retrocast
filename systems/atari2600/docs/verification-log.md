@@ -5,6 +5,34 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-04 · Atari 2600: gaps redone against Stella, on 841 cartridges
+- `tools/reference/a2600_stella_sweep.py` ran every cartridge of a No-Intro
+  set (830 `.a26`, 11 `.bin`) through `a2600_stella.py` at Stella 7.0c's
+  frames 120 and 600, with no input. Each Stella frame is matched to the
+  closest of our frames by RAM.
+- The harness now also scores the picture with each of our colours mapped to
+  the Stella colour it most often sits on, so a palette difference no longer
+  counts as a wrong picture (`tests/atari2600/test_stella_agree.py`).
+- 820 compared, 21 failed: 17 Supercharger tapes, Pitfall II (DPC), MegaBoy
+  (F0), the 32 in 1 multicart and a bad dump.
+- RAM: 502 games identical at both frames, 202 more within 10 bytes; 75 drift
+  by frame 120, 41 more by frame 600.
+- Pictures with colours mapped: 308 at 99.9% or more, 710 at 99% or more,
+  34 below 95%. Looking at those 34: FE games (Decathlon, Robot Tank,
+  Thwocker), drift with the same scene (Jr. Pac-Man, Star Strike, Xevious),
+  and real differences on 4K cartridges (Kool-Aid Man, Venture, Video
+  Checkers' missing pieces) plus Berzerk Enhanced Edition.
+- PAL palette: Stella's snapshots showed our PAL greys 0x08-0x0E too light
+  (0x8f8f8e where Stella shows 0x818180) and row 1 a copy of row 0.
+  `tools/gen/a2600_palette.py` now makes both tables from Stella 7.0's
+  PaletteHandler.cxx: it reproduces our NTSC table exactly and changes 12 PAL
+  entries, each to the value Stella's snapshots show. Adventure (Europe)
+  went from 17% to 70% of pixels in the exact same colour; the rest is the
+  blank lines (roadmap #12).
+- 16 "(Europe)" cartridges run 262 lines and Stella shows them in NTSC
+  colours (Artillery Duel, River Raid): we choose PAL from the file name.
+- Not checked: input, sound, games past frame 600, the cause of each drift.
+
 ## 2026-12-03 · Atari 2600: a double or quad player's extra pixel
 - A double- or quad-width player starts drawing 1 pixel later. We added that
   pixel to the position at RESP, using the NUSIZ in force then. The chip adds it
