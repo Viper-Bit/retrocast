@@ -1,6 +1,7 @@
 """Lockstep and state exchange for generated Atari cartridge programs."""
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -136,6 +137,33 @@ class TestRecompiler(unittest.TestCase):
             with open(hints, "w", encoding="utf-8") as file:
                 file.write('region = "invalid"\n')
             self.assertNotEqual(run(RECOMPILER, rom, "-o", output, "--hints", hints).returncode, 0)
+
+    def test_controller_override_records_analog(self):
+        rom = os.path.join(BUILD, "gen", "a26_fixed.a26")
+        with tempfile.TemporaryDirectory() as directory:
+            record = os.path.join(directory, "paddles.rcin")
+            copy = os.path.join(directory, "copy.rcin")
+            result = run(INTERPRETER, rom, "--controllers", "left-paddles", "--frames", "2", "--record", record)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            with open(record, "rb") as file:
+                recording = file.read()
+                self.assertEqual(recording[:9], b"RCIN\x04a26\x00")
+            result = run(FIXED, "--controllers", "left-paddles", "--replay", record,
+                         "--record", copy, "--diff")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            with open(copy, "rb") as file:
+                self.assertEqual(file.read(), recording)
+
+    def test_auto_region_ignores_rom_name(self):
+        rom = os.path.join(BUILD, "gen", "a26_fixed.a26")
+        with tempfile.TemporaryDirectory() as directory:
+            renamed = os.path.join(directory, "fixture (Europe).a26")
+            shutil.copyfile(rom, renamed)
+            output = os.path.join(directory, "game.c")
+            result = run(RECOMPILER, renamed, "-o", output, "--region", "auto")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            with open(output, encoding="utf-8") as file:
+                self.assertIn("a26_recomp_program = {&cpu6502_program, 2, 0}", file.read())
 
     def test_build_uses_configuration_hints(self):
         result = run(PAL, "--frames", "2", "--diff", "--coverage")

@@ -8,6 +8,7 @@
 void a26_tia_init(A26Tia *tia) {
     memset(tia, 0, sizeof *tia);
     memset(tia->input, 0x80, sizeof tia->input);
+    memset(tia->paddle, 255, sizeof tia->paddle);
     tia->fire[0] = tia->fire[1] = 0x80;
     tia->color_rate = 3579545;
 }
@@ -174,10 +175,11 @@ void a26_tia_tick(void *ctx) {
             }
         }
     }
+    if (!(t->reg[1] & 0x80) && t->paddle_clocks <= A26_PADDLE_MAX_CLOCKS) t->paddle_clocks++;
     tick_motion(t);
     sound_tick(t);
     int x = (int)t->x - t->rsync_skip - 68;
-    if (x >= 0 && x < A26_WIDTH && t->y < A26_HEIGHT) {
+    if (x >= 0 && x < A26_WIDTH) {
         if (x == 0 || x == 80) t->pf_reflect = t->reg[0x0A] & 1;
         if ((x & 3) == 0) t->pf_pixel = (uint8_t)playfield(t, x);
         int pf = t->pf_pixel;
@@ -204,8 +206,10 @@ void a26_tia_tick(void *ctx) {
         if ((priority & 4) && (pf || ball)) color = t->reg[8];
         unsigned location = t->y * A26_WIDTH + x;
         uint8_t pixel = (t->reg[1] & 2) || (t->hmove_blank && x < 8) ? 1 : (color & 0xFE);
-        t->frame[location] = pixel;
-        t->video_hash = (t->video_hash ^ ((uint64_t)location << 8) ^ pixel) * UINT64_C(1099511628211);
+        if (t->scanlines < A26_HEIGHT) {
+            t->frame[location] = pixel;
+            t->video_hash = (t->video_hash ^ ((uint64_t)location << 8) ^ pixel) * UINT64_C(1099511628211);
+        }
     }
     if (++t->x == 228) {
         if (t->rsync_skip) {
@@ -216,6 +220,7 @@ void a26_tia_tick(void *ctx) {
         t->rsync_skip = 0;
         t->waiting = 0;
         t->hmove_blank = 0;
+        if (t->scanlines < UINT16_MAX) t->scanlines++;
         if (++t->y == A26_HEIGHT) t->y = 0;
     }
 }
@@ -224,17 +229,29 @@ uint8_t a26_tia_read(void *ctx, uint16_t address, uint8_t open_bus) {
     A26Tia *t = ctx;
     unsigned reg = address & 15;
     if (reg < 8) return (uint8_t)((open_bus & 0x3F) | t->collision[reg]);
-    if (reg < 14) return (uint8_t)((open_bus & 0x7F) | t->input[reg - 8]);
-    return open_bus;
+    uint8_t result = 0;
+    if (reg < 12 && !(t->reg[1] & 0x80) && t->paddle[reg - 8] != 255) {
+        /* 379 lines at 1 megohm, with 1.8 kilohms in series.
+           shortcut: assume a full discharge and constant resistance, upgrade
+           if a game relies on short dumps or changing resistance mid-read. */
+        const unsigned resistance = 1800 + 1000000u * t->paddle[reg - 8] / 254;
+        const unsigned trip = (unsigned)((uint64_t)A26_PADDLE_MAX_CLOCKS * resistance / 1001800);
+        result = t->paddle_clocks > trip ? 0x80 : 0;
+    } else if (reg >= 12 && reg < 14) result = t->input[reg - 8];
+    return (uint8_t)((open_bus & 0x3F) | result);
 }
 
 void a26_tia_write(void *ctx, uint16_t address, uint8_t value) {
     A26Tia *t = ctx;
     unsigned reg = address & 0x3F;
     if (reg >= sizeof t->reg) return;
-    if (reg == 1 && !(value & 0x40)) {
-        t->input[4] = t->fire[0];
-        t->input[5] = t->fire[1];
+    if (reg == 1) {
+        if (value & 0x80) t->paddle_clocks = 0;
+        t->reg[1] = (uint8_t)((t->reg[1] & 0x3F) | (value & 0xC0));
+        if (!(value & 0x40)) {
+            t->input[4] = t->fire[0];
+            t->input[5] = t->fire[1];
+        }
     }
     unsigned delay = 0;
     if (reg == 0x2A) delay = 6;
@@ -255,7 +272,12 @@ void a26_tia_write(void *ctx, uint16_t address, uint8_t value) {
     apply_register(t, reg, value);
     if (reg == 0) {
         int sync = !!(value & 2);
-        if (t->previous_vsync && !sync) { t->frames++; t->y = 0; }
+        if (t->previous_vsync && !sync) {
+            t->frames++;
+            t->last_scanlines = t->scanlines;
+            t->scanlines = 0;
+            t->y = 0;
+        }
         t->previous_vsync = sync;
     } else if (reg == 2) t->waiting = t->x != 0;
     else if (reg == 3 && t->x < 225) {
@@ -263,7 +285,7 @@ void a26_tia_write(void *ctx, uint16_t address, uint8_t value) {
         t->x = 225;
         unsigned end = t->x - t->rsync_skip + 3;
         unsigned pixel = end > 68 ? end - 68 : 0;
-        memset(t->frame + t->y * A26_WIDTH + pixel, 1, A26_WIDTH - pixel);
+        if (t->scanlines < A26_HEIGHT) memset(t->frame + t->y * A26_WIDTH + pixel, 1, A26_WIDTH - pixel);
     } else if (reg >= 0x10 && reg <= 0x14) {
         int beam = (int)t->x - t->rsync_skip - 68;
         unsigned object = reg - 0x10;

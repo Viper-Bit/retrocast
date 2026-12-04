@@ -13,7 +13,7 @@ program ([recompiling](#recompiling)).
 | RIOT | ✅ works | RAM, ports, timer |
 | Picture (TIA) | ✅ works | matches Stella 7.0 on the games compared; a few motion quirks differ |
 | Sound (TIA) | ✅ works | not compared with a reference recording |
-| Controllers | 🟡 partial | joystick and console switches; no paddles, driving controller or keypads |
+| Controllers | 🟡 partial | joysticks, paddles and console switches; no driving controller or keypads |
 | TV standards | 🟡 partial | NTSC and PAL; no SECAM |
 | Recompiler | ✅ works | 2K to F4 cartridges; other schemes play in the emulator |
 
@@ -25,7 +25,7 @@ cmake --build build --config Release
 build/retrocast path/to/game.a26
 ```
 
-The region is NTSC unless the file name has `(Europe)` or `(PAL)`.
+The game's startup scanlines select NTSC or PAL. Use the region setting to force either standard.
 
 ## Controls and settings
 
@@ -37,16 +37,21 @@ The region is NTSC unless the file name has `(Europe)` or `(PAL)`.
 | F5 | Reset |
 | F2, F4 | Save state, load state |
 
-Two gamepads work.
+Paddle games use the left stick or Left/Right to turn and the same fire
+button as the joystick. A centred stick holds the last paddle position. The
+cartridge's input reads select which ports use paddles. Use the controllers
+setting if a cartridge needs a different setup. Each joystick takes one gamepad and each paddle port takes up to two,
+assigned in console port order.
 
 `atari2600.ini`:
 
 | Key | Values |
 |---|---|
 | `mapper` | `auto`, `2k`, `4k`, `f8`, `f6`, `f4`, `f8sc`, `f6sc`, `f4sc`, `fa`, `e0`, `e7`, `3f` |
+| `controllers` | `auto`, `joysticks`, `left-paddles`, `right-paddles`, `paddles` |
 | `region` | `auto`, `ntsc`, `pal` |
 
-`atari2600_headless game.a26` takes `--mapper`, `--region`, `--frames N`,
+`atari2600_headless game.a26` takes `--mapper`, `--region`, `--controllers`, `--frames N`,
 `--play` (scripted input), `--record FILE`, `--replay FILE`,
 `--state-at F FILE`, `--load-state FILE`, `--ppm FILE`, `--diff` and
 `--coverage`.
@@ -63,13 +68,8 @@ See the [root guide](../../docs/recompiling.md). For the 2600:
 
 ## Known gaps
 
-- Paddle games (Breakout, Kaboom!, Warlords) can't be played.
 - Pitfall II, Supercharger tapes and FE-scheme games (Decathlon, Robot Tank)
   don't load or don't run right.
-- A few games show a different picture from Stella: Kool-Aid Man, Venture,
-  Video Checkers.
-- NTSC or PAL is chosen from the file name, so some 60 Hz "(Europe)"
-  cartridges get PAL colours.
 - The difficulty and colour switches have no key.
 
 The [roadmap](docs/roadmap.md) lists everything left, in order.

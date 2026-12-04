@@ -47,6 +47,71 @@ static void test_scanline(void) {
     assert(tia.position[0] == 152 && !tia.moving && !tia.hmove_blank);
 }
 
+static void test_paddles(void) {
+    A26Tia tia;
+    a26_tia_init(&tia);
+    tia.paddle[0] = 0;
+    tia.paddle[1] = 254;
+    a26_tia_write(&tia, 1, 0x80);
+    for (unsigned i = 0; i < 228; i++) a26_tia_tick(&tia);
+    assert(a26_tia_read(&tia, 8, 0x55) == 0x15);
+    a26_tia_write(&tia, 1, 0);
+    for (unsigned i = 0; i < 155; i++) a26_tia_tick(&tia);
+    assert(a26_tia_read(&tia, 8, 0) == 0);
+    a26_tia_tick(&tia);
+    assert(a26_tia_read(&tia, 8, 0) == 0x80);
+    assert(a26_tia_read(&tia, 9, 0) == 0);
+    for (unsigned i = 156; i <= 379 * 228; i++) a26_tia_tick(&tia);
+    assert(a26_tia_read(&tia, 9, 0) == 0x80);
+    a26_tia_write(&tia, 1, 0x80);
+    assert(a26_tia_read(&tia, 9, 0) == 0);
+}
+
+static void test_paddle_controls(const char *state_path) {
+    uint8_t rom[2048] = {0x4C, 0, 0xF0};
+    rom[0x7FD] = 0xF0;
+    rom[0x10] = 0xB5; rom[0x11] = 0x38; rom[0x12] = 0x30; /* LDA INPT0,X; BMI */
+    Atari2600 machine;
+    assert(a26_init(&machine, rom, sizeof rom, A26_CART_AUTO, 0) == 0);
+    assert(machine.paddle_ports == 3);
+    InputFrame input = {.pad = {PAD_A, PAD_RIGHT, PAD_LEFT, PAD_A}};
+    input.stick[0][0] = 127;
+    input.stick[3][0] = -127;
+    a26_frame(&machine, &input);
+    assert(machine.bus.riot.input_a == 0x7B);
+    assert(machine.tia.input[4] == 0x80 && machine.tia.input[5] == 0x80);
+    assert(machine.tia.paddle[0] == 0 && machine.tia.paddle[1] == 123);
+    assert(machine.tia.paddle[2] == 131 && machine.tia.paddle[3] == 254);
+    assert(a26_save(&machine, state_path) == 0);
+    input = (InputFrame){0};
+    input.stick[0][0] = -127;
+    a26_frame(&machine, &input);
+    assert(machine.tia.paddle[0] == 254);
+    assert(a26_load(&machine, state_path) == 0);
+    assert(machine.tia.paddle[0] == 0);
+
+    rom[0x11] = 0x28; /* A mirror used by some joystick games. */
+    assert(a26_init(&machine, rom, sizeof rom, A26_CART_AUTO, 0) == 0);
+    assert(machine.paddle_ports == 0);
+}
+
+static void test_region(void) {
+    uint8_t rom[2048] = {
+        0xA9, 2, 0x85, 0, 0x85, 2, /* VSYNC, one line */
+        0xA9, 0, 0x85, 0,
+        0xA2, 255, 0x85, 2, 0xCA, 0xD0, 0xFB,
+        0xA2, 6, 0x85, 2, 0xCA, 0xD0, 0xFB,
+        0x4C, 0, 0xF0
+    };
+    rom[0x7FD] = 0xF0;
+    Atari2600 machine;
+    assert(a26_init(&machine, rom, sizeof rom, A26_CART_AUTO, -1) == 0 && !machine.pal);
+    rom[18] = 56;
+    assert(a26_init(&machine, rom, sizeof rom, A26_CART_AUTO, -1) == 0 && machine.pal);
+    assert(machine.tia.frames == 0 && machine.tia.color_rate == 3546895);
+    assert(a26_init(&machine, rom, sizeof rom, A26_CART_AUTO, 0) == 0 && !machine.pal);
+}
+
 static void test_variable_frames(void) {
     static const uint8_t program[] = {
         0xA2, 0x02,       /* LDX #2 */
@@ -81,6 +146,9 @@ static void test_variable_frames(void) {
 int main(int argc, char **argv) {
     assert(argc == 2);
     test_scanline();
+    test_paddles();
+    test_paddle_controls(argv[1]);
+    test_region();
     test_variable_frames();
     A26Tia tia;
     a26_tia_init(&tia);

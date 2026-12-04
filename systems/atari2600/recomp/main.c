@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "cpu6502_recomp.h"
-#include "cart.h"
+#include "atari.h"
 #include "loader.h"
 
 static int mapper_value(const char *value) {
@@ -12,7 +12,7 @@ static int mapper_value(const char *value) {
     return -1;
 }
 
-static int read_hints(const char *path, int *mapper, int *pal, int auto_pal) {
+static int read_hints(const char *path, int *mapper, int *pal) {
     FILE *file = fopen(path, "r");
     if (!file) { fprintf(stderr, "cannot open hints %s\n", path); return -1; }
     char line[512], key[32], value[32];
@@ -27,7 +27,7 @@ static int read_hints(const char *path, int *mapper, int *pal, int auto_pal) {
         } else if (!strcmp(key, "region")) {
             if (!strcmp(value, "ntsc")) *pal = 0;
             else if (!strcmp(value, "pal")) *pal = 1;
-            else if (!strcmp(value, "auto")) *pal = auto_pal;
+            else if (!strcmp(value, "auto")) *pal = -1;
             else failed = 1;
         }
         if (failed) break;
@@ -64,20 +64,19 @@ int main(int argc, char **argv) {
     }
     const char *path = argv[1], *output = NULL, *trace_path = NULL;
     int embed = 1, mapper = A26_CART_AUTO;
-    int pal = strstr(path, "(Europe)") != NULL || strstr(path, "(PAL)") != NULL;
+    int pal = -1;
     for (int i = 2; i < argc; i++) {
         if (!strcmp(argv[i], "-o") && i + 1 < argc) output = argv[++i];
         else if (!strcmp(argv[i], "--trace") && i + 1 < argc) trace_path = argv[++i];
         else if (!strcmp(argv[i], "--hints") && i + 1 < argc) {
-            int auto_pal = strstr(path, "(Europe)") != NULL || strstr(path, "(PAL)") != NULL;
-            if (read_hints(argv[++i], &mapper, &pal, auto_pal)) return 2;
+            if (read_hints(argv[++i], &mapper, &pal)) return 2;
         }
         else if (!strcmp(argv[i], "--no-rom")) embed = 0;
         else if (!strcmp(argv[i], "--region") && i + 1 < argc) {
             const char *value = argv[++i];
             if (!strcmp(value, "ntsc")) pal = 0;
             else if (!strcmp(value, "pal")) pal = 1;
-            else if (!strcmp(value, "auto")) pal = strstr(path, "(Europe)") != NULL || strstr(path, "(PAL)") != NULL;
+            else if (!strcmp(value, "auto")) pal = -1;
             else { fprintf(stderr, "invalid region %s\n", value); return 2; }
         } else if (!strcmp(argv[i], "--mapper") && i + 1 < argc) {
             mapper = mapper_value(argv[++i]);
@@ -98,6 +97,11 @@ int main(int argc, char **argv) {
         fprintf(stderr, "this cartridge's bankswitching is not recompiled yet: play it in the emulator\n");
         free(rom); return 1;
     }
+    if (pal < 0) {
+        Atari2600 probe;
+        if (a26_init(&probe, rom, size, cart.type, -1)) { free(rom); return 1; }
+        pal = probe.pal;
+    }
     if (trace_path) {
         if (cpu6502_trace_read(trace_path, &trace, cpu6502_rom_hash(rom, size))) {
             fprintf(stderr, "invalid trace %s\n", trace_path);
@@ -105,9 +109,9 @@ int main(int argc, char **argv) {
         }
     }
     unsigned mask = cart.type == A26_CART_2K ? 0x7FF : 0xFFF;
-    size_t base = (cart.banks - 1) * 4096;
+    size_t base = cart.bank * 4096;
     unsigned reset = rom[base + (0xFFC & mask)] | (unsigned)rom[base + (0xFFD & mask)] << 8;
-    if (reset & 0x1000) cpu6502_trace_mark(&trace, cart.banks - 1, (uint16_t)reset);
+    if (reset & 0x1000) cpu6502_trace_mark(&trace, cart.bank, (uint16_t)reset);
     const Cpu6502Recomp recomp = {
         &cart, code, cart.banks, 12, NULL, 0, &trace,
         "atari.h", "Atari2600 *const a = c->bus; const unsigned frame = a->tia.frames;", path, stop

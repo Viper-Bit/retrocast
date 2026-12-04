@@ -78,7 +78,8 @@ int a26_cart_init(A26Cart *cart, const uint8_t *rom, size_t size, A26CartType ty
 }
 
 void a26_cart_reset(A26Cart *cart) {
-    cart->bank = cart->banks - 1;
+    /* F4 hardware starts in bank 0, as modelled by Stella. */
+    cart->bank = cart->type == A26_CART_F4 || cart->type == A26_CART_F4SC ? 0 : cart->banks - 1;
     if (cart->type == A26_CART_E0) {  /* Stella's start: 4, 5, 6 (the last 1K is fixed) */
         cart->slice[0] = 4; cart->slice[1] = 5; cart->slice[2] = 6;
     } else {

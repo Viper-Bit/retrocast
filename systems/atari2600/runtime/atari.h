@@ -14,6 +14,7 @@ typedef struct Atari2600 {
     uint16_t audio_lfsr[2];
     unsigned sample_phase;
     int pal;
+    unsigned paddle_ports; /* bit 0: left port, bit 1: right port */
     const Cpu6502Program *program;
     struct Atari2600 *reference;
     Cpu6502Trace *trace;
@@ -22,7 +23,10 @@ typedef struct Atari2600 {
     uint64_t frame_end; /* CPU cycles: a frame without a vertical sync ends here */
 } Atari2600;
 
+/* pal: -1 probes scanlines, 0 forces NTSC, 1 forces PAL. */
 int a26_init(Atari2600 *atari, const uint8_t *rom, size_t size, A26CartType type, int pal);
+/* -2 is invalid, -1 is auto, other values are the paddle port mask. */
+int a26_controller_mode(const char *value);
 void a26_frame(Atari2600 *atari, const InputFrame *input);
 int a26_save(Atari2600 *atari, const char *path);
 int a26_load(Atari2600 *atari, const char *path);

@@ -3,13 +3,16 @@
 
 #include <stdint.h>
 
-enum { A26_WIDTH = 160, A26_HEIGHT = 312 };
+enum { A26_WIDTH = 160, A26_HEIGHT = 312, A26_PADDLE_MAX_CLOCKS = 379 * 228 };
 
 typedef struct {
     uint8_t reg[0x2D];
-    /* Keep the original state layout by using the unused register slots. */
+    /* Keep the original state size by using the unused register slots. */
     uint8_t pf_pixel, pf_reflect, rsync_skip, next_hmove;
-    uint8_t motion_counter, moving, audio_clock, reserved[12];
+    uint8_t motion_counter, moving, audio_clock;
+    uint32_t paddle_clocks;
+    uint16_t scanlines, last_scanlines;
+    uint8_t paddle[4]; /* 0..254: resistance from 0 to 1 megohm, 255: disconnected */
     uint8_t collision[8];
     uint8_t input[6];
     uint8_t fire[2];

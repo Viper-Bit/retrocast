@@ -113,6 +113,10 @@ detail yet.
 - Stella, `src/emucore/tia/AudioChannel.cxx`, GPL-2.0-or-later, adapted for TIA audio channel counters: https://github.com/stella-emu/stella/blob/master/src/emucore/tia/AudioChannel.cxx
 - Stella, `src/emucore/tia/TIA.cxx` and `Player.hxx`, GPL-2.0-or-later, consulted for TIA write delays, horizontal sync, sprite motion clocks and collision gating: https://github.com/stella-emu/stella/tree/master/src/emucore/tia
 - Stella, `src/emucore/CartDetector.cxx`, `CartE7.cxx` and `CartE0.cxx`, GPL-2.0-or-later, consulted for the bankswitching schemes' detection signatures and the E7 and E0 layouts: https://github.com/stella-emu/stella/tree/master/src/emucore
+- Stella 7.0, AnalogReadout.cxx, ControllerDetector.cxx, FrameLayoutDetector.cxx,
+  Switches.cxx and CartF4.hxx, GPL-2.0-or-later, consulted for paddle
+  calibration, input detection, scanline scoring, switch defaults and the
+  F4 start bank: https://github.com/stella-emu/stella/tree/7.0/src/emucore
 - Stella, `src/common/PaletteHandler.cxx`, GPL-2.0-or-later, standard NTSC and PAL color palettes: https://github.com/stella-emu/stella/blob/master/src/common/PaletteHandler.cxx
 - A7800 (7800-devtools/a7800, master after v5.2), `src/mame/drivers/a7800.cpp`, BSD-3-Clause, the Atari 7800's palettes (`systems/atari7800/runtime/a78_palette.c`): its default NTSC "Hot" table (`ntsc_hue*_hot`, from Trebor's Pro Palettes v7, luma calibrated on the CPS 7800 diagnostic cartridge) and PAL "Cool" table (`pal_hue*_cool`), parsed from the source: https://github.com/7800-devtools/a7800/blob/master/src/mame/drivers/a7800.cpp
 - Altirra 4.40, GPL-2.0, the Atari 5200's palette (`systems/atari5200/runtime/a52_palette.c`): the numbers its "Default NTSC (XL)" preset gives through `palettegenerator.cpp`, worked out in Python from the preset's parameters (no code copied) and checked against every colour in Altirra's own frames: https://www.virtualdub.org/altirra.html
