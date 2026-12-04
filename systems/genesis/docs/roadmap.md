@@ -8,16 +8,17 @@ In order of importance: the first item is the next one to do.
 |---|---|---|
 | 1 | Mid-line VDP changes | games that change scroll or colours within a line draw wrong |
 | 2 | Triple Play 96 and Triple Play Gold | their cartridge maps its own ROM; they don't run |
-| 3 | Phantasy Star Fukkokuban | halts on a double fault |
-| 4 | Public test ROMs: the 240p Test Suite, Nemesis' sprite tests, flamewing's 68k-bcd-verifier | the VDP and the machine are checked by self-tests and games only; licences to check first |
-| 5 | Compare sound with a reference (Genesis Plus GX or a console recording) | FM matches ymfm through the shared core; the whole mix isn't compared |
-| 6 | SSG-EG, CSM, the busy flag, the DAC's ladder effect | games that use them sound off |
-| 7 | Interlace mode | Sonic 2's two-player mode, a few others |
-| 8 | The VDP FIFO and its waits, the HV counter latch, the sprite attribute cache | timing-sensitive games |
-| 9 | The console's colour levels, CRAM dots, the low-pass filter | small picture and sound differences |
-| 10 | Codemasters' J-Cart EEPROM | a few Codemasters games don't save |
-| 11 | Mode 4 (Master System mode) | Master System games run in `retrocast` as Master System games |
-| 12 | Recompiled speed | the sound chips and the Z80 take most of the time |
+| 3 | Phantasy Star Fukkokuban and Fatal Rewind | the 68000 halts (Fatal Rewind before frame 600, with PC at $000004) |
+| 4 | Monster World IV, Arcade Legends (black where BlastEm shows the Radica logo), The Lawnmower Man, X-Men, Side Pocket | licensed games far from BlastEm's picture early, or with RAM close to it |
+| 5 | Public test ROMs: the 240p Test Suite, Nemesis' sprite tests, flamewing's 68k-bcd-verifier | the VDP and the machine are checked by self-tests and games only; licences to check first |
+| 6 | Compare sound with a reference (Genesis Plus GX or a console recording) | FM matches ymfm through the shared core; the whole mix isn't compared |
+| 7 | SSG-EG, CSM, the busy flag, the DAC's ladder effect | games that use them sound off |
+| 8 | Interlace mode | Sonic 2's two-player mode, a few others |
+| 9 | The VDP FIFO and its waits, the HV counter latch, the sprite attribute cache | timing-sensitive games |
+| 10 | The console's colour levels, CRAM dots, the low-pass filter | small picture and sound differences |
+| 11 | Codemasters' J-Cart EEPROM | a few Codemasters games don't save |
+| 12 | Mode 4 (Master System mode) | Master System games run in `retrocast` as Master System games |
+| 13 | Recompiled speed | the sound chips and the Z80 take most of the time |
 
 ## Done
 

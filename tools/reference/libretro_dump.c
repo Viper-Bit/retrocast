@@ -1,0 +1,112 @@
+/* A libretro core without a window, for the reference harnesses
+ * (tools/reference/genesis_blastem.py): runs a game from power-on with no
+ * input and writes OUT/NNNNN.ram (the core's system RAM; --swap16 swaps each
+ * 16-bit word's bytes, for cores that keep it as host-order words) and
+ * OUT/NNNNN.ppm (the frame the core last showed) at the given frames.
+ *   libretro_dump CORE.dll ROM FRAMES(a,b,...) OUT [--swap16]
+ * Built with gcc by the harness; libretro.h's few definitions are below. */
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <windows.h>
+
+struct game_info { const char *path; const void *data; size_t size; const char *meta; };
+enum { ENV_GET_CAN_DUPE = 3, ENV_SET_PIXEL_FORMAT = 10, ENV_GET_SYSTEM_DIRECTORY = 9, ENV_GET_SAVE_DIRECTORY = 31,
+       ENV_GET_LOG_INTERFACE = 27, FMT_0RGB1555 = 0, FMT_XRGB8888 = 1, FMT_RGB565 = 2, MEMORY_SYSTEM_RAM = 2 };
+
+static unsigned fmt = FMT_0RGB1555, fw, fh;
+static uint32_t frame[1024 * 1024];
+static const char *dir;
+
+static void log_cb(int level, const char *f, ...) { (void)level; (void)f; }
+static int env(unsigned cmd, void *data) {
+    switch (cmd) {
+    case ENV_SET_PIXEL_FORMAT: fmt = *(unsigned *)data; return 1;
+    case ENV_GET_CAN_DUPE: *(int *)data = 1; return 1;
+    case ENV_GET_SYSTEM_DIRECTORY: case ENV_GET_SAVE_DIRECTORY: *(const char **)data = dir; return 1;
+    case ENV_GET_LOG_INTERFACE: *(void **)data = (void *)log_cb; return 1;
+    default: return 0;
+    }
+}
+static void video(const void *px, unsigned w, unsigned h, size_t pitch) {
+    if (!px || w * h > sizeof frame / 4) return;  /* a dupe: the last frame stays */
+    fw = w, fh = h;
+    for (unsigned y = 0; y < h; y++)
+        for (unsigned x = 0; x < w; x++) {
+            const uint8_t *row = (const uint8_t *)px + y * pitch;
+            uint32_t c;
+            if (fmt == FMT_XRGB8888) c = ((const uint32_t *)row)[x] & 0xFFFFFF;
+            else {
+                unsigned v = ((const uint16_t *)row)[x], r, g, b;
+                if (fmt == FMT_RGB565) r = v >> 11, g = (v >> 5) & 63, b = v & 31, g = g << 2 | g >> 4;
+                else r = (v >> 10) & 31, g = (v >> 5) & 31, b = v & 31, g = g << 3 | g >> 2;
+                c = (r << 3 | r >> 2) << 16 | g << 8 | (b << 3 | b >> 2);
+            }
+            frame[y * w + x] = c;
+        }
+}
+static void audio(int16_t l, int16_t r) { (void)l; (void)r; }
+static size_t audio_batch(const int16_t *d, size_t n) { (void)d; return n; }
+static void poll(void) {}
+static int16_t input(unsigned port, unsigned dev, unsigned idx, unsigned id) { (void)port; (void)dev; (void)idx; (void)id; return 0; }
+
+#define SYM(T, name) __typeof__(T) name = (T)(void *)GetProcAddress(core, #name); if (!name) { fprintf(stderr, "no %s\n", #name); return 2; }
+
+int main(int argc, char **argv) {
+    if (argc < 5) { fprintf(stderr, "usage: libretro_dump CORE ROM FRAMES OUT [--swap16]\n"); return 2; }
+    int swap = argc > 5 && !strcmp(argv[5], "--swap16");
+    dir = argv[4];
+    HMODULE core = LoadLibraryA(argv[1]);
+    if (!core) { fprintf(stderr, "cannot load %s\n", argv[1]); return 2; }
+    SYM(void (*)(int (*)(unsigned, void *)), retro_set_environment)
+    SYM(void (*)(void (*)(const void *, unsigned, unsigned, size_t)), retro_set_video_refresh)
+    SYM(void (*)(void (*)(int16_t, int16_t)), retro_set_audio_sample)
+    SYM(void (*)(size_t (*)(const int16_t *, size_t)), retro_set_audio_sample_batch)
+    SYM(void (*)(void (*)(void)), retro_set_input_poll)
+    SYM(void (*)(int16_t (*)(unsigned, unsigned, unsigned, unsigned)), retro_set_input_state)
+    SYM(void (*)(void), retro_init)
+    SYM(int (*)(const struct game_info *), retro_load_game)
+    SYM(void (*)(void), retro_run)
+    SYM(void *(*)(unsigned), retro_get_memory_data)
+    SYM(size_t (*)(unsigned), retro_get_memory_size)
+    retro_set_environment(env);
+    retro_init();
+    retro_set_video_refresh(video), retro_set_audio_sample(audio), retro_set_audio_sample_batch(audio_batch);
+    retro_set_input_poll(poll), retro_set_input_state(input);
+    FILE *f = fopen(argv[2], "rb");
+    if (!f) { perror(argv[2]); return 2; }
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    rewind(f);
+    void *rom = malloc((size_t)size);
+    if (fread(rom, 1, (size_t)size, f) != (size_t)size) { perror(argv[2]); return 2; }
+    fclose(f);
+    struct game_info gi = {argv[2], rom, (size_t)size, NULL};
+    if (!retro_load_game(&gi)) { fprintf(stderr, "the core refused %s\n", argv[2]); return 1; }
+    long last = 0;
+    for (char *p = argv[3]; *p; p++)
+        if ((p == argv[3] || p[-1] == ',') && strtol(p, NULL, 10) > last) last = strtol(p, NULL, 10);
+    char path[1024];
+    for (long n = 1; n <= last; n++) {
+        retro_run();
+        int hit = 0;
+        for (char *p = argv[3]; *p; p++)
+            if ((p == argv[3] || p[-1] == ',') && strtol(p, NULL, 10) == n) hit = 1;
+        if (!hit) continue;
+        size_t rs = retro_get_memory_size(MEMORY_SYSTEM_RAM);
+        uint8_t *ram = retro_get_memory_data(MEMORY_SYSTEM_RAM);
+        snprintf(path, sizeof path, "%s/%05ld.ram", argv[4], n);
+        FILE *o = fopen(path, "wb");
+        if (!o) { perror(path); return 2; }
+        for (size_t i = 0; ram && i < rs; i++) fputc(ram[swap ? i ^ 1 : i], o);
+        fclose(o);
+        snprintf(path, sizeof path, "%s/%05ld.ppm", argv[4], n);
+        if (!(o = fopen(path, "wb"))) { perror(path); return 2; }
+        fprintf(o, "P6\n%u %u\n255\n", fw, fh);
+        for (unsigned i = 0; i < fw * fh; i++) fputc(frame[i] >> 16 & 255, o), fputc(frame[i] >> 8 & 255, o), fputc(frame[i] & 255, o);
+        fclose(o);
+    }
+    return 0;  /* no retro_deinit: the process ends */
+}
