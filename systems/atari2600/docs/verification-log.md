@@ -33,6 +33,16 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
   Python suite and the cartridge, bus, and runtime C tests passed. The SDL
   frontend recorded 30 Breakout frames. The Atari 7800 build and CTest passed
   all 8 tests for the shared TIA code.
+- Detection over the 820 cartridges of the No-Intro set that load (a probe
+  calling `a26_init` with region -1): 46 found as paddle games, most of them
+  right (Breakout, Kaboom!, Warlords, Night Driver, Street Racer, Circus
+  Atari). Missed: Casino (both), Bachelor Party, Bachelorette Party, Warplock.
+  Probably wrong: Activision Decathlon, Action Man (joystick), Big Bird's Egg
+  Catch, Oscar's Trash Race (Kids keypad); not played to confirm. The region
+  differs from the file name on 33 cartridges; the ones checked against the
+  height of Stella's frames agree with Stella (Phantom UFO, Raumpatrouille,
+  Star Voyager and Super Baseball are PAL; River Raid, Parachute, Vogel Flieh
+  and Buck Rogers "(Europe)" are NTSC), except Decathlon (FE, unsupported).
 - Not checked: the full cartridge sweep, physical paddles, or audio against
   Stella. The paddle model assumes full discharge and fixed resistance between
   reads. Attract-mode drift remains tracked on the roadmap.
