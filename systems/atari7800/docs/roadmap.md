@@ -6,15 +6,17 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | Compare many games with A7800, with input | the reference; only palettes and loading have been compared so far |
-| 2 | Light gun | Alien Brigade, Barnyard Blaster, Meltdown can't be played |
-| 3 | Banked RAM and the other v4-header boards | some homebrew and later releases |
-| 4 | The high score cartridge | scores aren't kept |
-| 5 | POKEY two-tone mode and serial I/O | not emulated |
-| 6 | Paddles, keypads | a few games |
-| 7 | Pole Position II (Beta) | stays blank, with the BIOS too |
-| 8 | Atari 7800 Development Card | stops on a jam opcode (MAME lists it as not working too) |
-| 9 | Speed of recompiled games | no faster than the interpreter |
+| 1 | Food Fight (Europe) leaves its title screen later than A7800's: at frame 600, 565 RAM bytes differ and A7800 is in the demo (the USA versions match) | the one game whose picture is wrong in the A7800 sweep |
+| 2 | RAM drift from A7800: 40 of 123 games differ in more than 10 bytes at frame 600, 71 more in 1-10; our frames sit up to 7 from A7800's | most pictures still match, but a difference in timing or start state shows; find each one's first differing frame (`tools/reference/a7800.py`) |
+| 3 | Compare with input | the sweep runs without input, past the BIOS into each title or demo |
+| 4 | Light gun | Alien Brigade, Barnyard Blaster, Meltdown can't be played |
+| 5 | Banked RAM and the other v4-header boards | some homebrew and later releases |
+| 6 | The high score cartridge | scores aren't kept; its prototype dump also shows stripes out of step with A7800's |
+| 7 | POKEY two-tone mode and serial I/O | not emulated |
+| 8 | Paddles, keypads | a few games |
+| 9 | Pole Position II (Beta) | stays blank, with the BIOS too |
+| 10 | Atari 7800 Development Card | stops on a jam opcode (MAME lists it as not working too) |
+| 11 | Speed of recompiled games | no faster than the interpreter |
 
 ## Done
 
@@ -28,5 +30,6 @@ The system was built in the phases of [#71](https://github.com/Viper-Bit/retroca
 | P6 | Save states | |
 | P7, P8 | Build contract, release | |
 | Later | Cartridge boards, headerless dumps, A7800's palettes | against A7800 |
+| Sweep | All 124 cartridges against A7800 5.2 at frames 120 and 600 | `tools/reference/a7800_sweep.py` |
 
 How each was checked: [verification log](verification-log.md).
