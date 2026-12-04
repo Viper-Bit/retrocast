@@ -113,7 +113,9 @@ def altirra(exe, cart, frame, out_dir):
         if os.path.exists(f):
             os.remove(f)
     with open(batch, "w") as fh:
-        fh.write("gs 0\n" * frame + ".writemem %s 0 L4000\n" % ram)  # scan line 0: where our frames end
+        # scan line 0: where our frames end. Altirra queues its own "g" after the batch,
+        # so a breakpoint on line 1 stops it there: the window keeps frame F's picture.
+        fh.write("gs 0\n" * frame + ".writemem %s 0 L4000\nbx vpos=1\n" % ram)
     # Altirra wants the quotes after the colon: /debugcmd:".batch x", not "/debugcmd:.batch x"
     p = subprocess.Popen('"%s" /portablealt:"%s" /skipsetup /defprofile:5200 /kernelref:"5200 BIOS" /cart "%s" /debug '
                          '/debugcmd:".logopen %s" /debugcmd:".batch %s"' % (exe, run_ini, cart, log, batch))
@@ -177,6 +179,8 @@ def main():
     shutil.copy(a.bios, os.path.join(tool, "firmware", "5200.rom"))
 
     out = os.path.abspath(a.out)
+    if " " in out:  # Altirra's .logopen and .batch take one word: it would wait, then time out
+        raise SystemExit("OUT must have no spaces in its path (Altirra's debugger splits it): " + out)
     ours, theirs = os.path.join(out, "ours"), os.path.join(out, "altirra")
     for d in (ours, theirs):
         shutil.rmtree(d, ignore_errors=True)
