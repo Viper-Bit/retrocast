@@ -59,6 +59,36 @@ def png_rgb(path):
 
 
 @built(RUNNER, "build gb_headless first")
+class TestCgbTiming(unittest.TestCase):
+    def run_program(self, program):
+        rom = bytearray(0x8000)
+        rom[0x100:0x103] = bytes.fromhex("c3 50 01")  # JP $0150
+        rom[0x143] = 0x80  # CGB
+        program += bytes.fromhex("e0 01 3e 81 e0 02 18 fe")  # Send A over serial.
+        rom[0x150:0x150 + len(program)] = program
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "timing.gbc")
+            with open(path, "wb") as f:
+                f.write(rom)
+            result = subprocess.run([RUNNER, path, "--frames", "3"],
+                                    capture_output=True, text=True, timeout=10)
+        return result.stdout.splitlines()[0]
+
+    def test_ly_wraps_during_vblank(self):
+        program = bytes.fromhex(
+            "f0 44 fe 99 20 fa "  # Wait for LY = 153.
+            "f0 44 b7 20 fb "     # Wait for LY = 0.
+            "f0 41 e6 03 c6 30"   # Read STAT mode as an ASCII digit.
+        )
+        self.assertEqual(self.run_program(program), "1")
+
+    def test_vram_access_after_boot(self):
+        # The delay puts the VRAM write in mode 3 if startup begins at line 0.
+        program = bytes(16) + bytes.fromhex("3e 42 ea 00 80 fa 00 80")
+        self.assertEqual(self.run_program(program), "B")
+
+
+@built(RUNNER, "build gb_headless first")
 class TestDmgAcid2(unittest.TestCase):
     def test_matches_reference(self):
         base = os.path.join(fetch_gb_test_roms(), "dmg-acid2")

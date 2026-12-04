@@ -6,7 +6,6 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | Hi-colour pictures: games that rewrite palettes every line (Tomb Raider, Xena, Q-bert, Trouballs, Tiny Toon Adventures, NASCAR Heat) show torn lines; SameBoy draws them whole, often with identical RAM | about 60 licensed Color games below 90% of SameBoy's picture |
 | 2 | A full pixel FIFO | the mealybug-tearoom tests (mid-line writes, exact fetch dots) don't match |
 | 3 | Compatibility mode: the boot ROM's button palettes and the logo tilemap | some games need the tilemap; players can't pick a palette |
 | 4 | Speed-switch interrupt edge cases | AGE's edge-case tests remain open |
@@ -27,6 +26,9 @@ In order of importance: the first item is the next one to do.
 | G4 | Sound: blargg dmg_sound |
 | G5 | Recompiler, lockstep `--diff`, hints and misses |
 | G6 | Game Boy Color, compatibility mode, other models' boot states: cgb-acid2, cgb-acid-hell, cgb_sound |
+
+CGB hi-colour palette streaming and Trouballs' boot-time VRAM probe are
+covered in the [verification log](verification-log.md).
 
 How each was built: [milestones.md](milestones.md). How each was checked:
 [verification-log.md](verification-log.md).

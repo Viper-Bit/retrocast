@@ -112,6 +112,8 @@ static uint8_t io_read(Gb *g, uint16_t a) {
     case 0xFF42: return g->scy;
     case 0xFF43: return g->scx;
     case 0xFF44:
+        /* CGB exposes LY=0 before the last VBlank line finishes. */
+        if (g->cgb && g->ly == 153 && g->dot >= 8) return 0;
         /* In double speed an odd-aligned read sees the next LY on the last dot. */
         return (uint8_t)(g->double_speed && g->dot == 455 ? (g->ly + 1) % 154 : g->ly);
     case 0xFF45: return g->lyc;
@@ -425,6 +427,12 @@ int gb_load_model(Gb *g, const uint8_t *rom, size_t size, int model, char *err, 
     g->ifl = INT_VBLANK;
     g->lcdc = 0x91;
     g->mode = 2;
+    /* The CGB boot ROM hands off during VBlank, with VRAM accessible. */
+    if (m == GB_MODEL_CGB && !g->compat) {
+        g->ly = g->ly_seen = 146;
+        g->dot = 177;
+        g->mode = g->mode_seen = 1;
+    }
     g->dma_reg = 0xFF;
     apu_boot(g);
     g->recomp_on = gb_recomp_program && gb_recomp_program->rom_hash == gb_rom_hash(g);

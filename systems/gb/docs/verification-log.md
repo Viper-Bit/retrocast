@@ -5,6 +5,47 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-04 · Game Boy Color hi-colour timing
+
+- Traced palette writes by scanline and dot in retrocast and SameBoy 1.0.5
+  (CGB-E). Tomb Raider polls LY for zero before streaming its first
+  palette. SameBoy returns zero from dot 8 of VBlank line 153, and its
+  first 54 palette bytes land on that line. Retrocast waited until the
+  next line, so the palette stream lagged the picture. FF44 now exposes
+  zero while the PPU finishes VBlank.
+- Trouballs diverged during startup. Its VRAM bank probe hit mode 3 in
+  retrocast and the game stayed white. The SameBoy trace put the boot
+  handoff on VBlank line 146, with VRAM accessible. Native CGB startup now
+  uses that PPU phase.
+- Ran `tools/reference/gb_sameboy.py` with `--frames 120,600 --headless
+  build-gb/gb_headless.exe`. The table gives mapped pixel agreement before
+  and after, using the harness's RAM-based frame pairing.
+
+  | Game | Frame 120 | Frame 600 |
+  |---|---:|---:|
+  | Tomb Raider (USA, Europe) | 40.36% to 100% | 53.38% to 100% |
+  | Q-bert (USA) | 70.33% to 100% | 61.62% to 100% |
+  | Xena - Warrior Princess (USA, Europe) | 49.35% to 100% | 49.35% to 100% |
+  | Trouballs (USA) | 86.07% to 100% | 33.65% to 100% |
+  | Tiny Toon Adventures - Buster Saves the Day (Europe) | 100% to 100% | 56.42% to 100% |
+  | NASCAR Heat (USA) | 70.60% to 100% | 62.10% to 100% |
+
+- Built Release with `-DTESTS=ON -DSYSTEMS=gb` and ran
+  `RETROCAST_BUILD=build-gb python -m unittest discover -s tests/gb -t .`
+  (25 passed), CTest, `gb_hudson_tests`, and `gb_mbc7_tests`. The two
+  synthetic CGB timing tests failed before their respective fixes and
+  passed afterward. No frame hashes changed.
+- Ran `tools/reference/gb_sameboy_sweep.py` with `--jobs 12` on 156 ROMs
+  (every twelfth .gbc in name order plus the named titles and variants).
+  Relative to the baseline sweep, 21 snapshots improved, 274 held, and
+  eight ROMs had the same run errors. The sole lower score was Minnie &
+  Friends (Japan) at frame 600, from 100% to 99.85%. RAM pairing selected
+  retrocast frame 598. Retrocast frame 600 still matches at 100%.
+- Not checked: the remaining ROMs in the full sweep, later gameplay, or
+  physical hardware.
+  FF44 follows the CGB-E schedule. Line 153 STAT coincidence timing and
+  earlier CGB revisions were outside this check.
+
 ## 2026-12-04 · Every game against SameBoy
 - **How**: `tools/reference/gb_sameboy_sweep.py` runs each `.gb` and `.gbc`
   from power-on with no input in SameBoy 1.0.5's core (`gb_sameboy.c`, built
