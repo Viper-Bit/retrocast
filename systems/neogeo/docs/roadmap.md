@@ -30,6 +30,6 @@ In order of importance: the first item is the next one to do.
 | Speed | Profiling pass |
 | FM timing | The FM checked against ymfm at MAME's rate |
 
-Planned in issues [#68](https://github.com/Viper-Bit/retrocast/issues/68)
-(MVS) and [#117](https://github.com/Viper-Bit/retrocast/issues/117) (AES).
+Planned in issues [#68](https://github.com/retrocast/retrocast/issues/68)
+(MVS) and [#117](https://github.com/retrocast/retrocast/issues/117) (AES).
 How each was checked: [verification-log.md](verification-log.md).

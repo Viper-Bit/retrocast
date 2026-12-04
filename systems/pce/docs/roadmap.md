@@ -26,5 +26,5 @@ In order of importance: the first item is the next one to do.
 | P8 | The release |
 | Speed | Profiling pass |
 
-Planned in [issue #69](https://github.com/Viper-Bit/retrocast/issues/69).
+Planned in [issue #69](https://github.com/retrocast/retrocast/issues/69).
 How each was checked: [verification-log.md](verification-log.md).

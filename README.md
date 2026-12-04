@@ -2,7 +2,7 @@
 
 # retrocast
 
-[![ci](https://github.com/Viper-Bit/retrocast/actions/workflows/ci.yml/badge.svg)](https://github.com/Viper-Bit/retrocast/actions/workflows/ci.yml)
+[![ci](https://github.com/retrocast/retrocast/actions/workflows/ci.yml/badge.svg)](https://github.com/retrocast/retrocast/actions/workflows/ci.yml)
 
 retrocast plays retro console and arcade games, and can **recompile** a game
 into a native program: its CPU code becomes C, compiled with the hardware
@@ -12,7 +12,7 @@ every game tested that way so far matches it instruction for instruction.
 A hobby, open-source project, built for the challenge. No games included:
 bring your own.
 
-**Website:** [viper-bit.github.io/retrocast](https://viper-bit.github.io/retrocast/): downloads, and every game tested with its title screen.
+**Website:** [retrocast.github.io](https://retrocast.github.io/): downloads, and every game tested with its title screen.
 
 ## Systems
 
@@ -34,7 +34,7 @@ Every system can also be recompiled.
 
 ## Download
 
-[Releases](https://github.com/Viper-Bit/retrocast/releases) have builds
+[Releases](https://github.com/retrocast/retrocast/releases) have builds
 for Windows (x64, arm64), Linux (x64, arm64; glibc 2.35+) and macOS
 (Apple Silicon, Intel). Each holds:
 

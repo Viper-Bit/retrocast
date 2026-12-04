@@ -9,7 +9,7 @@ Standard library only: CI installs nothing.
 import argparse, html, json, os, re, shutil, subprocess, sys
 from string import Template
 
-REPO = "Viper-Bit/retrocast"
+REPO = "retrocast/retrocast"
 SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "site")
 RELEASES = f"https://github.com/{REPO}/releases"
 ASSET = re.compile(r"^retrocast-.+-(windows|linux|macos)-(x64|arm64)\.(zip|tar\.gz)$")

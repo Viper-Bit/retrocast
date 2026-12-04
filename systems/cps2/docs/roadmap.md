@@ -24,5 +24,5 @@ MAME, the reference for the arcade boards.
 | Window | `retrocast`, save states, the site |
 | Speed | Profiling pass |
 
-Planned in [issue #67](https://github.com/Viper-Bit/retrocast/issues/67).
+Planned in [issue #67](https://github.com/retrocast/retrocast/issues/67).
 How each was checked: [verification-log.md](verification-log.md).

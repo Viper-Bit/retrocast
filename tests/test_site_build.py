@@ -85,10 +85,10 @@ class SiteBuild(unittest.TestCase):
         self.build({"tag": "v0.7.1", "assets": names})
         home = self.read("index.html")
         for n in names:
-            self.assertIn("https://github.com/Viper-Bit/retrocast/releases/download/v0.7.1/" + n, home)
+            self.assertIn("https://github.com/retrocast/retrocast/releases/download/v0.7.1/" + n, home)
         site_build.build(self.out, self.data, self.imgs, None, fetch=False)
         home = self.read("index.html")
-        self.assertIn("https://github.com/Viper-Bit/retrocast/releases", home)
+        self.assertIn("https://github.com/retrocast/retrocast/releases", home)
         self.assertNotIn("releases/download/", home)
 
     def test_data_from_images_asset(self):  # the lists ship inside site-images.zip, as data/<system>.json

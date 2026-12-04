@@ -1,6 +1,6 @@
 # The website
 
-`https://viper-bit.github.io/retrocast/`, built by `.github/workflows/pages.yml`
+`https://retrocast.github.io/`, built by `.github/workflows/pages.yml`
 on a published release and by hand, so it describes what can be downloaded.
 A change to `site/` reaches the site with the next release, or run the workflow.
 

@@ -18,7 +18,7 @@ In order of importance: the first item is the next one to do.
 
 ## Done
 
-The system was built in the phases of [#71](https://github.com/Viper-Bit/retrocast/issues/71).
+The system was built in the phases of [#71](https://github.com/retrocast/retrocast/issues/71).
 
 | Phase | Content | Checked |
 |---|---|---|
