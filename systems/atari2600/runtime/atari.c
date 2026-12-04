@@ -59,6 +59,26 @@ static unsigned paddle_ports(const uint8_t *rom, size_t size) {
     return paddles & ~joysticks;
 }
 
+/* The games whose difficulty switches Stella 7.0's DefProps.hxx starts in A,
+   by CRC-32 (every other game starts with both in B). */
+static uint8_t difficulty(const uint8_t *rom, size_t size) {
+    enum { LEFT = 0x40, RIGHT = 0x80 };
+    static const struct { uint32_t crc; uint8_t switches; } known[] = {
+        {0xe9b05565, LEFT | RIGHT}, {0x8eb5bd72, LEFT | RIGHT}, /* Amidar */
+        {0x29d28baf, LEFT},                                     /* Berenstain Bears */
+        {0x0603e177, RIGHT},                                    /* Masters of the Universe */
+        {0xb70f52dc, RIGHT},                                    /* Mission Survive */
+        {0xe9876116, RIGHT},                                    /* Omega Race */
+        {0x6aad3f22, RIGHT},                                    /* Steeplechase (Europe) */
+        {0x8bcdb222, LEFT | RIGHT},                             /* Stone Age */
+        {0xd2cea797, RIGHT},                                    /* Treasure Below */
+    };
+    uint32_t crc = zip_crc32(rom, size);
+    for (size_t i = 0; i < sizeof known / sizeof known[0]; i++)
+        if (known[i].crc == crc) return known[i].switches;
+    return 0;
+}
+
 int a26_controller_mode(const char *value) {
     static const char *const modes[] = {"auto", "joysticks", "left-paddles", "right-paddles", "paddles"};
     for (unsigned i = 0; i < sizeof modes / sizeof modes[0]; i++)
@@ -92,8 +112,10 @@ int a26_init(Atari2600 *a, const uint8_t *rom, size_t size, A26CartType type, in
     if (pal > 0) a->tia.color_rate = 3546895;
     if (a26_cart_init(&a->bus.cart, rom, size, type)) return -1;
     connect_tia(a);
+    a->bus.cart.color_rate = a->tia.color_rate;
     a->pal = pal;
     a->paddle_ports = paddle_ports(rom, size);
+    a->difficulty = difficulty(rom, size);
     a->rom_hash = 2166136261u;
     for (size_t i = 0; i < size; i++) a->rom_hash = (a->rom_hash ^ rom[i]) * 16777619u;
     const Cpu6502Program *code = a26_recomp_program.code;
@@ -143,7 +165,7 @@ static void set_input(Atari2600 *a, const InputFrame *input) {
         }
         a->bus.riot.input_a &= (uint8_t)(port == 0 ? (pins << 4) | 15 : 0xF0 | pins);
     }
-    a->bus.riot.input_b = 0x3F; /* Both difficulty switches start in B. */
+    a->bus.riot.input_b = (uint8_t)(0x3F | a->difficulty); /* B, or A where the game wants it */
     if (input->pad[0] & PAD_START) a->bus.riot.input_b &= (uint8_t)~1;
     if (input->pad[0] & PAD_SELECT) a->bus.riot.input_b &= (uint8_t)~2;
     for (unsigned i = 0; i < 2; i++) {
@@ -243,7 +265,7 @@ typedef struct {
 
 int a26_save(Atari2600 *a, const char *path) {
     A26State state = {0};
-    memcpy(state.v2.magic, "A26STAT4", 8);
+    memcpy(state.v2.magic, "A26STAT5", 8);
     state.v2.hash = a->rom_hash;
     state.v2.pal = a->pal;
     state.v2.cpu = a->bus.cpu;
@@ -263,6 +285,11 @@ int a26_save(Atari2600 *a, const char *path) {
     FILE *file = fopen(path, "wb");
     if (!file) return -1;
     int failed = fwrite(&state, sizeof state, 1, file) != 1;
+    if (!failed && fwrite(&a->bus.cart.dpc, sizeof a->bus.cart.dpc, 1, file) != 1) failed = 1;
+    if (!failed && a->bus.cart.type == A26_CART_3E &&
+        fwrite(a->bus.cart.ram3e, sizeof a->bus.cart.ram3e, 1, file) != 1) failed = 1;
+    if (!failed && a->bus.cart.type == A26_CART_SC &&
+        fwrite(&a->bus.cart.sc, sizeof a->bus.cart.sc, 1, file) != 1) failed = 1;
     if (fclose(file)) failed = 1;
     return failed ? -1 : 0;
 }
@@ -272,10 +299,20 @@ int a26_load(Atari2600 *a, const char *path) {
     FILE *file = fopen(path, "rb");
     if (!file) return -1;
     size_t got = fread(&state, 1, sizeof state, file);
+    A26Dpc dpc;
+    a26_dpc_reset(&dpc);
+    int v5 = got >= sizeof state.v2.magic && !memcmp(state.v2.magic, "A26STAT5", 8);
+    int bad = v5 && fread(&dpc, sizeof dpc, 1, file) != 1;
+    uint8_t ram3e[sizeof a->bus.cart.ram3e];
+    if (v5 && a->bus.cart.type == A26_CART_3E && fread(ram3e, sizeof ram3e, 1, file) != 1) bad = 1;
+    A26Supercharger sc;
+    if (v5 && a->bus.cart.type == A26_CART_SC &&
+        (fread(&sc, sizeof sc, 1, file) != 1 || !a26_sc_sane(&sc))) bad = 1;
+    if (v5 && fgetc(file) != EOF) bad = 1;
     fclose(file);
-    if (got < sizeof state.v2.magic) return -1;
+    if (bad || got < sizeof state.v2.magic || !a26_dpc_sane(&dpc, a->tia.color_rate)) return -1;
     int legacy = !memcmp(state.v2.magic, "A26STATE", 8);
-    int v4 = !memcmp(state.v2.magic, "A26STAT4", 8);
+    int v4 = v5 || !memcmp(state.v2.magic, "A26STAT4", 8);
     int v3 = v4 || !memcmp(state.v2.magic, "A26STAT3", 8);
     if (got != (v3 ? sizeof state : sizeof state.v2)) return -1;
     if (!v3) {  /* older states: no slices, no cartridge RAM */
@@ -284,6 +321,7 @@ int a26_load(Atari2600 *a, const char *path) {
     }
     A26CartType type = a->bus.cart.type;
     unsigned limit = type == A26_CART_E0 ? 8 : type == A26_CART_E7 ? (unsigned)(a->bus.cart.size / 2048) : 256;
+    if (type == A26_CART_3E && (state.slice[1] > 1 || (state.slice[1] && state.slice[0] >= 32))) return -1;
     if (state.slice[0] >= limit || state.slice[1] >= (type == A26_CART_E7 ? 4u : limit) ||
         state.slice[2] >= limit || state.slice[3]) return -1;
     if ((!legacy && !v3 && memcmp(state.v2.magic, "A26STAT2", 8)) || state.v2.hash != a->rom_hash ||
@@ -306,7 +344,7 @@ int a26_load(Atari2600 *a, const char *path) {
     if (state.v2.tia.paddle_clocks > A26_PADDLE_MAX_CLOCKS + 1) return -1;
     if (state.v2.tia.pf_pixel > 1 || state.v2.tia.pf_reflect > 1 ||
         state.v2.tia.rsync_skip > state.v2.tia.x || state.v2.tia.next_hmove > 6 ||
-        state.v2.tia.motion_counter > 15 || state.v2.tia.moving > 0x1F || state.v2.tia.audio_clock >= 228 ||
+        state.v2.tia.motion_counter > 16 || state.v2.tia.moving > 0x1F || state.v2.tia.audio_clock >= 228 ||
         (state.v2.tia.next_hmove && state.v2.tia.next_hmove <= state.v2.tia.pending_delay[0x2A])) return -1;
     for (unsigned i = 0; i < 5; i++)
         if ((unsigned)state.v2.tia.position[i] >= A26_WIDTH) return -1;
@@ -324,6 +362,9 @@ int a26_load(Atari2600 *a, const char *path) {
     a->bus.riot = state.v2.riot;
     a->tia = state.v2.tia;
     a->bus.cart.bank = state.v2.bank;
+    a->bus.cart.dpc = dpc;
+    if (v5 && type == A26_CART_SC) a->bus.cart.sc = sc;
+    if (v5 && type == A26_CART_3E) memcpy(a->bus.cart.ram3e, ram3e, sizeof ram3e);
     if (v3) {
         memcpy(a->bus.cart.slice, state.slice, sizeof state.slice);
         memcpy(a->bus.cart.ram, state.ram, sizeof state.ram);

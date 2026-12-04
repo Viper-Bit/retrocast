@@ -33,6 +33,29 @@ int main(void) {
     assert(cpu_read(&bus.cpu, 0x1000) == 0x21);
     assert(clocks == 18);
 
+    assert(a26_cart_init(&bus.cart, rom, sizeof rom, A26_CART_FE) == 0);
+    cpu_write(&bus.cpu, 0x01FE, 0xF0);  /* arm FE without replacing the RIOT stack byte */
+    cpu_write(&bus.cpu, 0x01FD, 0xC0);  /* the next selected bus cycle picks bank 1 */
+    assert(bus.riot.ram[0x7E] == 0xF0 && cpu_read(&bus.cpu, 0xF000) == 0x42);
+    cpu_read(&bus.cpu, 0x01FE);
+    cpu_write(&bus.cpu, 0x01FD, 0xE0);
+    assert(cpu_read(&bus.cpu, 0xF000) == 0x21);
+
+    assert(a26_cart_init(&bus.cart, rom, sizeof rom, A26_CART_UA) == 0);
+    cpu_read(&bus.cpu, 0x0240);
+    assert(cpu_read(&bus.cpu, 0xF000) == 0x42);
+    cpu_write(&bus.cpu, 0x0E20, 0);
+    assert(cpu_read(&bus.cpu, 0xF000) == 0x21);
+
+    assert(a26_cart_init(&bus.cart, rom, sizeof rom, A26_CART_3E) == 0);
+    cpu_write(&bus.cpu, 0x3E, 31);
+    cpu_write(&bus.cpu, 0x1400, 0xA5);
+    assert(cpu_read(&bus.cpu, 0x1000) == 0xA5);
+    cpu_write(&bus.cpu, 0x3E, 0);
+    assert(cpu_read(&bus.cpu, 0x1000) == 0);
+    cpu_write(&bus.cpu, 0x3F, 2);
+    assert(cpu_read(&bus.cpu, 0x1000) == 0x42 && cpu_read(&bus.cpu, 0x1800) == 0x42);
+
     A26Riot riot;
     a26_riot_init(&riot);
     riot.input_a = 0xEF;

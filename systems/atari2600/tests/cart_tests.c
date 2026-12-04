@@ -7,8 +7,51 @@
 #include <string.h>
 
 #include "cart.h"
+#include "supercharger.h"
+
+static void test_supercharger(void) {
+    A26Supercharger sc;
+    static uint8_t tape[2 * A26_SC_LOAD];
+    uint8_t riot_ram[128] = {0};
+
+    a26_sc_reset(&sc);
+    assert(a26_sc_size(sizeof tape) && a26_sc_size(A26_SC_RAM));
+    assert(!a26_sc_size(sizeof tape - 1));
+    assert(a26_sc_read(&sc, tape, sizeof tape, 0x1FFC, riot_ram) == 0x0A);
+    assert(a26_sc_read(&sc, tape, sizeof tape, 0x1FFD, riot_ram) == 0xF8);
+
+    uint8_t *header = tape + A26_SC_LOAD + 8192;
+    header[0] = 0x10;
+    header[1] = 0xF0;
+    header[2] = 0x17;
+    header[3] = 1;
+    header[5] = 2;
+    header[16] = 13; /* Bank 1, page 3. */
+    tape[A26_SC_LOAD] = 0xEA;
+    riot_ram[0] = 2;
+    assert(a26_sc_read(&sc, tape, sizeof tape, 0x1850, riot_ram) == a26_sc_bios(0x50));
+    assert(riot_ram[0x7E] == 0x10 && riot_ram[0x7F] == 0xF0 && riot_ram[0] == 0x17);
+    assert(sc.ram[2048 + 3 * 256] == 0xEA);
+    riot_ram[0] = 3;
+    assert(a26_sc_read(&sc, tape, sizeof tape, 0x1850, riot_ram) == 0x02);
+
+    a26_sc_write(&sc, 0x1006);
+    a26_sc_write(&sc, 0x1FF8); /* Select bank zero and enable writes. */
+    assert(sc.config == 6);
+    a26_sc_bus_access(&sc, 0x10CE);
+    a26_sc_write(&sc, 0x10CE);
+    for (uint16_t address = 0; address < 4; address++) {
+        a26_sc_bus_access(&sc, address);
+        a26_sc_bus_access(&sc, address);
+    }
+    assert(sc.pending && sc.age == 4 && !sc.ram[0x300]);
+    a26_sc_bus_access(&sc, 0x1300);
+    assert(a26_sc_read(&sc, tape, sizeof tape, 0x1300, riot_ram) == 0xCE);
+    assert(!sc.pending && a26_sc_sane(&sc));
+}
 
 int main(void) {
+    test_supercharger();
     uint8_t rom[32768];
     A26Cart cart;
     for (unsigned bank = 0; bank < 8; bank++)
@@ -121,6 +164,21 @@ int main(void) {
     assert(a26_cart_init(&cart, img, 32768, A26_CART_AUTO) == 0 && cart.type == A26_CART_F4SC);
     img[5] = 1;  /* the first 128 bytes no longer repeat: no Superchip */
     assert(a26_cart_init(&cart, img, 16384, A26_CART_AUTO) == 0 && cart.type == A26_CART_F6);
+    static uint8_t f0[65536];
+    f0[0xFF0] = 0xA5;
+    f0[4096 + 0xFF0] = 0x5A;
+    assert(a26_cart_init(&cart, f0, sizeof f0, A26_CART_F0) == 0 && cart.bank == 15);
+    assert(a26_cart_read(&cart, 0x1FF0) == 0xA5 && cart.bank == 0);
+    assert(a26_cart_read(&cart, 0x1FF0) == 0x5A && cart.bank == 1);
+
+    img[0] = 0x12; img[2048] = 0x34;
+    assert(a26_cart_init(&cart, img, 4096, A26_CART_CV) == 0);
+    assert(a26_cart_read(&cart, 0x1000) == 0x12 && a26_cart_read(&cart, 0x1800) == 0x34);
+    a26_cart_write(&cart, 0x1400, 0x56);
+    assert(a26_cart_read(&cart, 0x1000) == 0x56);
+    a26_cart_reset(&cart);
+    assert(a26_cart_read(&cart, 0x1000) == 0x12);
+
     puts("Atari 2600 cartridge tests passed");
     return 0;
 }

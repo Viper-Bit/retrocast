@@ -6,19 +6,17 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | RAM and attract-mode drift from Stella, including Kool-Aid Man and Berzerk Enhanced Edition | differences in start state or timing can change the scene |
-| 2 | DPC (Pitfall II) and the Starpath Supercharger | well-known games that don't load: 18 of the sweep's 21 failures |
-| 3 | Remaining cartridge schemes: FE (Decathlon, Robot Tank), 3E, F0 (MegaBoy), UA, CV, DPC+, CDF; multicarts | each blocks a handful of games |
-| 4 | Compare with input | the sweep runs without input, and River Raid's crash bug was found only by playing |
-| 5 | H.E.R.O.'s "POWER" O missing two pixels | a known TIA difference from Stella, not yet explained |
-| 6 | Late HMOVE and other motion quirks | only the cases the unit tests cover are modelled |
-| 7 | Keys for the difficulty and colour switches | some games need difficulty A |
-| 8 | Compare sound with Stella | sound is checked only for coming out and for lockstep |
-| 9 | Blank PAL lines drawn black (0,0,0), where Stella shows PAL colour 0 (7,7,7) | barely visible; costs exact-colour scores |
-| 10 | Driving controller, keypads | a few games |
-| 11 | SECAM palette | SECAM releases show NTSC/PAL colours |
-| 12 | Recompiled share and speed over many games | not measured |
-| 13 | Run the remaining NMOS opcodes against the SingleStepTests vectors | they are checked through the NES's 2A03 only |
+| 1 | RAM and attract-mode drift across the cartridge library: 57 games over 10 bytes at frame 600, among them Cross Force, China Syndrome and Garfield (worse since #203) | startup values and timing can change the scene |
+| 2 | DPC+, CDF and multicarts | each blocks a handful of games |
+| 3 | Compare with input | the sweep runs without input, and River Raid's crash bug was found only by playing |
+| 4 | H.E.R.O.'s "POWER" O missing two pixels | a known TIA difference from Stella, not yet explained |
+| 5 | Late HMOVE and other motion quirks | only the cases the unit tests cover are modelled |
+| 6 | Keys for the difficulty and colour switches | some games need difficulty A |
+| 7 | Compare sound with Stella | sound is checked only for coming out and for lockstep |
+| 8 | Driving controller, keypads | a few games |
+| 9 | SECAM palette | SECAM releases show NTSC/PAL colours |
+| 10 | Recompiled share and speed over many games | not measured |
+| 11 | Run the remaining NMOS opcodes against the SingleStepTests vectors | they are checked through the NES's 2A03 only |
 
 ## Done
 
@@ -33,5 +31,9 @@ In order of importance: the first item is the next one to do.
 | Paddles | INPT0-3 charge timing and RIOT fire buttons, with analog recording and replay; found from the code, with a CRC table from Stella's properties for the games that mislead it | Breakout, Kaboom!, Warlords |
 | Picture regressions | Console switch defaults, TIA input reads and F4 startup bank | Venture, Video Checkers, Kool-Aid Man, Berzerk Enhanced Edition |
 | Automatic TV standard | NTSC/PAL startup scanline detection with explicit override | Artillery Duel, River Raid, Angriff der Luftflotten, BMX Air Master |
+| Cartridge hardware | DPC, Starpath Supercharger, FE, 3E, F0, UA and CV | Pitfall II, Phaser Patrol, Decathlon, Robot Tank, MegaBoy, Funky Fish, MagiCard, and synthetic 3E tests |
+| Attract-mode regressions | HMOVE pulse overflow can create a false player collision | Kool-Aid Man |
+| PAL blanking | Blank lines use PAL color zero | Adventure (Europe) |
+| Difficulty defaults | The 9 games Stella starts with a switch in A | Amidar, Mission Survive, Treasure Below and 6 more |
 
 How each was checked: [verification log](verification-log.md).

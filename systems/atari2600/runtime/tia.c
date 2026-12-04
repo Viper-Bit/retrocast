@@ -111,14 +111,16 @@ static void tick_motion(A26Tia *t) {
     }
     if (!t->moving || (t->x & 3)) return;
     unsigned blank = t->hmove_blank ? 76 : 68;
+    /* After the 16th pulse the comparator sees zero, not a second count. */
+    unsigned counter = t->motion_counter < 16 ? t->motion_counter : 0;
     for (unsigned i = 0; i < 5; i++) {
         unsigned mask = 1u << i;
         if (!(t->moving & mask)) continue;
         unsigned stop = (t->reg[0x20 + i] >> 4) ^ 8;
-        if (t->motion_counter == stop) t->moving &= (uint8_t)~mask;
+        if (counter == stop) t->moving &= (uint8_t)~mask;
         else if (t->x < blank) t->position[i] = wrap(t->position[i] - 1);
     }
-    t->motion_counter = (t->motion_counter + 1) & 15;
+    if (t->motion_counter < 16) t->motion_counter++;
 }
 
 static void sound_tick(A26Tia *t) {

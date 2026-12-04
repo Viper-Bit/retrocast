@@ -15,6 +15,7 @@ typedef struct Atari2600 {
     unsigned sample_phase;
     int pal;
     unsigned paddle_ports; /* bit 0: left port, bit 1: right port */
+    uint8_t difficulty;    /* SWCHB bits 6 (left) and 7 (right) set: the switch starts in A */
     const Cpu6502Program *program;
     struct Atari2600 *reference;
     Cpu6502Trace *trace;
