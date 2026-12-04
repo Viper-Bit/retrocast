@@ -112,6 +112,8 @@ uint8_t gb_compat_palettes(Gb *g);  /* cgb_compat.c: the boot ROM's palette for 
 void ppu_tick(Gb *g, int step);
 int ppu_mode(const Gb *g);
 int ppu_vmode(const Gb *g);
+int ppu_read_ly(const Gb *g);
+int ppu_coincidence(const Gb *g);
 void ppu_stat_update(Gb *g);
 void ppu_stat_write(Gb *g, uint8_t v);
 void ppu_lcdc_write(Gb *g, uint8_t v);
