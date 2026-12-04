@@ -2,8 +2,9 @@
  * (tools/reference/genesis_blastem.py): runs a game from power-on with no
  * input and writes OUT/NNNNN.ram (the core's system RAM; --swap16 swaps each
  * 16-bit word's bytes, for cores that keep it as host-order words) and
- * OUT/NNNNN.ppm (the frame the core last showed) at the given frames.
- *   libretro_dump CORE.dll ROM FRAMES(a,b,...) OUT [--swap16]
+ * OUT/NNNNN.ppm (the frame the core last showed) at the given frames; --press F
+ * holds Start on pad 1 for 6 frames from frame F (as genesis_headless --press).
+ *   libretro_dump CORE.dll ROM FRAMES(a,b,...) OUT [--swap16] [--press F]...
  * Built with gcc by the harness; libretro.h's few definitions are below. */
 #include <stdarg.h>
 #include <stdint.h>
@@ -50,13 +51,24 @@ static void video(const void *px, unsigned w, unsigned h, size_t pitch) {
 static void audio(int16_t l, int16_t r) { (void)l; (void)r; }
 static size_t audio_batch(const int16_t *d, size_t n) { (void)d; return n; }
 static void poll(void) {}
-static int16_t input(unsigned port, unsigned dev, unsigned idx, unsigned id) { (void)port; (void)dev; (void)idx; (void)id; return 0; }
+static long now, press[64];
+static int npress;
+static int16_t input(unsigned port, unsigned dev, unsigned idx, unsigned id) {
+    (void)dev; (void)idx;
+    if (port || id != 3) return 0;  /* RETRO_DEVICE_ID_JOYPAD_START */
+    for (int k = 0; k < npress; k++)
+        if (now >= press[k] && now < press[k] + 6) return 1;
+    return 0;
+}
 
 #define SYM(T, name) __typeof__(T) name = (T)(void *)GetProcAddress(core, #name); if (!name) { fprintf(stderr, "no %s\n", #name); return 2; }
 
 int main(int argc, char **argv) {
     if (argc < 5) { fprintf(stderr, "usage: libretro_dump CORE ROM FRAMES OUT [--swap16]\n"); return 2; }
-    int swap = argc > 5 && !strcmp(argv[5], "--swap16");
+    int swap = 0;
+    for (int i = 5; i < argc; i++)
+        if (!strcmp(argv[i], "--swap16")) swap = 1;
+        else if (!strcmp(argv[i], "--press") && i + 1 < argc && npress < 64) press[npress++] = strtol(argv[++i], NULL, 10);
     dir = argv[4];
     HMODULE core = LoadLibraryA(argv[1]);
     if (!core) { fprintf(stderr, "cannot load %s\n", argv[1]); return 2; }
@@ -90,6 +102,7 @@ int main(int argc, char **argv) {
         if ((p == argv[3] || p[-1] == ',') && strtol(p, NULL, 10) > last) last = strtol(p, NULL, 10);
     char path[1024];
     for (long n = 1; n <= last; n++) {
+        now = n - 1;  /* frames before this one, as genesis_headless counts */
         retro_run();
         int hit = 0;
         for (char *p = argv[3]; *p; p++)
