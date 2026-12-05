@@ -53,16 +53,16 @@ typedef struct Gb {
     uint8_t wy_hit, win_line;  /* LY reached WY this frame; the window's own line counter */
     int dot;                   /* dot in the line (0-455) */
     struct {                   /* mode 3 of this line, drawn a dot at a time (ppu.c) */
-        int x, stall, otile;          /* next pixel (160: mode 3 is over); dots left of a fetch stall */
+        int x, stall;          /* logical X including discarded pre-roll; remaining sprite-fetch dots */
         uint8_t pos;           /* next bit of the tile row in hand (8: fetch) */
         uint8_t lo, hi, attr;  /* that row's two bit planes and (CGB) its map attributes */
-        uint8_t glitch, stage, ntile, nattr, ny, nlo, nhi;  /* the next row: fetch step done, tile, attributes, row in tile, bytes */
+        uint8_t glitch, phase, ntile, nattr, ny, nlo, nhi;  /* fetch phase, tile number, attributes, row, and pending bytes */
         uint8_t col, wcol, win;  /* background and window tile columns fetched; the window has started */
-        uint8_t pending, discard;
+        uint8_t startup;
         uint8_t obj_x, obj_y, obj_tile, obj_flags, obj_lo;
         uint8_t nobj, next;
         struct { uint8_t index, x, y; } objs[10];  /* mode 2 selection, sorted by X */
-        uint8_t ob_ci[160], ob_fl[160], ob_ix[160];  /* object pixels so far: colour (0: none), OAM flags, OAM index */
+        uint8_t ob_ci[8], ob_fl[8], ob_ix[8];  /* object FIFO indexed by logical X mod 8 */
     } m3;
     uint16_t fb[160 * 144];    /* the frame being drawn: DMG shades 0 (light) - 3 (dark); CGB: RGB555 */
     uint16_t frame[160 * 144]; /* the last whole frame (copied at vblank; blank while the LCD is off) */
@@ -112,7 +112,7 @@ int gb_state_load(Gb *g, const char *path, char *err, size_t errlen);
 
 /* ppu.c */
 uint8_t gb_compat_palettes(Gb *g);  /* cgb_compat.c: the boot ROM's palette for this game; returns its title checksum */
-void ppu_tick(Gb *g, int step, int last_dot_obj_size);
+void ppu_tick(Gb *g, int step, int last_dot_obj_size, int ppu_scx);
 int ppu_mode(const Gb *g);
 int ppu_vmode(const Gb *g);
 int ppu_read_ly(const Gb *g);

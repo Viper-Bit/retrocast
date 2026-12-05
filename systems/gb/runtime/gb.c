@@ -75,7 +75,7 @@ static void hdma_poll(Gb *g) {  /* hblank began: a block, if the transfer still 
 /* One M-cycle of everything but the CPU. In double speed the CPU, timer,
  * serial and OAM DMA run twice as fast; the PPU (2 dots), sound and the
  * cartridge clock (every other cycle) keep their pace. */
-static void tick_with_lcdc(Gb *g, int lcdc_write) {
+static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write) {
     if (g->tima_reload == 2) g->tima_reload = 0;
     else if (g->tima_reload == 1) g->tima = g->tma, g->ifl |= INT_TIMER, g->tima_reload = 2;
     int before = timer_bit(g->div, g->tac);
@@ -108,13 +108,17 @@ static void tick_with_lcdc(Gb *g, int lcdc_write) {
     /* Apply the early sample only if the write reaches LCDC. */
     if (lcdc_write >= 0 && (!g->cgb || g->double_speed) && !dma_conflict(g, 0xFF40))
         last_dot_lcdc = lcdc_write;
-    ppu_tick(g, dots, last_dot_lcdc & 4);
+    /* At double speed, the SCX write reaches the fetcher on the first
+     * dot of the cycle, after SameBoy's Core/sm83_cpu.c (MIT). */
+    int ppu_scx = g->scx;
+    if (scx_write >= 0 && g->double_speed && !dma_conflict(g, 0xFF43)) ppu_scx = scx_write;
+    ppu_tick(g, dots, last_dot_lcdc & 4, ppu_scx);
     if (g->double_speed && (g->half ^= 1)) return;
     apu_tick(g);
     gb_cart_tick(&g->cart);
 }
 
-static void tick(Gb *g) { tick_with_lcdc(g, -1); }
+static void tick(Gb *g) { tick_with_ppu_write(g, -1, -1); }
 
 /* ---- registers ---- */
 static uint8_t io_read(Gb *g, uint16_t a) {
@@ -343,7 +347,7 @@ void gb_write(GbCpu *c, uint16_t a, uint8_t v) {
         hdma_poll(g);
         return;
     }
-    tick_with_lcdc(g, a == 0xFF40 ? v : -1);
+    tick_with_ppu_write(g, a == 0xFF40 ? v : -1, a == 0xFF43 ? v : -1);
     hdma_poll(g);
     if (g->dma_on && a >= 0xFE00 && a < 0xFF00) return;
     if (dma_conflict(g, a)) {  /* SameBoy's GB_write_memory for CGB C/E and DMG */
@@ -533,7 +537,7 @@ void gb_free(Gb *g) { gb_cart_free(&g->cart); }
 /* ---- save states: a header, then the Gb struct as it is in memory (the
  * same build reads it back; a field-wise format when states must outlive
  * program updates) ---- */
-enum { GB_STATE_VERSION = 3 };
+enum { GB_STATE_VERSION = 4 };
 typedef struct { char magic[4]; uint32_t version, size, rom_hash; } GbStateHeader;
 
 uint32_t gb_rom_hash(const Gb *g) {  /* FNV-1a */

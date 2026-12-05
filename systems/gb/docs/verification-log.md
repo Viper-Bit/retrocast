@@ -5,6 +5,31 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-05 · Game Boy mode-3 pixel FIFOs
+
+- Advance one background fetch phase per dot and enqueue a tile row when
+  the FIFO empties. Discard fine-scroll pixels from the FIFO and overlay
+  sprite data in an eight-pixel FIFO. Sprite fetch timing follows the
+  background fetch phase. Based on SameBoy ea667ad (MIT). Save states
+  move from revision 3 to 4.
+- Compared full Gambatte `--fails` runs against the prior build and
+  `scratch/gb/sb_pass.txt`. DMG rose from 1,239 to 1,242 of 1,651 and
+  CGB from 2,080 to 2,091 of 3,023. There were 17 gains and three
+  traded CGB checks that SameBoy also fails:
+
+  - `m0enable/enable_wxA6_2x_spxA7_ds_3_cgb04c_out2.gbc`
+  - `m0enable/enable_wxA6_2x_spxA7_ds_4_cgb04c_out2.gbc`
+  - `oamdma/oamdma_late_speedchange_stat_1_cgb04c_out0.gbc`
+
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and SM83
+  C suites passed (500 SM83 inputs).
+- Timed three alternating runs of Blargg cpu_instrs in gb_headless with
+  `--frames 3000 --exact`. Median wall time rose from 3.686 s to 3.933 s
+  (6.7%). Both builds printed the ROM's pass message.
+- Not checked: the commercial game sweep and the two skipped recompilation
+  tests. Detailed window, speed-switch, and STAT timing remain open.
+
 ## 2026-12-05 · Every game against SameBoy, after the hardware-test work
 
 - **How**: `tools/reference/gb_sameboy_sweep.py` over the 3,564 .gb and
