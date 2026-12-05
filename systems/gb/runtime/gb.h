@@ -39,6 +39,8 @@ typedef struct Gb {
     /* serial: an internal-clock transfer ends after 8 bits at 8192 Hz with
      * no partner: SB reads $FF. Bytes sent are kept for the test runner. */
     uint8_t sb, sc;
+    uint8_t double_speed_alignment;  /* LCD phase in 8 MHz clocks since LCD enable */
+    uint8_t ppu_switch_tcycles, ppu_switch_freeze;  /* CPU T-cycles before the new rate and during the hold */
     uint16_t speed_wait;       /* M-cycles left in a CGB speed switch */
     uint8_t serial_clk, serial_bits, serial_ofs;  /* the internal serial clock (DIV bit 7, halved) and bits shifted */
     char serial_out[4096];

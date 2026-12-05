@@ -77,6 +77,8 @@ void ppu_wy_write(Gb *g, uint8_t v) {
 }
 
 void ppu_lcdc_write(Gb *g, uint8_t v) {
+    /* Restart the LCD clock phase after SameBoy's Core/memory.c (MIT). */
+    if ((g->lcdc ^ v) & 0x80) g->double_speed_alignment = 0;
     if ((g->lcdc & 0x80) && !(v & 0x80)) {  /* LCD off: line 0, a blank screen; the LY=LYC flag stays as it is */
         g->coin_hold = (uint8_t)ppu_coincidence(g);
         g->ly = 0, g->dot = 0, g->mode = 0;

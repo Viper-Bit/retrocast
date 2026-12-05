@@ -5,6 +5,41 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-05 · Game Boy Color STOP and LCD clock phase
+
+- Track the LCD phase in 8 MHz clocks across STOP, using SameBoy
+  ea667ad (MIT). Model the divider hold and speed-switch countdown
+  together. A pending enabled interrupt skips the halt and leaves the
+  padding byte to execute at the new speed. The M-cycle CPU core
+  approximates the reference's five-T-cycle hold at its cycle boundary.
+- Compared all 120 captured LY and STAT bytes from AGE's
+  spsw-mode0-cgbBCE against the expected values. All matched. Added
+  a regression test for the pending-interrupt padding byte.
+- Compared full Gambatte `--fails` runs. Every case matched the prior
+  build, with 1,267 of 1,651 DMG and 2,118 of 3,023 Color passes.
+  SameSuite stayed at 15 of 78 with identical per-ROM outcomes.
+  STAT group counts stayed at lycEnable 149/225, miscmstatirq 220/279,
+  enable_display 140/184, m1 121/170, m2enable 72/120, m2int_m0irq 40/72,
+  ly0 65/96 and halt m0stat 104/132. A separate STAT write experiment
+  gained three and lost nine checks, so it was left out.
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 26 passing and two recompiled-ROM skips. The Hudson, MBC7 and SM83
+  C suites passed (500 SM83 inputs).
+- Timed five alternating runs of Blargg cpu_instrs with
+  `gb_headless --frames 3000 --exact`. The median was 2.921 s before
+  this change and 3.010 s after (3.1% slower).
+- Ran `tools/reference/gb_sameboy_sweep.py` against main a09bf44 and the
+  branch for all 3,564 ROM copies in `C:/projects/famicast/scratch/gb/roms`,
+  with `--sameboy C:/projects/famicast/.tools/sameboy-src`. Of 6,868
+  comparable frames, 6,854 had equal mapped pixel agreement, ten improved,
+  and four dropped. The largest drop was 0.12 percentage points in Tarzan.
+  Both builds reported 128 errors in common. The branch also stopped before
+  frame 120 in 4 in 1 (Sachen-Commin) and Gangdan Wuyu 2. Replaying those
+  games and the four lower-scoring frames on the pre-STOP branch reproduced
+  every result, so these differences predate this change.
+- Not checked: the two skipped recompilation tests. Exact STOP timing
+  within a CPU M-cycle and the remaining STAT differences are open.
+
 ## 2026-12-05 · Game Boy Color OAM STAT at VBlank entry
 
 - Sample the mode-2 STAT source at CGB VBlank entry, as in SameBoy

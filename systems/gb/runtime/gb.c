@@ -76,19 +76,24 @@ static void hdma_poll(Gb *g) {  /* hblank began: a block, if the transfer still 
  * serial and OAM DMA run twice as fast; the PPU (2 dots), sound and the
  * cartridge clock (every other cycle) keep their pace. */
 static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write) {
-    if (g->tima_reload == 2) g->tima_reload = 0;
-    else if (g->tima_reload == 1) g->tima = g->tma, g->ifl |= INT_TIMER, g->tima_reload = 2;
-    int before = timer_bit(g->div, g->tac);
-    uint16_t old = g->div;
-    g->div += 4;
-    if (before && !timer_bit(g->div, g->tac)) timer_inc(g);
-    if (g->apu.fs_pending) g->apu.fs_pending = 0, apu_frame_step(g);
-    if (old & ~g->div & (g->double_speed ? 0x2000 : 0x1000)) {
-        if (g->double_speed && g->apu.ds_delay) g->apu.fs_pending = 1;
-        else apu_frame_step(g);
-    }
+    /* STOP holds DIV reset through the first halt cycle. The LCD
+     * still consumes its speed-switch countdown during that cycle. */
+    int divider_held = g->speed_wait > SPEED_SWITCH_CYCLES;
+    if (!divider_held) {
+        if (g->tima_reload == 2) g->tima_reload = 0;
+        else if (g->tima_reload == 1) g->tima = g->tma, g->ifl |= INT_TIMER, g->tima_reload = 2;
+        int before = timer_bit(g->div, g->tac);
+        uint16_t old = g->div;
+        g->div += 4;
+        if (before && !timer_bit(g->div, g->tac)) timer_inc(g);
+        if (g->apu.fs_pending) g->apu.fs_pending = 0, apu_frame_step(g);
+        if (old & ~g->div & (g->double_speed ? 0x2000 : 0x1000)) {
+            if (g->double_speed && g->apu.ds_delay) g->apu.fs_pending = 1;
+            else apu_frame_step(g);
+        }
 
-    serial_div(g, (uint16_t)(old + g->serial_ofs), (uint16_t)(g->div + g->serial_ofs));
+        serial_div(g, (uint16_t)(old + g->serial_ofs), (uint16_t)(g->div + g->serial_ofs));
+    }
 
     if (g->dma_start && !--g->dma_start) g->dma_on = 1, g->dma_pos = 0, g->dma_src = g->dma_next;
     if (g->dma_on) {  /* 160 cycles that each move a byte; the bus is free after the last */
@@ -99,8 +104,20 @@ static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write) {
         }
     }
 
-    int dots = g->double_speed ? 2 : 4;
-    if (g->double_speed && g->speed_wait == SPEED_SWITCH_CYCLES) dots--;  /* LCD phase slips one dot */
+    /* SameBoy Core/timing.c and Core/sm83_cpu.c (MIT) keep the LCD
+     * phase in 8 MHz clocks while STOP changes the CPU's clock. */
+    unsigned ticks = g->double_speed ? 4 : 8;
+    if (g->ppu_switch_tcycles || g->ppu_switch_freeze) {
+        unsigned normal = g->double_speed ? g->ppu_switch_tcycles : 4;
+        if (normal > 4) normal = 4;
+        if (g->double_speed) g->ppu_switch_tcycles -= normal;
+        unsigned frozen = g->ppu_switch_freeze < 4 ? g->ppu_switch_freeze : 4;
+        g->ppu_switch_freeze -= frozen;
+        ticks = 4 - frozen + (normal > frozen ? normal - frozen : 0);
+    }
+    unsigned previous_phase = g->double_speed_alignment & 1;
+    if (g->lcdc & 0x80) g->double_speed_alignment = (uint8_t)(g->double_speed_alignment + ticks);
+    int dots = (int)((ticks + previous_phase) / 2);
     /* SameBoy Core/sm83_cpu.c: LCDC.2 reaches the PPU one dot before
      * the end of a DMG or double-speed write. CGB single-speed changes
      * it at the normal write boundary. */
@@ -112,7 +129,8 @@ static void tick_with_ppu_write(Gb *g, int lcdc_write, int scx_write) {
      * dot of the cycle, after SameBoy's Core/sm83_cpu.c (MIT). */
     int ppu_scx = g->scx;
     if (scx_write >= 0 && g->double_speed && !dma_conflict(g, 0xFF43)) ppu_scx = scx_write;
-    ppu_tick(g, dots, last_dot_lcdc & 4, ppu_scx);
+    if (dots) ppu_tick(g, dots, last_dot_lcdc & 4, ppu_scx);
+    if (divider_held) return;
     if (g->double_speed && (g->half ^= 1)) return;
     apu_tick(g);
     gb_cart_tick(&g->cart);
@@ -429,8 +447,13 @@ void gb_step(Gb *g) {
     if (c->halted && !c->ime && (g->ie & g->ifl & 0x1F)) c->halted = 0, c->halt_bug = 1;
     /* CGB: STOP resets DIV, then the CPU waits at the new speed. */
     if (c->stopped && g->cgb && g->key1) {
-        idle(c);  /* STOP padding byte and divider-reset cycle */
-        idle(c);
+        /* With IF & IE pending, SameBoy executes the byte after STOP
+         * at the new speed and skips the speed-switch halt. */
+        int pending = g->ie & g->ifl & 0x1F;
+        if (!pending) {
+            idle(c);  /* STOP padding byte and divider-reset cycle */
+            idle(c);
+        }
         unsigned select = g->tac & 3;
         unsigned bit = TIMER_BIT[select];
         /* Some CGB revisions miss the reset edge on the first high cycle. */
@@ -444,10 +467,23 @@ void gb_step(Gb *g) {
             g->frame_end = c->cycles + (g->double_speed ? (left + 1) / 2 : left * 2);
         }
         serial_div(g, g->div, 0);
+        g->ppu_switch_tcycles = g->double_speed ? 0 : 6;
+        if (!pending) {
+            /* shortcut: account for the STOP boundary in whole M-cycles,
+             * replace with the five-T-cycle hold when STOP is T-cycle stepped. */
+            g->ppu_switch_freeze = g->double_speed ? 4 : 6;
+        } else if (!g->double_speed) {
+            g->ppu_switch_freeze = 1;
+        } else {
+            g->ppu_switch_freeze = (g->lcdc & 0x80) && (g->double_speed_alignment & 7) ? 2 : 0;
+        }
         g->double_speed ^= 1, g->half = 0, g->div = 0;
         if (g->double_speed && g->apu.power) g->apu.ds_delay ^= 1;
-        g->key1 = 0, c->stopped = 0, c->pc++;
-        g->speed_wait = SPEED_SWITCH_CYCLES;
+        g->key1 = 0, c->stopped = 0;
+        if (!pending) {
+            c->pc++;
+            g->speed_wait = SPEED_SWITCH_CYCLES + 1;
+        }
     }
 }
 
