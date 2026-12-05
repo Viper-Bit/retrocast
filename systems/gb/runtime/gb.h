@@ -50,7 +50,7 @@ typedef struct Gb {
     uint8_t mode, mode_seen;   /* STAT mode while the LCD is on; what it was a dot before the cycle's end (what the CPU reads) */
     uint8_t coin_hold;         /* the LY=LYC flag as the LCD was turned off */
     uint8_t ly_seen;           /* the same for LY: STAT's coincidence flag is clear for a cycle after LY changes */
-    uint8_t wy_hit, win_line;  /* LY reached WY this frame; the window's own line counter */
+    uint8_t wy_hit, win_line, wy_pending, wy_just_checked;  /* LY reached WY this frame; the window's own line counter */
     int dot;                   /* dot in the line (0-455) */
     struct {                   /* mode 3 of this line, drawn a dot at a time (ppu.c) */
         int x, stall;          /* logical X including discarded pre-roll; remaining sprite-fetch dots */
@@ -120,5 +120,6 @@ int ppu_coincidence(const Gb *g);
 void ppu_stat_update(Gb *g);
 void ppu_stat_write(Gb *g, uint8_t v);
 void ppu_lcdc_write(Gb *g, uint8_t v);
+void ppu_wy_write(Gb *g, uint8_t v);
 
 #endif

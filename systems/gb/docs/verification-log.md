@@ -5,6 +5,29 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-05 · Game Boy FIFO window activation
+
+- Latch WY at scanline boundaries and on the display clock after WY or
+  LCDC writes. Match WX against the FIFO position, including WX=0 in
+  pre-roll. Reset the fetcher and advance the window line on activation.
+  A subsequent map fetch samples LCDC.5. Uses SameBoy ea667ad (MIT).
+- Compared full Gambatte `--fails` runs and SameBoy's pass list. DMG rose
+  from 1,242 to 1,267 of 1,651 and CGB from 2,091 to 2,114 of 3,023.
+  Window rose from 241 to 287 of 440. There were 53 gains and five CGB
+  checks traded away. SameBoy also fails each of these:
+
+  - `window/arg/late_wy_1_dmg08_cgb04c_out0.gbc`
+  - `window/arg/late_wy_1toFF_lcdoffset1_1_cgb04c_out0.gbc`
+  - `window/late_wy_1_dmg08_cgb04c_out0.gbc`
+  - `window/late_wy_ds_1_cgb04c_out0.gbc`
+  - `window/late_wy_lcdoffset1_1_cgb04c_out0.gbc`
+
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and SM83
+  C suites passed (500 SM83 inputs).
+- Not checked: the commercial game sweep and the two skipped recompilation
+  tests. Right-edge window timing, STOP alignment and STAT remain open.
+
 ## 2026-12-05 · Game Boy mode-3 pixel FIFOs
 
 - Advance one background fetch phase per dot and enqueue a tile row when

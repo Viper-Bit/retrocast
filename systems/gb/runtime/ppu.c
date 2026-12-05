@@ -65,6 +65,17 @@ void ppu_stat_write(Gb *g, uint8_t v) {
     ppu_stat_update(g);
 }
 
+/* WY comparison is latched for the frame. Writes schedule a fresh
+ * comparison at the display clock phase, after SameBoy's Core/display.c (MIT). */
+static void wy_check(Gb *g) {
+    if ((g->lcdc & 0x20) && g->ly == g->wy) g->wy_hit = 1;
+}
+
+void ppu_wy_write(Gb *g, uint8_t v) {
+    g->wy = v;
+    g->wy_pending = !g->wy_hit && (g->lcdc & 0x80);
+}
+
 void ppu_lcdc_write(Gb *g, uint8_t v) {
     if ((g->lcdc & 0x80) && !(v & 0x80)) {  /* LCD off: line 0, a blank screen; the LY=LYC flag stays as it is */
         g->coin_hold = (uint8_t)ppu_coincidence(g);
@@ -77,6 +88,8 @@ void ppu_lcdc_write(Gb *g, uint8_t v) {
     /* LCDC.4 changed in mode 3: for 5 dots the tile data read finds the tile number instead (cgb-acid-hell) */
     if (g->mode == 3 && ((g->lcdc ^ v) & 0x10) && (v & 0x80)) g->m3.glitch = 5;
     g->lcdc = v;
+    g->wy_pending = !g->wy_hit && (v & 0x80);
+    if (g->wy_pending && g->cgb && !g->double_speed && !(g->dot & 3)) wy_check(g);
     ppu_stat_update(g);
 }
 
@@ -114,7 +127,7 @@ static void scan_object(Gb *g, int index, int obj_size) {
 static void fetch_step(Gb *g) {
     if (g->m3.phase == 1) {
         unsigned map, tx, ty;
-        if (g->m3.win) map = g->lcdc & 0x40 ? 0x1C00 : 0x1800, tx = g->m3.wcol++ & 31u, ty = g->win_line;
+        if (g->m3.win) map = g->lcdc & 0x40 ? 0x1C00 : 0x1800, tx = g->m3.wcol++ & 31u, ty = (uint8_t)(g->win_line - 1);
         else map = g->lcdc & 0x08 ? 0x1C00 : 0x1800, tx = ((g->scx >> 3) + g->m3.col++) & 31u, ty = (g->scy + g->ly) & 255u;
         unsigned at = map + (ty / 8) * 32 + tx;
         g->m3.ntile = g->vram[at];
@@ -132,6 +145,9 @@ static void fetch_step(Gb *g) {
  * the LCD has consumed that row. */
 static void fetch_dot(Gb *g) {
     switch (g->m3.phase) {
+    case 0:
+        if (!(g->lcdc & 0x20)) g->m3.win = 0;
+        break;
     case 1: case 3: case 5: fetch_step(g); break;
     }
     if (g->m3.phase >= 5 && g->m3.pos == 8) {
@@ -198,13 +214,14 @@ static void put_pixel(Gb *g) {
 }
 
 static void mode3_start(Gb *g) {
-    if (g->ly == g->wy) g->wy_hit = 1;
+    wy_check(g);
     if (g->mode != 2) g->m3.nobj = 0;  /* LCD startup skips OAM scan */
     g->m3.next = 0;
     g->m3.x = -16;
     g->m3.win = g->m3.col = g->m3.wcol = 0;
     g->m3.phase = g->m3.pos = 0;
     g->m3.lo = g->m3.hi = g->m3.attr = 0;
+    g->wy_just_checked = 0;
     g->m3.startup = 4;  /* four idle dots, then eight dummy pixels plus fine SCX */
     g->m3.stall = 0;
     memset(g->m3.ob_ci, 0, sizeof g->m3.ob_ci);
@@ -236,9 +253,17 @@ static void mode3_dot(Gb *g, int obj_size) {
         return;
     }
     int x = g->m3.x;
-    if (!g->m3.win && g->wy_hit && (g->lcdc & 0x20) &&
-        (cgb_game(g) || (g->lcdc & 1)) && g->wx <= 166 && x == g->wx - 7) {
+    /* The WX comparator acts on the FIFO's logical X, including pre-roll,
+     * after SameBoy's Core/display.c (MIT). */
+    int wx_match = g->wx == 0 ? (x == -7 || (x < -8 && (x != -16 || (g->scx & 7))))
+                              : (g->wx <= 166 && x == g->wx - 7);
+    int wy_just_checked = g->wy_just_checked;
+    g->wy_just_checked = 0;
+    if (!wy_just_checked && !g->m3.win && g->wy_hit && (g->lcdc & 0x20) &&
+        (cgb_game(g) || (g->lcdc & 1)) && wx_match) {
         g->m3.win = 1;
+        g->win_line++;
+        g->m3.wcol = 0;
         g->m3.phase = 0;
         g->m3.pos = 8;
     }
@@ -272,7 +297,6 @@ static void mode3_dot(Gb *g, int obj_size) {
     fetch_dot(g);
     if (g->m3.x == 160) {
         g->mode = 0, g->hdma_due = g->hdma_on;
-        if (g->m3.win) g->win_line++;
     }
 }
 
@@ -282,7 +306,7 @@ void ppu_tick(Gb *g, int step, int last_dot_obj_size, int ppu_scx) {
         return;
     }
     int next = g->dot + step;
-    if (g->mode != 3 && g->mode != 2 && next < 456 && !(g->mode == 0 && g->ly == 0 && g->dot < 82 && next >= 82)) {
+    if (!g->wy_pending && g->mode != 3 && g->mode != 2 && next < 456 && !(g->mode == 0 && g->ly == 0 && g->dot < 82 && next >= 82)) {
         g->mode_seen = g->mode, g->ly_seen = g->ly, g->dot = next;  /* nothing happens inside this cycle */
         ppu_stat_update(g);
         return;
@@ -293,6 +317,10 @@ void ppu_tick(Gb *g, int step, int last_dot_obj_size, int ppu_scx) {
         if (!n) g->mode_seen = g->mode, g->ly_seen = g->ly;  /* a read finds the mode and LY a dot before the cycle's end */
         g->dot++;
         int obj_size = n ? g->lcdc & 4 : last_dot_obj_size;
+        if (g->wy_pending && g->double_speed && (g->dot & 3) == 1) {
+            g->wy_pending = 0;
+            wy_check(g);
+        }
         if (g->mode == 3) mode3_dot(g, obj_size);
         /* CGB samples at the start of each pair, DMG at its end. */
         if (g->mode == 2 && (g->dot & 1) == !!g->cgb)
@@ -308,10 +336,18 @@ void ppu_tick(Gb *g, int step, int last_dot_obj_size, int ppu_scx) {
             } else if (g->ly < 144) {
                 g->mode = 2;
                 g->m3.nobj = 0;
+                if (g->cgb && !g->double_speed) wy_check(g);
             }
         } else if ((g->mode == 2 && g->dot == 80) || (g->mode == 0 && g->ly == 0 && g->dot == 82)) {
             mode3_start(g);
             g->mode = 3;
+        }
+        if (g->mode == 2 && g->dot == 1 && (!g->cgb || g->double_speed)) wy_check(g);
+        int wy_phase = g->double_speed ? 1 : g->cgb ? 0 : 3;
+        if (g->wy_pending && (g->dot & 3) == wy_phase) {
+            g->wy_pending = 0;
+            wy_check(g);
+            g->wy_just_checked = g->mode == 3 && g->cgb && !g->double_speed;
         }
     }
     g->scx = saved_scx;

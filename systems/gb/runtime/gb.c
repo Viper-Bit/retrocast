@@ -214,7 +214,7 @@ static void io_write(Gb *g, uint16_t a, uint8_t v) {
     case 0xFF44: return;  /* LY is read-only */
     case 0xFF45: g->lyc = v; ppu_stat_update(g); return;
     case 0xFF46: g->dma_reg = v, g->dma_next = (uint16_t)(v << 8), g->dma_start = 2; return;  /* mooneye oam_dma_start: the next cycle still free */
-    case 0xFF4A: g->wy = v; return;
+    case 0xFF4A: ppu_wy_write(g, v); return;
     case 0xFF4B: g->wx = v; return;
     }
     if (a >= 0xFF10 && a < 0xFF40) gb_apu_write(g, a, v);
