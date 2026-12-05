@@ -5,6 +5,69 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-05 · Game Boy LCDC write timing during OAM DMA
+
+- Use the existing DMA bus conflict rule for the early LCDC.2 sample.
+  A write that reaches LCDC can affect the final PPU dot during DMA.
+  Documented the separate shortcut in the mode-2 scan's OAM reads.
+- Compared full `gb_gambatte.py --headless build/gb_headless.exe --fails`
+  lists against the previous build. All outcomes matched, with 1,239 of
+  1,651 DMG and 2,080 of 3,023 CGB checks passing in both builds.
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and SM83
+  C suites passed (500 SM83 inputs).
+- Not checked: a dedicated ROM for LCDC writes overlapping OAM DMA or
+  the scan's DMA byte and open-bus behavior.
+
+## 2026-12-05 · Game Boy per-dot OAM scan and LCDC sprite size
+
+- Scan one OAM entry per two mode-2 dots and latch its coordinates.
+  Use the current sprite size independently for selection and for each
+  mode-3 tile-plane read. Follow SameBoy ea667ad's Core/display.c and
+  Core/sm83_cpu.c. LCDC.2 reaches the PPU on the last dot of a DMG or
+  CGB double-speed write. CGB single-speed changes it at the write
+  boundary. Save states are version 3 (the latched object data).
+- Diffed the full `gb_gambatte.py --headless build/gb_headless.exe --fails`
+  lists before the scan, with the original scan, and after the write
+  timing fix. Checked the five original losses against `sb_pass.txt`
+  and ran `python scratch/gb/show.py sprites/late_sizechange`.
+
+  | ROM stem | Model | In SameBoy pass list | Expected | Final | Outcome |
+  |---|---|---|---:|---:|---|
+  | late_sizechange2_sp01_1_dmg08_cgb04c_out3 | dmg08 | Yes | 3 | 3 | Restored |
+  | late_sizechange2_sp01_1_dmg08_cgb04c_out3 | cgb04c | No | 3 | 0 | Traded away |
+  | late_sizechange_2_dmg08_out0_cgb04c_out3 | dmg08 | Yes | 0 | 0 | Restored |
+  | late_sizechange_ds_1_cgb04c_out0 | cgb04c | No | 0 | 3 | Traded away |
+  | late_sizechange_sp01_2_dmg08_out0_cgb04c_out3 | dmg08 | Yes | 0 | 0 | Restored |
+
+- Gambatte rose from 1,229 to 1,239 of 1,651 DMG checks and from 2,071
+  to 2,080 of 3,023 CGB checks. All 21 gains are in the SameBoy pass list,
+  and the two CGB checks listed above are the only losses.
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and SM83
+  C suites passed (500 SM83 inputs).
+- Not checked: the commercial game sweep and the two skipped recompilation
+  tests.
+
+## 2026-12-05 · Game Boy mode-3 fetch stages
+
+- Stage the first background row, window restart, and sprite bitplane
+  reads across separate dots, following SameBoy ea667ad's Core/display.c.
+  The LCD startup line skips OAM scan and enters mode 3 with no sprites.
+  The in-flight fetch state is saved (save state version 3).
+- Compared individual results from
+  `python tools/reference/gb_gambatte.py --headless build/gb_headless.exe`
+  with `--fails`. DMG rose from 1,228 to 1,229 of 1,651 and CGB from
+  2,070 to 2,071 of 3,023 (enable_display from 132 to 134 of 184).
+  No baseline pass was lost.
+- Tested a per-dot OAM scan separately. It gained 21 Gambatte checks and
+  lost five existing sprite-size cases, so the existing scan remains in use.
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and SM83
+  C suites passed (500 SM83 inputs).
+- Not checked: the commercial game sweep and the two skipped recompilation
+  tests. Full FIFO timing and CGB double-speed alignment remain open.
+
 ## 2026-12-05 · Game Boy Color PCM readback
 
 - Expose the digital APU samples at FF76 and FF77 before mixing,

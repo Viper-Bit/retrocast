@@ -46,6 +46,7 @@ static void serial_div(Gb *g, uint16_t old, uint16_t now) {
 }
 
 static void tick(Gb *g);
+static int dma_conflict(const Gb *g, uint16_t a);
 /* A TAC write after its cycle's tick (d0: DIV before it, old: TAC before). Switching
  * the selected bit or disabling can make a falling edge; so does enabling a bit that
  * fell in this very cycle (mooneye rapid_toggle). */
@@ -74,7 +75,7 @@ static void hdma_poll(Gb *g) {  /* hblank began: a block, if the transfer still 
 /* One M-cycle of everything but the CPU. In double speed the CPU, timer,
  * serial and OAM DMA run twice as fast; the PPU (2 dots), sound and the
  * cartridge clock (every other cycle) keep their pace. */
-static void tick(Gb *g) {
+static void tick_with_lcdc(Gb *g, int lcdc_write) {
     if (g->tima_reload == 2) g->tima_reload = 0;
     else if (g->tima_reload == 1) g->tima = g->tma, g->ifl |= INT_TIMER, g->tima_reload = 2;
     int before = timer_bit(g->div, g->tac);
@@ -100,11 +101,20 @@ static void tick(Gb *g) {
 
     int dots = g->double_speed ? 2 : 4;
     if (g->double_speed && g->speed_wait == SPEED_SWITCH_CYCLES) dots--;  /* LCD phase slips one dot */
-    ppu_tick(g, dots);
+    /* SameBoy Core/sm83_cpu.c: LCDC.2 reaches the PPU one dot before
+     * the end of a DMG or double-speed write. CGB single-speed changes
+     * it at the normal write boundary. */
+    int last_dot_lcdc = g->lcdc;
+    /* Apply the early sample only if the write reaches LCDC. */
+    if (lcdc_write >= 0 && (!g->cgb || g->double_speed) && !dma_conflict(g, 0xFF40))
+        last_dot_lcdc = lcdc_write;
+    ppu_tick(g, dots, last_dot_lcdc & 4);
     if (g->double_speed && (g->half ^= 1)) return;
     apu_tick(g);
     gb_cart_tick(&g->cart);
 }
+
+static void tick(Gb *g) { tick_with_lcdc(g, -1); }
 
 /* ---- registers ---- */
 static uint8_t io_read(Gb *g, uint16_t a) {
@@ -333,7 +343,7 @@ void gb_write(GbCpu *c, uint16_t a, uint8_t v) {
         hdma_poll(g);
         return;
     }
-    tick(g);
+    tick_with_lcdc(g, a == 0xFF40 ? v : -1);
     hdma_poll(g);
     if (g->dma_on && a >= 0xFE00 && a < 0xFF00) return;
     if (dma_conflict(g, a)) {  /* SameBoy's GB_write_memory for CGB C/E and DMG */
@@ -523,7 +533,7 @@ void gb_free(Gb *g) { gb_cart_free(&g->cart); }
 /* ---- save states: a header, then the Gb struct as it is in memory (the
  * same build reads it back; a field-wise format when states must outlive
  * program updates) ---- */
-enum { GB_STATE_VERSION = 2 };
+enum { GB_STATE_VERSION = 3 };
 typedef struct { char magic[4]; uint32_t version, size, rom_hash; } GbStateHeader;
 
 uint32_t gb_rom_hash(const Gb *g) {  /* FNV-1a */
