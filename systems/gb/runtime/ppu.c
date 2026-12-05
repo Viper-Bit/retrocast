@@ -331,6 +331,9 @@ void ppu_tick(Gb *g, int step, int last_dot_obj_size, int ppu_scx) {
             if (g->ly == 144) {
                 g->mode = 1;
                 g->ifl |= INT_VBLANK;
+                /* The CGB also samples the mode-2 source at VBlank entry,
+                 * after SameBoy's Core/display.c (MIT). */
+                if (g->cgb && !g->stat_line && (g->stat & 0x20)) g->ifl |= INT_STAT;
                 memcpy(g->frame, g->fb, sizeof g->frame);
                 g->frame_count++;
             } else if (g->ly < 144) {

@@ -5,6 +5,29 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-05 · Game Boy Color OAM STAT at VBlank entry
+
+- Sample the mode-2 STAT source at CGB VBlank entry, as in SameBoy
+  ea667ad (MIT).
+- Compared full Gambatte `--fails` runs. CGB rose from 2,114 to 2,118
+  of 3,023 (m1 from 117 to 121 of 170), with no losses. DMG stayed
+  at 1,267 of 1,651. SameSuite stayed at 15 of 78.
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and SM83
+  C suites passed (500 SM83 inputs).
+- Timed three alternating Blargg cpu_instrs runs with
+  `gb_headless --frames 3000 --exact`. Relative to the branch baseline,
+  the median went from 3.602 s to 4.063 s (12.8% slower).
+- Used `tools/reference/gb_sameboy_sweep.py` with `--sameboy
+  C:/projects/famicast/.tools/sameboy-src` to compare a seven-game
+  sample against main a09bf44. Oracle of Ages, Pokemon Crystal, Pokemon
+  Red, Super Mario Land, Tetris, Tomb Raider and Trouballs had 100%
+  mapped pixel agreement at frames 120 and 600 on both builds.
+- Not checked: the remaining commercial games and the two skipped
+  recompilation tests. The experimental STOP clock change fails AGE
+  spsw-mode0-cgbBCE. A separate mode-2 STAT pulse experiment lost eight
+  Gambatte checks that SameBoy passes.
+
 ## 2026-12-05 · Game Boy FIFO window activation
 
 - Latch WY at scanline boundaries and on the display clock after WY or
