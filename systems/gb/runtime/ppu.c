@@ -44,6 +44,8 @@ int ppu_coincidence(const Gb *g) {
  * DMG: the mode 2 source also pulses as vblank begins, line 144's first cycle (mooneye vblank_stat_intr). */
 static int stat_line(const Gb *g, uint8_t stat) {
     int mode = ppu_mode(g);
+    /* SameBoy Core/display.c: the first line has no mode-0 STAT source. */
+    if (mode == 0 && g->ly == 0 && g->dot < 82) mode = -1;
     return (g->lcdc & 0x80) && (((stat & 0x40) && ly_matches(g)) || ((stat & 0x20) && (mode == 2 || (!g->cgb && g->ly == 144 && g->dot < 4))) ||
                                 ((stat & 0x10) && mode == 1) || ((stat & 0x08) && mode == 0));
 }

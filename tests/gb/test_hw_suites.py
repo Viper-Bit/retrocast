@@ -21,8 +21,8 @@ from tools.reference.gb_gambatte import results
 
 BUILD = os.environ.get("RETROCAST_BUILD", os.path.join(ROOT, "build"))
 RUNNER = os.path.join(BUILD, "gb_headless" + (".exe" if os.name == "nt" else ""))
-GAMBATTE = {"dmg08": 1224, "cgb04c": 2064}  # of 1,651 and 3,023
-SAME_SUITE = 6  # of 78
+GAMBATTE = {"dmg08": 1228, "cgb04c": 2070}  # of 1,651 and 3,023
+SAME_SUITE = 15  # of 78
 
 
 @built(RUNNER, "build gb_headless first")

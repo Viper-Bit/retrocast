@@ -99,9 +99,29 @@ static void trigger(Gb *g, int ch) {
     }
 }
 
+static int channel_sample(const Gb *g, int ch) {
+    const GbApu *p = &g->apu;
+    if (!p->on[ch]) return 0;
+    if (ch < 2) {
+        static const uint8_t DUTY[4] = {0x01, 0x81, 0x87, 0x7E};
+        return (DUTY[IO(nr(ch, 1)) >> 6] >> p->duty_pos[ch] & 1) * p->vol[ch];
+    }
+    if (ch == 2) {
+        static const uint8_t SHIFT[4] = {4, 0, 1, 2};
+        return p->wave_sample >> SHIFT[IO(0x1C) >> 5 & 3];
+    }
+    return (~p->lfsr & 1) * p->vol[3];
+}
+
 /* ---- registers ---- */
 uint8_t apu_read(Gb *g, uint16_t a) {
     GbApu *p = &g->apu;
+    /* SameBoy Core/memory.c (Expat/MIT): PCM taps the digital channels
+     * before NR50/NR51 apply volume and routing. */
+    if (a == 0xFF76 || a == 0xFF77) {
+        int ch = (a - 0xFF76) * 2;
+        return (uint8_t)(channel_sample(g, ch) | channel_sample(g, ch + 1) << 4);
+    }
     if (a >= 0xFF30) {  /* wave RAM; while playing (DMG) only in the cycle a sample is read, and then that byte */
         if (!p->on[2]) return IO(a & 0x7F);
         return p->wave_just_read || g->cgb ? IO(0x30 + p->wave_pos / 2) : 0xFF;
@@ -169,12 +189,9 @@ void apu_tick(Gb *g) {
     GbApu *p = &g->apu;
     p->wave_just_read = 0;
     if (p->power) {
-        static const uint8_t DUTY[4] = {0x01, 0x81, 0x87, 0x7E};  /* 12.5 25 50 75 %, step 0 first */
-        int out[4] = {0, 0, 0, 0};
         for (int i = 0; i < 2; i++) {
             if (!p->on[i]) continue;
             if (--p->timer[i] <= 0) p->timer[i] = 2048 - freq(g, i), p->duty_pos[i] = (p->duty_pos[i] + 1) & 7;
-            out[i] = (DUTY[IO(nr(i, 1)) >> 6] >> p->duty_pos[i] & 1) * p->vol[i];
         }
         if (p->on[2]) {
             for (int h = 0; h < 2; h++)  /* 2 MHz; "just read" only when the second half read one */
@@ -184,8 +201,6 @@ void apu_tick(Gb *g) {
                     p->wave_sample = IO(0x30 + p->wave_pos / 2) >> (p->wave_pos & 1 ? 0 : 4) & 15;
                     p->wave_just_read = 1;
                 }
-            static const uint8_t SHIFT[4] = {4, 0, 1, 2};  /* mute, 100 50 25 % */
-            out[2] = p->wave_sample >> SHIFT[IO(0x1C) >> 5 & 3];
         }
         if (p->on[3]) {
             if (--p->timer[3] <= 0) {
@@ -196,13 +211,12 @@ void apu_tick(Gb *g) {
                     if (IO(0x22) & 8) p->lfsr = (uint16_t)((p->lfsr & ~0x40) | x << 6);
                 }
             }
-            out[3] = (~p->lfsr & 1) * p->vol[3];
         }
         /* each DAC turns 0-15 into +1 .. -1 (off: nothing); NR51 routes, NR50 scales each side */
         float l = 0, r = 0;
         for (int i = 0; i < 4; i++) {
             if (!dac_on(g, i)) continue;
-            float s = 1.0f - out[i] / 7.5f;
+            float s = 1.0f - channel_sample(g, i) / 7.5f;
             if (IO(0x25) & 0x10 << i) l += s;
             if (IO(0x25) & 1 << i) r += s;
         }

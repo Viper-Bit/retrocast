@@ -5,7 +5,75 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
-## 2026-12-04 � Game Boy Color hi-colour timing
+## 2026-12-05 · Game Boy Color PCM readback
+
+- Expose the digital APU samples at FF76 and FF77 before mixing,
+  following the PCM register layout in SameBoy ea667ad's Core/memory.c.
+- Compared all 78 SameSuite ROMs at 600 frames with `--model cgb-e` on
+  both builds. Passes rose from 7 to 15 with no losses. The gains were
+  three wave timing ROMs, three noise LFSR ROMs, channel_4_volume_div
+  and div_write_trigger_volume.
+- Compared per-ROM results from
+  `python tools/reference/gb_gambatte.py --headless build/gb_headless.exe`
+  with `--fails`. All results matched the prior build (1,228 DMG and
+  2,070 CGB passes).
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and
+  SM83 C suites passed (500 SM83 inputs).
+- Not checked: the commercial game sweep, CGB-C subcycle PCM masks and
+  the two skipped recompilation tests.
+
+## 2026-12-05 · Game Boy STAT interrupt during LCD startup
+
+- Suppress the mode-0 STAT interrupt source during the first line's LCD
+  startup period, following SameBoy ea667ad's Core/display.c.
+- Compared full Gambatte results from
+  `python tools/reference/gb_gambatte.py --headless build/gb_headless.exe`
+  with `--fails`. DMG rose from 1,225 to 1,228 of 1,651 and CGB from
+  2,068 to 2,070 of 3,023 (enable_display from 127 to 132 of 184).
+  No existing pass was lost.
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and
+  SM83 C suites passed (500 SM83 inputs).
+- Not checked: the commercial game sweep and the two skipped recompilation
+  tests.
+
+## 2026-12-05 · Game Boy HBlank DMA with the LCD off
+
+- Run one block when HBlank DMA is armed with the LCD off, or when
+  disabling the LCD enters mode 0 from another mode. Follows SameBoy
+  ea667ad's HDMA5 write and LCD-off transitions.
+- Ran `python tools/reference/gb_gambatte.py --headless build/gb_headless.exe`
+  with `--fails` and compared each result with the prior build. CGB
+  rose from 2,066 to 2,068 of 3,023 (DMA from 115 to 117 of 229).
+  DMG stayed at 1,225 of 1,651. Both gains were in the SameBoy gap list
+  and no pass was lost.
+- Ran all 78 SameSuite ROMs at 600 frames with `--model cgb-e` on both
+  builds. Passes rose from 6 to 7, with gdma_addr_mask newly passing.
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and
+  SM83 C suites passed (500 SM83 inputs).
+- Not checked: the commercial game sweep and the two skipped recompilation
+  tests.
+
+## 2026-12-05 · Game Boy timer interrupt on an IF write
+
+- Keep the timer interrupt request when TIMA reload and a CPU write to IF
+  land in the same M-cycle. Checked against Gambatte tc00_irq_ifw in
+  Game Boy Test ROMs v7.0.
+- Ran `python tools/reference/gb_gambatte.py --headless build/gb_headless.exe`
+  with `--fails` on both builds and compared individual ROM/model results.
+  DMG rose from 1,224 to 1,225 of 1,651 and CGB from 2,064 to 2,066 of
+  3,023. The timer group rose from 201 to 204 of 232. No baseline pass
+  was lost, and all three gains are in the SameBoy ea667ad gap list.
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The C Hudson and MBC7
+  tests passed, as did all 500 SM83 SingleStepTests inputs through
+  `gb_cpu_tests`.
+- Not checked: the commercial game sweep and the two skipped recompilation
+  tests.
+
+## 2026-12-04 · Game Boy Color hi-colour timing
 
 - Traced palette writes by scanline and dot in retrocast and SameBoy 1.0.5
   (CGB-E). Tomb Raider polls LY for zero before streaming its first
@@ -55,7 +123,7 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
 - Not checked: the full catalog, later gameplay, physical hardware,
   earlier CGB revisions, or replaying a recording from before this change.
 
-## 2026-12-04 � Every game against SameBoy
+## 2026-12-04 · Every game against SameBoy
 - **How**: `tools/reference/gb_sameboy_sweep.py` runs each `.gb` and `.gbc`
   from power-on with no input in SameBoy 1.0.5's core (`gb_sameboy.c`, built
   with gcc against its source; DMG B or CGB E as the header asks, its random

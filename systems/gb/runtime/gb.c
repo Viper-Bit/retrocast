@@ -145,7 +145,8 @@ static uint8_t io_read(Gb *g, uint16_t a) {
     case 0xFF6B: return ppu_vmode(g) == 3 ? 0xFF : g->obj_pal[g->ocps & 0x3F];
     case 0xFF6C: return 0xFE | g->opri;
     case 0xFF70: return g->compat ? 0xFF : 0xF8 | g->svbk;
-    case 0xFF72: case 0xFF73: case 0xFF76: case 0xFF77: return 0x00;  /* undocumented; FF76/7 read the sound's output */
+    case 0xFF72: case 0xFF73: return 0x00;  /* undocumented */
+    case 0xFF76: case 0xFF77: return apu_read(g, a);
     case 0xFF75: return 0x8F;
     }
     return 0xFF;
@@ -181,8 +182,18 @@ static void io_write(Gb *g, uint16_t a, uint8_t v) {
         if (g->tima_reload == 2) g->tima = v;
         return;
     case 0xFF07: return;  /* gb_write: the tick comes first */
-    case 0xFF0F: g->ifl = v & 0x1F; return;
-    case 0xFF40: ppu_lcdc_write(g, v); return;
+    case 0xFF0F:
+        /* A TIMA reload requests its interrupt even when the CPU writes IF
+         * in the same M-cycle (Gambatte tc00_irq_ifw). */
+        g->ifl = (v & 0x1F) | (g->tima_reload == 2 ? INT_TIMER : 0);
+        return;
+    case 0xFF40: {
+        /* SameBoy Core/display.c: disabling the LCD enters mode 0. */
+        int enter_hblank = !(v & 0x80) && ppu_vmode(g) != 0;
+        ppu_lcdc_write(g, v);
+        if (enter_hblank && g->hdma_on) hdma_block(g);
+        return;
+    }
     case 0xFF41: ppu_stat_write(g, v); return;
     case 0xFF42: g->scy = v; return;
     case 0xFF43: g->scx = v; return;
@@ -205,7 +216,12 @@ static void io_write(Gb *g, uint16_t a, uint8_t v) {
     case 0xFF55:
         if (g->hdma_on && !(v & 0x80)) { g->hdma_on = 0; return; }  /* stops an HBlank transfer */
         g->hdma_left = v & 0x7F;
-        if (v & 0x80) { g->hdma_on = 1; return; }  /* a block at the start of each hblank */
+        if (v & 0x80) {
+            g->hdma_on = 1;
+            /* SameBoy Core/memory.c: LCD-off STAT is already in mode 0. */
+            if (!(g->lcdc & 0x80)) hdma_block(g);
+            return;
+        }
         g->hdma_on = 1;  /* general purpose: every block now (the last one ends it) */
         while (g->hdma_on) hdma_block(g);
         return;
