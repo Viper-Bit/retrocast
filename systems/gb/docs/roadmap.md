@@ -6,15 +6,16 @@ In order of importance: the first item is the next one to do.
 
 | # | What | Why it matters |
 |---|---|---|
-| 2 | A full pixel FIFO | the mealybug-tearoom tests (mid-line writes, exact fetch dots) don't match |
-| 3 | Compatibility mode: the boot ROM's button palettes and the logo tilemap | some games need the tilemap; players can't pick a palette |
-| 4 | Speed-switch interrupt edge cases | AGE's edge-case tests remain open |
-| 5 | Recompile code run from WRAM | two sampled games run 29% and 74% recompiled |
-| 6 | Catch up the PPU and APU lazily, as the NES does | recompiled games run no faster than the interpreter |
-| 7 | A Color game's boot DIV; the DMG0's start position in the frame | unchecked, or known only within a test's window |
-| 8 | The link cable (a serial partner) | two-player games |
-| 9 | HuC3 infrared and tone generator | a few Hudson games |
-| 10 | The Game Boy Camera and MBC6 (Net de Get) boards | the licensed carts that don't load |
+| 2 | A full pixel FIFO, with double-speed dot alignment (after SameBoy's `Core/display.c`) | the mealybug-tearoom tests and Gambatte's window, sprite and mode-3 STAT tests (mid-line writes, exact fetch dots) don't match |
+| 3 | SameSuite's sound tests | most of its APU channel tests fail on CGB-E |
+| 4 | Compatibility mode: the boot ROM's button palettes and the logo tilemap | some games need the tilemap; players can't pick a palette |
+| 5 | Speed-switch interrupt edge cases | AGE's edge-case tests remain open |
+| 6 | Recompile code run from WRAM | two sampled games run 29% and 74% recompiled |
+| 7 | Catch up the PPU and APU lazily, as the NES does | recompiled games run no faster than the interpreter |
+| 8 | A Color game's boot DIV; the DMG0's start position in the frame | unchecked, or known only within a test's window |
+| 9 | The link cable (a serial partner) | two-player games |
+| 10 | HuC3 infrared and tone generator | a few Hudson games |
+| 11 | The Game Boy Camera and MBC6 (Net de Get) boards | the licensed carts that don't load |
 
 ## Done
 

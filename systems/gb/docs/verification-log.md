@@ -136,6 +136,51 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
 - Not checked: the commercial game sweep and the two skipped recompilation
   tests.
 
+## 2026-12-05 · Game Boy serial clock from DIV
+
+- A bit shifts in (a 1: no partner) on every second fall of DIV bit 7
+  (bit 2 for the Color's fast clock), as in SameBoy ea667ad's
+  `GB_serial_master_edge`. SC reads back bit 1 on the DMG, and an SC write
+  takes effect before its cycle's clock edge. On the Color an SC write
+  takes the clock low; on the DMG it keeps its phase (mooneye
+  `boot_sclk_align`: "edges align based on the reset time").
+- Shortcut: the DMG's serial clock runs one M-cycle ahead of DIV from boot
+  until DIV is written. Without it, `boot_sclk_align` and Gambatte's serial
+  tests disagree by one cycle (both were swept over offsets -8 to +8).
+- `gb_gambatte.py`: serial 40 → 59 of 82; DMG 1,216 → 1,224, Color
+  2,053 → 2,064. `tests/gb` passes, mooneye's serial tests included.
+- Not checked: a link cable or a second Game Boy (none emulated), and the
+  23 serial checks still failing (transfers end a bit early in normal
+  speed).
+
+## 2026-12-05 · Game Boy OAM DMA bus conflicts
+
+- The rules of SameBoy ea667ad's `is_addr_in_dma_use`, `GB_read_memory`
+  and `GB_write_memory`: a CPU access on the DMA's bus reaches the byte
+  the DMA read last; the Color remaps WRAM accesses into the DMA's 4 KB
+  half and returns $FF on the cartridge bus for a source from $E000 up; a
+  write lands in OAM (ANDed on the DMG, 0 on the Color C) instead; the
+  first DMA cycle and the address the DMA reads are free; the Color's DMA
+  reads $FF from $E000 up.
+- `gb_gambatte.py`: oamdma 278 → 624 of 811; DMG 1,036 → 1,216, Color
+  1,910 → 2,053. `tests/gb` (mooneye's `oam_dma*` included) passes.
+- Not checked: the cartridge-specific open bus SameBoy notes for an
+  Everdrive on CGB-A and CGB-0.
+
+## 2026-12-05 · Gambatte's tests and SameSuite as counted tests
+
+- `tools/reference/gb_gambatte.py` runs Gambatte's 3,524 ROMs in the
+  c-sp collection v7.0 for 15 frames (`gb_headless --exact`: no early stop)
+  and reads the hex digits each draws at the top left, against the ones
+  in its name (`dmg08`, `cgb04c`). Audio and PNG tests are not run. The
+  digit glyphs were drawn for this project from the shapes on screen.
+- Checked the harness with SameBoy ea667ad (`gb_sameboy.exe`, DMG-B and
+  CGB-E): 4,187 of 4,674 checks pass (1,544 DMG, 2,643 Color); 25 frames
+  instead of 15 changed no result.
+- First counts: ours 1,036 of 1,651 DMG and 1,910 of 3,023 Color;
+  SameSuite (78 ROMs, `--model cgb-e`, 600 frames) 6 passes.
+  `tests/gb/test_hw_suites.py` keeps these as floors.
+
 ## 2026-12-04 · Game Boy Color hi-colour timing
 
 - Traced palette writes by scanline and dot in retrocast and SameBoy 1.0.5
