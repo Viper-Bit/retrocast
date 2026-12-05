@@ -5,6 +5,28 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
+## 2026-12-05 · Every game against SameBoy, after the hardware-test work
+
+- **How**: `tools/reference/gb_sameboy_sweep.py` over the 3,564 .gb and
+  .gbc files (copies in `scratch/`), frames 120 and 600, against SameBoy
+  ea667ad, once with `main` (`a09bf44`) and once with this branch's
+  `gb_headless` (the per-dot OAM scan included).
+- **Result**: the same on nearly every game. Pictures at 99.9% or better:
+  3,127 → 3,126 at frame 120 and 3,070 → 3,071 at frame 600; below 90%:
+  57 → 55 and 75 → 73; exact RAM 792 and 632 on both. Better: Worms
+  Armageddon (Europe) (Beta) (+36 points at 600, +31 at 120), Sonic
+  Adventure 8 (Taiwan) (+9). Worse: Klax (-0.01 at 600).
+- **Two games now jam the CPU**: 4 in 1 (Taiwan) (4B-003, Sachen-Commin)
+  and Gangdan Wuyu 2 (Taiwan). Both are already crashed on `main`: the CPU
+  loops on `RST 38` at $0038, and the pushes run the stack through the
+  I/O registers, starting OAM DMAs from $0000 (and serial transfers).
+  Since the OAM DMA conflict change the CPU fetches different bytes during
+  those DMAs and reaches an illegal opcode. Gangdan Wuyu 2's picture
+  matched SameBoy before with 8,258 RAM bytes off; 4 in 1's was 78%.
+  Why they crash (an unsupported mapper, likely) was not looked into.
+- **Not checked**: input-driven play, sound, the 128 files neither build
+  could compare.
+
 ## 2026-12-05 · Game Boy LCDC write timing during OAM DMA
 
 - Use the existing DMA bus conflict rule for the early LCDC.2 sample.
