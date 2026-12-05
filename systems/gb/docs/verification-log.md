@@ -5,7 +5,205 @@ reproducible check is not "verified".
 
 Checks of shared parts: [docs/verification-log.md](../../../docs/verification-log.md).
 
-## 2026-12-04 � Game Boy Color hi-colour timing
+## 2026-12-05 · Every game against SameBoy, after the hardware-test work
+
+- **How**: `tools/reference/gb_sameboy_sweep.py` over the 3,564 .gb and
+  .gbc files (copies in `scratch/`), frames 120 and 600, against SameBoy
+  ea667ad, once with `main` (`a09bf44`) and once with this branch's
+  `gb_headless` (the per-dot OAM scan included).
+- **Result**: the same on nearly every game. Pictures at 99.9% or better:
+  3,127 → 3,126 at frame 120 and 3,070 → 3,071 at frame 600; below 90%:
+  57 → 55 and 75 → 73; exact RAM 792 and 632 on both. Better: Worms
+  Armageddon (Europe) (Beta) (+36 points at 600, +31 at 120), Sonic
+  Adventure 8 (Taiwan) (+9). Worse: Klax (-0.01 at 600).
+- **Two games now jam the CPU**: 4 in 1 (Taiwan) (4B-003, Sachen-Commin)
+  and Gangdan Wuyu 2 (Taiwan). Both are already crashed on `main`: the CPU
+  loops on `RST 38` at $0038, and the pushes run the stack through the
+  I/O registers, starting OAM DMAs from $0000 (and serial transfers).
+  Since the OAM DMA conflict change the CPU fetches different bytes during
+  those DMAs and reaches an illegal opcode. Gangdan Wuyu 2's picture
+  matched SameBoy before with 8,258 RAM bytes off; 4 in 1's was 78%.
+  Why they crash (an unsupported mapper, likely) was not looked into.
+- **Not checked**: input-driven play, sound, the 128 files neither build
+  could compare.
+
+## 2026-12-05 · Game Boy LCDC write timing during OAM DMA
+
+- Use the existing DMA bus conflict rule for the early LCDC.2 sample.
+  A write that reaches LCDC can affect the final PPU dot during DMA.
+  Documented the separate shortcut in the mode-2 scan's OAM reads.
+- Compared full `gb_gambatte.py --headless build/gb_headless.exe --fails`
+  lists against the previous build. All outcomes matched, with 1,239 of
+  1,651 DMG and 2,080 of 3,023 CGB checks passing in both builds.
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and SM83
+  C suites passed (500 SM83 inputs).
+- Not checked: a dedicated ROM for LCDC writes overlapping OAM DMA or
+  the scan's DMA byte and open-bus behavior.
+
+## 2026-12-05 · Game Boy per-dot OAM scan and LCDC sprite size
+
+- Scan one OAM entry per two mode-2 dots and latch its coordinates.
+  Use the current sprite size independently for selection and for each
+  mode-3 tile-plane read. Follow SameBoy ea667ad's Core/display.c and
+  Core/sm83_cpu.c. LCDC.2 reaches the PPU on the last dot of a DMG or
+  CGB double-speed write. CGB single-speed changes it at the write
+  boundary. Save states are version 3 (the latched object data).
+- Diffed the full `gb_gambatte.py --headless build/gb_headless.exe --fails`
+  lists before the scan, with the original scan, and after the write
+  timing fix. Checked the five original losses against `sb_pass.txt`
+  and ran `python scratch/gb/show.py sprites/late_sizechange`.
+
+  | ROM stem | Model | In SameBoy pass list | Expected | Final | Outcome |
+  |---|---|---|---:|---:|---|
+  | late_sizechange2_sp01_1_dmg08_cgb04c_out3 | dmg08 | Yes | 3 | 3 | Restored |
+  | late_sizechange2_sp01_1_dmg08_cgb04c_out3 | cgb04c | No | 3 | 0 | Traded away |
+  | late_sizechange_2_dmg08_out0_cgb04c_out3 | dmg08 | Yes | 0 | 0 | Restored |
+  | late_sizechange_ds_1_cgb04c_out0 | cgb04c | No | 0 | 3 | Traded away |
+  | late_sizechange_sp01_2_dmg08_out0_cgb04c_out3 | dmg08 | Yes | 0 | 0 | Restored |
+
+- Gambatte rose from 1,229 to 1,239 of 1,651 DMG checks and from 2,071
+  to 2,080 of 3,023 CGB checks. All 21 gains are in the SameBoy pass list,
+  and the two CGB checks listed above are the only losses.
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and SM83
+  C suites passed (500 SM83 inputs).
+- Not checked: the commercial game sweep and the two skipped recompilation
+  tests.
+
+## 2026-12-05 · Game Boy mode-3 fetch stages
+
+- Stage the first background row, window restart, and sprite bitplane
+  reads across separate dots, following SameBoy ea667ad's Core/display.c.
+  The LCD startup line skips OAM scan and enters mode 3 with no sprites.
+  The in-flight fetch state is saved (save state version 3).
+- Compared individual results from
+  `python tools/reference/gb_gambatte.py --headless build/gb_headless.exe`
+  with `--fails`. DMG rose from 1,228 to 1,229 of 1,651 and CGB from
+  2,070 to 2,071 of 3,023 (enable_display from 132 to 134 of 184).
+  No baseline pass was lost.
+- Tested a per-dot OAM scan separately. It gained 21 Gambatte checks and
+  lost five existing sprite-size cases, so the existing scan remains in use.
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and SM83
+  C suites passed (500 SM83 inputs).
+- Not checked: the commercial game sweep and the two skipped recompilation
+  tests. Full FIFO timing and CGB double-speed alignment remain open.
+
+## 2026-12-05 · Game Boy Color PCM readback
+
+- Expose the digital APU samples at FF76 and FF77 before mixing,
+  following the PCM register layout in SameBoy ea667ad's Core/memory.c.
+- Compared all 78 SameSuite ROMs at 600 frames with `--model cgb-e` on
+  both builds. Passes rose from 7 to 15 with no losses. The gains were
+  three wave timing ROMs, three noise LFSR ROMs, channel_4_volume_div
+  and div_write_trigger_volume.
+- Compared per-ROM results from
+  `python tools/reference/gb_gambatte.py --headless build/gb_headless.exe`
+  with `--fails`. All results matched the prior build (1,228 DMG and
+  2,070 CGB passes).
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and
+  SM83 C suites passed (500 SM83 inputs).
+- Not checked: the commercial game sweep, CGB-C subcycle PCM masks and
+  the two skipped recompilation tests.
+
+## 2026-12-05 · Game Boy STAT interrupt during LCD startup
+
+- Suppress the mode-0 STAT interrupt source during the first line's LCD
+  startup period, following SameBoy ea667ad's Core/display.c.
+- Compared full Gambatte results from
+  `python tools/reference/gb_gambatte.py --headless build/gb_headless.exe`
+  with `--fails`. DMG rose from 1,225 to 1,228 of 1,651 and CGB from
+  2,068 to 2,070 of 3,023 (enable_display from 127 to 132 of 184).
+  No existing pass was lost.
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and
+  SM83 C suites passed (500 SM83 inputs).
+- Not checked: the commercial game sweep and the two skipped recompilation
+  tests.
+
+## 2026-12-05 · Game Boy HBlank DMA with the LCD off
+
+- Run one block when HBlank DMA is armed with the LCD off, or when
+  disabling the LCD enters mode 0 from another mode. Follows SameBoy
+  ea667ad's HDMA5 write and LCD-off transitions.
+- Ran `python tools/reference/gb_gambatte.py --headless build/gb_headless.exe`
+  with `--fails` and compared each result with the prior build. CGB
+  rose from 2,066 to 2,068 of 3,023 (DMA from 115 to 117 of 229).
+  DMG stayed at 1,225 of 1,651. Both gains were in the SameBoy gap list
+  and no pass was lost.
+- Ran all 78 SameSuite ROMs at 600 frames with `--model cgb-e` on both
+  builds. Passes rose from 6 to 7, with gdma_addr_mask newly passing.
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The Hudson, MBC7 and
+  SM83 C suites passed (500 SM83 inputs).
+- Not checked: the commercial game sweep and the two skipped recompilation
+  tests.
+
+## 2026-12-05 · Game Boy timer interrupt on an IF write
+
+- Keep the timer interrupt request when TIMA reload and a CPU write to IF
+  land in the same M-cycle. Checked against Gambatte tc00_irq_ifw in
+  Game Boy Test ROMs v7.0.
+- Ran `python tools/reference/gb_gambatte.py --headless build/gb_headless.exe`
+  with `--fails` on both builds and compared individual ROM/model results.
+  DMG rose from 1,224 to 1,225 of 1,651 and CGB from 2,064 to 2,066 of
+  3,023. The timer group rose from 201 to 204 of 232. No baseline pass
+  was lost, and all three gains are in the SameBoy ea667ad gap list.
+- Ran `RETROCAST_BUILD=build python -m unittest discover -s tests/gb -t .`
+  with 25 passing and two recompiled-ROM skips. The C Hudson and MBC7
+  tests passed, as did all 500 SM83 SingleStepTests inputs through
+  `gb_cpu_tests`.
+- Not checked: the commercial game sweep and the two skipped recompilation
+  tests.
+
+## 2026-12-05 · Game Boy serial clock from DIV
+
+- A bit shifts in (a 1: no partner) on every second fall of DIV bit 7
+  (bit 2 for the Color's fast clock), as in SameBoy ea667ad's
+  `GB_serial_master_edge`. SC reads back bit 1 on the DMG, and an SC write
+  takes effect before its cycle's clock edge. On the Color an SC write
+  takes the clock low; on the DMG it keeps its phase (mooneye
+  `boot_sclk_align`: "edges align based on the reset time").
+- Shortcut: the DMG's serial clock runs one M-cycle ahead of DIV from boot
+  until DIV is written. Without it, `boot_sclk_align` and Gambatte's serial
+  tests disagree by one cycle (both were swept over offsets -8 to +8).
+- `gb_gambatte.py`: serial 40 → 59 of 82; DMG 1,216 → 1,224, Color
+  2,053 → 2,064. `tests/gb` passes, mooneye's serial tests included.
+- Not checked: a link cable or a second Game Boy (none emulated), and the
+  23 serial checks still failing (transfers end a bit early in normal
+  speed).
+
+## 2026-12-05 · Game Boy OAM DMA bus conflicts
+
+- The rules of SameBoy ea667ad's `is_addr_in_dma_use`, `GB_read_memory`
+  and `GB_write_memory`: a CPU access on the DMA's bus reaches the byte
+  the DMA read last; the Color remaps WRAM accesses into the DMA's 4 KB
+  half and returns $FF on the cartridge bus for a source from $E000 up; a
+  write lands in OAM (ANDed on the DMG, 0 on the Color C) instead; the
+  first DMA cycle and the address the DMA reads are free; the Color's DMA
+  reads $FF from $E000 up.
+- `gb_gambatte.py`: oamdma 278 → 624 of 811; DMG 1,036 → 1,216, Color
+  1,910 → 2,053. `tests/gb` (mooneye's `oam_dma*` included) passes.
+- Not checked: the cartridge-specific open bus SameBoy notes for an
+  Everdrive on CGB-A and CGB-0.
+
+## 2026-12-05 · Gambatte's tests and SameSuite as counted tests
+
+- `tools/reference/gb_gambatte.py` runs Gambatte's 3,524 ROMs in the
+  c-sp collection v7.0 for 15 frames (`gb_headless --exact`: no early stop)
+  and reads the hex digits each draws at the top left, against the ones
+  in its name (`dmg08`, `cgb04c`). Audio and PNG tests are not run. The
+  digit glyphs were drawn for this project from the shapes on screen.
+- Checked the harness with SameBoy ea667ad (`gb_sameboy.exe`, DMG-B and
+  CGB-E): 4,187 of 4,674 checks pass (1,544 DMG, 2,643 Color); 25 frames
+  instead of 15 changed no result.
+- First counts: ours 1,036 of 1,651 DMG and 1,910 of 3,023 Color;
+  SameSuite (78 ROMs, `--model cgb-e`, 600 frames) 6 passes.
+  `tests/gb/test_hw_suites.py` keeps these as floors.
+
+## 2026-12-04 · Game Boy Color hi-colour timing
 
 - Traced palette writes by scanline and dot in retrocast and SameBoy 1.0.5
   (CGB-E). Tomb Raider polls LY for zero before streaming its first
@@ -55,7 +253,7 @@ Checks of shared parts: [docs/verification-log.md](../../../docs/verification-lo
 - Not checked: the full catalog, later gameplay, physical hardware,
   earlier CGB revisions, or replaying a recording from before this change.
 
-## 2026-12-04 � Every game against SameBoy
+## 2026-12-04 · Every game against SameBoy
 - **How**: `tools/reference/gb_sameboy_sweep.py` runs each `.gb` and `.gbc`
   from power-on with no input in SameBoy 1.0.5's core (`gb_sameboy.c`, built
   with gcc against its source; DMG B or CGB E as the header asks, its random

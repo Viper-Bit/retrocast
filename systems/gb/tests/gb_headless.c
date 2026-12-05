@@ -1,6 +1,6 @@
 /* Game Boy without a window, for tests (tests/gb/test_roms.py, test_gb_recomp.py).
  *   gb_headless ROM [--frames N] [--pgm FILE] [--wav FILE] [--play] [--state-at F FILE] [--load-state FILE]
- *               [--misses FILE] [--diff] [--coverage] [--ppm FILE] [--model dmg|cgb|...]
+ *               [--misses FILE] [--diff] [--coverage] [--ppm FILE] [--model dmg|cgb|...] [--exact]
  *   --pgm         write the last whole frame as a grey image (shade 0 = white)
  *   --wav         write the sound (48 kHz stereo, 16-bit)
  *   --ppm         write the last whole frame in colour (CGB: 5-bit components as (c << 3) | (c >> 2))
@@ -13,6 +13,8 @@
  *                 match after every step (chained blocks: one step), the whole
  *                 machine after every frame
  *   --coverage    print the share of CPU cycles run by recompiled code
+ *   --exact       run all N frames: no early stop on a result or a jammed CPU
+ *                 (Gambatte's tests show theirs on screen after 15 frames)
  * Runs up to N frames (default 3600), stopping early when a test ROM
  * reports on the serial port: blargg's "Passed" / "Failed" text, or
  * mooneye's bytes 3 5 8 13 21 34 (pass) / six $42 (fail), or blargg's
@@ -67,7 +69,7 @@ static int same_cpu(const GbCpu *a, const GbCpu *b) {
 #define F(x) {#x, offsetof(Gb, x), sizeof(((Gb *)0)->x)}
 static const struct { const char *name; size_t off, len; } FIELDS[] = {
     F(vram), F(wram), F(oam), F(hram), F(io), F(apu), F(ie), F(ifl), F(div), F(tima), F(tma), F(tac),
-    F(tima_reload), F(sb), F(sc), F(speed_wait), F(serial_left), F(serial_out), F(serial_n), F(p1), F(pad), F(lcdc), F(stat),
+    F(tima_reload), F(sb), F(sc), F(speed_wait), F(serial_clk), F(serial_bits), F(serial_ofs), F(serial_out), F(serial_n), F(p1), F(pad), F(lcdc), F(stat),
     F(scy), F(scx), F(ly), F(lyc), F(wy), F(wx), F(stat_line), F(mode), F(wy_hit), F(win_line), F(dot),
     F(m3), F(fb), F(frame), F(frame_count), F(dma_reg), F(dma_start), F(dma_on), F(dma_pos), F(dma_src),
     F(dma_next), F(frame_end), F(cgb), F(compat), F(vbk), F(svbk), F(opri), F(key1), F(double_speed), F(half), F(bcps),
@@ -120,6 +122,7 @@ int main(int argc, char **argv) {
     long frames = 3600, state_at = -1;
     const char *pgm = NULL, *wav = NULL, *state_out = NULL, *state_in = NULL;
     const char *misses = NULL, *ppm = NULL;
+    int exact = 0;
     int play = 0, diff = 0, coverage = 0, model = GB_MODEL_AUTO;
     for (int i = 2; i < argc; i++) {
         if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atol(argv[++i]);
@@ -132,6 +135,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--diff")) diff = 1;
         else if (!strcmp(argv[i], "--coverage")) coverage = 1;
         else if (!strcmp(argv[i], "--ppm") && i + 1 < argc) ppm = argv[++i];
+        else if (!strcmp(argv[i], "--exact")) exact = 1;
         else if (!strcmp(argv[i], "--model") && i + 1 < argc) {
             const char *m = argv[++i];
             static const char *const NAMES[] = {"dmg", "cgb", "dmg0", "mgb", "sgb", "sgb2", "agb", "cgb0", "cgb-e"};  /* GB_MODEL_* order */
@@ -167,7 +171,7 @@ int main(int argc, char **argv) {
     if (wav && !w) { perror(wav); return 2; }
     FILE *ram_log = getenv("GB_RAM") ? fopen(getenv("GB_RAM"), "wb") : NULL;  /* WRAM and HRAM after every frame */
     int r = 0;
-    for (long i = 0; i < frames && !(r = result(&g)) && !g.cpu.jammed; i++) {
+    for (long i = 0; i < frames && (exact || (!(r = result(&g)) && !g.cpu.jammed)); i++) {
         if (i == state_at && gb_state_save(&g, state_out) != 0) { perror(state_out); return 2; }
         if (play) {  /* Start and A taps to get past menus, then some walking right */
             long k = i % 90;

@@ -33,7 +33,20 @@ static uint8_t dma_peek(Gb *g, uint16_t a) {
     return g->wram[wram_at(g, a)];
 }
 
+/* DIV fell from `old` to `now`: the serial clock (SameBoy's GB_serial_master_edge)
+ * toggles on each fall of bit 7 (bit 2 for the Color's fast clock) and an
+ * internal-clock transfer shifts a bit in (1s, no partner) as it goes low. */
+static void serial_edge(Gb *g) {
+    if ((g->serial_clk ^= 1) || (g->sc & 0x81) != 0x81) return;
+    g->sb = (uint8_t)(g->sb << 1 | 1);
+    if (++g->serial_bits == 8) g->serial_bits = 0, g->sc &= 0x7F, g->ifl |= INT_SERIAL;
+}
+static void serial_div(Gb *g, uint16_t old, uint16_t now) {
+    if (old & ~now & (g->cgb && !g->compat && (g->sc & 2) ? 4 : 0x80)) serial_edge(g);
+}
+
 static void tick(Gb *g);
+static int dma_conflict(const Gb *g, uint16_t a);
 /* A TAC write after its cycle's tick (d0: DIV before it, old: TAC before). Switching
  * the selected bit or disabling can make a falling edge; so does enabling a bit that
  * fell in this very cycle (mooneye rapid_toggle). */
@@ -62,7 +75,7 @@ static void hdma_poll(Gb *g) {  /* hblank began: a block, if the transfer still 
 /* One M-cycle of everything but the CPU. In double speed the CPU, timer,
  * serial and OAM DMA run twice as fast; the PPU (2 dots), sound and the
  * cartridge clock (every other cycle) keep their pace. */
-static void tick(Gb *g) {
+static void tick_with_lcdc(Gb *g, int lcdc_write) {
     if (g->tima_reload == 2) g->tima_reload = 0;
     else if (g->tima_reload == 1) g->tima = g->tma, g->ifl |= INT_TIMER, g->tima_reload = 2;
     int before = timer_bit(g->div, g->tac);
@@ -75,21 +88,33 @@ static void tick(Gb *g) {
         else apu_frame_step(g);
     }
 
-    if (g->serial_left && !--g->serial_left) g->sb = 0xFF, g->sc &= 0x7F, g->ifl |= INT_SERIAL;
+    serial_div(g, (uint16_t)(old + g->serial_ofs), (uint16_t)(g->div + g->serial_ofs));
 
     if (g->dma_start && !--g->dma_start) g->dma_on = 1, g->dma_pos = 0, g->dma_src = g->dma_next;
     if (g->dma_on) {  /* 160 cycles that each move a byte; the bus is free after the last */
         if (g->dma_pos == 0xA0) g->dma_on = 0;
-        else g->oam[g->dma_pos] = dma_peek(g, (uint16_t)(g->dma_src + g->dma_pos)), g->dma_pos++;
+        else {  /* the Color's DMA unit reads $FF from $E000 up; the DMG's reaches WRAM */
+            uint16_t s = (uint16_t)(g->dma_src + g->dma_pos);
+            g->oam[g->dma_pos++] = g->cgb && s >= 0xE000 ? 0xFF : dma_peek(g, s);
+        }
     }
 
     int dots = g->double_speed ? 2 : 4;
     if (g->double_speed && g->speed_wait == SPEED_SWITCH_CYCLES) dots--;  /* LCD phase slips one dot */
-    ppu_tick(g, dots);
+    /* SameBoy Core/sm83_cpu.c: LCDC.2 reaches the PPU one dot before
+     * the end of a DMG or double-speed write. CGB single-speed changes
+     * it at the normal write boundary. */
+    int last_dot_lcdc = g->lcdc;
+    /* Apply the early sample only if the write reaches LCDC. */
+    if (lcdc_write >= 0 && (!g->cgb || g->double_speed) && !dma_conflict(g, 0xFF40))
+        last_dot_lcdc = lcdc_write;
+    ppu_tick(g, dots, last_dot_lcdc & 4);
     if (g->double_speed && (g->half ^= 1)) return;
     apu_tick(g);
     gb_cart_tick(&g->cart);
 }
+
+static void tick(Gb *g) { tick_with_lcdc(g, -1); }
 
 /* ---- registers ---- */
 static uint8_t io_read(Gb *g, uint16_t a) {
@@ -101,7 +126,7 @@ static uint8_t io_read(Gb *g, uint16_t a) {
         return (uint8_t)(0xC0 | g->p1 | low);
     }
     case 0xFF01: return g->sb;
-    case 0xFF02: return g->sc | 0x7E;
+    case 0xFF02: return g->sc | 0x7C | (g->cgb && !g->compat ? 0 : 2);
     case 0xFF04: return (uint8_t)(g->div >> 8);
     case 0xFF05: return g->tima;
     case 0xFF06: return g->tma;
@@ -130,7 +155,8 @@ static uint8_t io_read(Gb *g, uint16_t a) {
     case 0xFF6B: return ppu_vmode(g) == 3 ? 0xFF : g->obj_pal[g->ocps & 0x3F];
     case 0xFF6C: return 0xFE | g->opri;
     case 0xFF70: return g->compat ? 0xFF : 0xF8 | g->svbk;
-    case 0xFF72: case 0xFF73: case 0xFF76: case 0xFF77: return 0x00;  /* undocumented; FF76/7 read the sound's output */
+    case 0xFF72: case 0xFF73: return 0x00;  /* undocumented */
+    case 0xFF76: case 0xFF77: return apu_read(g, a);
     case 0xFF75: return 0x8F;
     }
     return 0xFF;
@@ -141,18 +167,19 @@ static void io_write(Gb *g, uint16_t a, uint8_t v) {
     case 0xFF00: g->p1 = v & 0x30; return;
     case 0xFF01: g->sb = v; return;
     case 0xFF02:
-        g->sc = v & 0x81;
-        if ((v & 0x81) == 0x81) {  /* internal clock: send SB */
-            if (g->serial_n < (int)sizeof g->serial_out - 1) g->serial_out[g->serial_n++] = (char)g->sb;
-            g->serial_left = (512 - (g->div & 511)) / 4 + 7 * 128 - 1;  /* the first bit goes at DIV's next bit-8 fall; -1 as measured by boot_sclk_align */
-        }
+        g->serial_bits = 0;
+        if (g->cgb && g->serial_clk) serial_edge(g);  /* Color: the clock goes low now, with the old SC (SameBoy); the DMG's keeps its phase (mooneye boot_sclk_align) */
+        g->sc = v & (g->cgb && !g->compat ? 0x83 : 0x81);
+        if ((v & 0x81) == 0x81 && g->serial_n < (int)sizeof g->serial_out - 1)  /* internal clock: send SB */
+            g->serial_out[g->serial_n++] = (char)g->sb;
         return;
     case 0xFF04: {  /* reset the counter; a falling edge on the way counts */
         int before = timer_bit(g->div, g->tac);
         unsigned apu_bit = g->double_speed ? 0x2000 : 0x1000;
         if ((g->div & apu_bit) && !(g->double_speed && g->apu.ds_delay &&
                                    (g->div & (apu_bit * 2 - 1)) == apu_bit)) apu_frame_step(g);
-        g->div = 0;
+        serial_div(g, (uint16_t)(g->div + g->serial_ofs), 0);
+        g->div = 0, g->serial_ofs = 0;
         if (before) timer_inc(g);
         return;
     }
@@ -165,8 +192,18 @@ static void io_write(Gb *g, uint16_t a, uint8_t v) {
         if (g->tima_reload == 2) g->tima = v;
         return;
     case 0xFF07: return;  /* gb_write: the tick comes first */
-    case 0xFF0F: g->ifl = v & 0x1F; return;
-    case 0xFF40: ppu_lcdc_write(g, v); return;
+    case 0xFF0F:
+        /* A TIMA reload requests its interrupt even when the CPU writes IF
+         * in the same M-cycle (Gambatte tc00_irq_ifw). */
+        g->ifl = (v & 0x1F) | (g->tima_reload == 2 ? INT_TIMER : 0);
+        return;
+    case 0xFF40: {
+        /* SameBoy Core/display.c: disabling the LCD enters mode 0. */
+        int enter_hblank = !(v & 0x80) && ppu_vmode(g) != 0;
+        ppu_lcdc_write(g, v);
+        if (enter_hblank && g->hdma_on) hdma_block(g);
+        return;
+    }
     case 0xFF41: ppu_stat_write(g, v); return;
     case 0xFF42: g->scy = v; return;
     case 0xFF43: g->scx = v; return;
@@ -189,7 +226,12 @@ static void io_write(Gb *g, uint16_t a, uint8_t v) {
     case 0xFF55:
         if (g->hdma_on && !(v & 0x80)) { g->hdma_on = 0; return; }  /* stops an HBlank transfer */
         g->hdma_left = v & 0x7F;
-        if (v & 0x80) { g->hdma_on = 1; return; }  /* a block at the start of each hblank */
+        if (v & 0x80) {
+            g->hdma_on = 1;
+            /* SameBoy Core/memory.c: LCD-off STAT is already in mode 0. */
+            if (!(g->lcdc & 0x80)) hdma_block(g);
+            return;
+        }
         g->hdma_on = 1;  /* general purpose: every block now (the last one ends it) */
         while (g->hdma_on) hdma_block(g);
         return;
@@ -239,8 +281,24 @@ static void bus_write(Gb *g, uint16_t a, uint8_t v) {
  * while it waits for one in HRAM) and the other way round. */
 static int video_bus(uint16_t a) { return a >= 0x8000 && a < 0xA000; }
 static int bus_of(const Gb *g, uint16_t a) { return video_bus(a) ? 1 : g->cgb && a >= 0xC000 ? 2 : 0; }
+/* After SameBoy's is_addr_in_dma_use: src is the next byte the DMA reads. */
 static int dma_conflict(const Gb *g, uint16_t a) {
-    return g->dma_on && a < 0xFF00 && (a >= 0xFE00 || bus_of(g, a) == bus_of(g, g->dma_src));
+    if (!g->dma_on || a >= 0xFE00 || g->dma_pos == 0) return 0;
+    uint16_t src = (uint16_t)(g->dma_src + g->dma_pos);
+    if (src == a || (src >= 0xE000 && (src & ~0x2000) == a)) return 0;
+    if (g->cgb) {
+        if (a >= 0xC000) return !video_bus(src);
+        if (src >= 0xE000) return !video_bus(a);
+    }
+    return bus_of(g, a) == bus_of(g, src);
+}
+/* The address a conflicting access reaches instead, or -1: no access. */
+static int dma_redirect(const Gb *g, uint16_t a) {
+    uint16_t src = (uint16_t)(g->dma_src + g->dma_pos);
+    if (g->cgb && bus_of(g, a) == 0 && src >= 0xE000) return -1;  /* reads $FF (cartridge-specific) */
+    if (g->cgb && a >= 0xC000 && (bus_of(g, src) != 2 || src >= 0xE000))
+        return ((src - 1) & 0x1000) | (a & 0xFFF) | 0xC000;
+    return (uint16_t)(src - 1);
 }
 /* The PPU owns VRAM in mode 3 and OAM in modes 2 and 3: the CPU reads $FF
  * and its writes are lost (Pan Docs "Accessing VRAM and OAM"). Reads are
@@ -260,7 +318,12 @@ uint8_t gb_read(GbCpu *c, uint16_t a) {
     Gb *g = c->bus;
     tick(g);
     hdma_poll(g);
-    if (dma_conflict(g, a)) return a >= 0xFE00 ? 0xFF : dma_peek(g, (uint16_t)(g->dma_src + g->dma_pos));
+    if (g->dma_on && a >= 0xFE00 && a < 0xFF00) return 0xFF;
+    if (dma_conflict(g, a)) {
+        int r = dma_redirect(g, a);
+        if (r < 0) return 0xFF;
+        a = (uint16_t)r;
+    }
     if (ppu_owns(g, a, 0)) return 0xFF;
     return bus_read(g, a);
 }
@@ -274,9 +337,29 @@ void gb_write(GbCpu *c, uint16_t a, uint8_t v) {
         timer_tac_write(g, v, d0, old);
         return;
     }
-    tick(g);
+    if (a == 0xFF02) {  /* SC takes effect before the cycle's serial clock edge */
+        io_write(g, a, v);
+        tick(g);
+        hdma_poll(g);
+        return;
+    }
+    tick_with_lcdc(g, a == 0xFF40 ? v : -1);
     hdma_poll(g);
-    if (!dma_conflict(g, a) && !ppu_owns(g, a, 1)) bus_write(g, a, v);
+    if (g->dma_on && a >= 0xFE00 && a < 0xFF00) return;
+    if (dma_conflict(g, a)) {  /* SameBoy's GB_write_memory for CGB C/E and DMG */
+        int r = dma_redirect(g, a);
+        uint16_t src = (uint16_t)(g->dma_src + g->dma_pos);
+        if (r < 0) return;
+        if (g->cgb && a >= 0xC000 && src < 0xC000) { a = (uint16_t)r; goto write; }
+        a = (uint16_t)r;
+        if (g->cgb || a >= 0xA000) {
+            if (a < 0xA000) g->oam[g->dma_pos - 1] = 0;
+            else if (!g->cgb) g->oam[g->dma_pos - 1] &= v;
+            if (g->cgb < 2 || a >= 0xA000) return;
+        }
+    }
+write:
+    if (!ppu_owns(g, a, 1)) bus_write(g, a, v);
 }
 void gb_idle(GbCpu *c) {
     Gb *g = c->bus;
@@ -356,6 +439,7 @@ void gb_step(Gb *g) {
             uint64_t left = g->frame_end - c->cycles;
             g->frame_end = c->cycles + (g->double_speed ? (left + 1) / 2 : left * 2);
         }
+        serial_div(g, g->div, 0);
         g->double_speed ^= 1, g->half = 0, g->div = 0;
         if (g->double_speed && g->apu.power) g->apu.ds_delay ^= 1;
         g->key1 = 0, c->stopped = 0, c->pc++;
@@ -411,6 +495,11 @@ int gb_load_model(Gb *g, const uint8_t *rom, size_t size, int model, char *err, 
     c->d = BOOT[m].r[4], c->e = BOOT[m].r[5], c->h = BOOT[m].r[6], c->l = BOOT[m].r[7];
     c->sp = 0xFFFE, c->pc = 0x0100;
     g->div = g->compat ? BOOT[m].div_compat : BOOT[m].div;
+    /* shortcut: the DMG's serial clock runs a cycle ahead of DIV until DIV is
+     * written (mooneye boot_sclk_align vs boot_div and Gambatte's serial tests);
+     * replace with the real counters' relation if one is found. */
+    g->serial_ofs = g->cgb ? 0 : 4;
+    g->serial_clk = (uint16_t)(g->div + g->serial_ofs) >> 8 & 1;
     if (g->cgb) memset(g->bg_pal, 0xFF, sizeof g->bg_pal);  /* the boot ROM leaves the background white */
     if (g->compat) {  /* the boot ROM picked the palettes; B = title checksum (AGB: + 1), DE = $0008, HL = $007C */
         memset(g->obj_pal, 0xFF, sizeof g->obj_pal);
@@ -444,7 +533,7 @@ void gb_free(Gb *g) { gb_cart_free(&g->cart); }
 /* ---- save states: a header, then the Gb struct as it is in memory (the
  * same build reads it back; a field-wise format when states must outlive
  * program updates) ---- */
-enum { GB_STATE_VERSION = 2 };
+enum { GB_STATE_VERSION = 3 };
 typedef struct { char magic[4]; uint32_t version, size, rom_hash; } GbStateHeader;
 
 uint32_t gb_rom_hash(const Gb *g) {  /* FNV-1a */
